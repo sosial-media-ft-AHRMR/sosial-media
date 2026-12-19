@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Edit Profil Sesuai 99% dengan Desain Figma Edit Profil.png
@@ -72,6 +73,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
       'email': _emailController.text.trim(),
       'alamat': _alamatController.text.trim(),
     };
+
+    ApiService.updateProfile(
+      name: _nameController.text.trim(),
+      username: _usernameController.text.trim(),
+      bio: _bioController.text.trim(),
+      email: _emailController.text.trim(),
+      alamat: _alamatController.text.trim(),
+    );
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(

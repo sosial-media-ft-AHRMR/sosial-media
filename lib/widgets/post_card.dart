@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Clipper presisi 100% sesuai lekukan Figma Feed.png & feed_preview.png
@@ -275,6 +276,7 @@ class _PostCardState extends State<PostCard> {
                               post.likeCount--;
                             }
                           });
+                          ApiService.toggleLike(postId: post.id);
                         },
                         child: AnimatedScale(
                           duration: const Duration(milliseconds: 150),

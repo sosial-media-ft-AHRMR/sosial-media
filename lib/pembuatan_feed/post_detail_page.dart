@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/post_card.dart';
 
@@ -54,6 +55,27 @@ class _PostDetailPageState extends State<PostDetailPage> {
       // Postingan lain menampilkan kondisi "Belum ada komentar" sesuai No Comment.png
       _comments = [];
     }
+    _loadCommentsFromApi();
+  }
+
+  Future<void> _loadCommentsFromApi() async {
+    final apiComments = await ApiService.fetchComments(widget.post.id);
+    if (apiComments != null && apiComments.isNotEmpty && mounted) {
+      setState(() {
+        _comments = apiComments
+            .map((c) => {
+                  'id': c.id,
+                  'username': c.username,
+                  'isVerified': false,
+                  'timeAgo': c.createdAt,
+                  'text': c.commentText,
+                  'avatarUrl': c.avatarUrl,
+                  'isLiked': false,
+                  'replies': <Map<String, dynamic>>[],
+                })
+            .toList();
+      });
+    }
   }
 
   @override
@@ -70,15 +92,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
     setState(() {
       _comments.add({
         'id': 'c_${DateTime.now().millisecondsSinceEpoch}',
-        'username': 'Anda',
+        'username': ApiService.currentUserName,
         'isVerified': true,
         'timeAgo': 'Baru saja',
         'text': text,
-        'avatarUrl': 'assets/feed/avatar_thv.png',
+        'avatarUrl': ApiService.currentUserPhotoUrl,
         'isLiked': false,
         'replies': [],
       });
     });
+
+    ApiService.createComment(
+      postId: widget.post.id,
+      commentText: text,
+    );
 
     _commentController.clear();
     FocusScope.of(context).unfocus();

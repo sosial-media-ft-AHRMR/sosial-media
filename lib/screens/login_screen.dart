@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sosial_media/screens/daftar_akun_screen.dart';
 import 'package:sosial_media/main_scaffold.dart';
 import 'package:sosial_media/lupa_sandi/lupa_sandi.dart';
+import 'package:sosial_media/services/api_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -23,6 +24,19 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _handleLogin() {
+    final email = _emailController.text.trim().isNotEmpty
+        ? _emailController.text.trim()
+        : 'alexumber@gmail.com';
+    final name = email.split('@').first;
+
+    // Sinkronisasi user ke database MySQL (TODO: gunakan uid FirebaseAuth dari Anggota 1 saat merge)
+    ApiService.syncUser(
+      uid: 'uid_${name.toLowerCase()}',
+      name: name,
+      username: '@${name.toLowerCase()}',
+      email: email,
+    );
+
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Login Berhasil! Membuka Beranda...'),

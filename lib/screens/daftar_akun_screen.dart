@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sosial_media/screens/daftar_berhasil_screen.dart';
+import 'package:sosial_media/services/api_service.dart';
 
 class DaftarAkunScreen extends StatefulWidget {
   const DaftarAkunScreen({super.key});
@@ -24,6 +25,21 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
   }
 
   void _handleRegister() {
+    final nama = _namaController.text.trim().isNotEmpty
+        ? _namaController.text.trim()
+        : 'Pengguna Baru';
+    final email = _emailController.text.trim().isNotEmpty
+        ? _emailController.text.trim()
+        : 'user@gmail.com';
+
+    // Sinkronisasi akun baru ke database MySQL (TODO: gunakan uid FirebaseAuth dari Anggota 1 saat merge)
+    ApiService.syncUser(
+      uid: 'uid_${DateTime.now().millisecondsSinceEpoch}',
+      name: nama,
+      username: '@${nama.toLowerCase().replaceAll(' ', '')}',
+      email: email,
+    );
+
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>

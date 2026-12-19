@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/popups/report_processed_dialog.dart';
 
@@ -57,6 +58,20 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
   }
 
   void _submitReport() {
+    final category = _selectedCategory == 'Lainnya'
+        ? (_lainnyaController.text.trim().isNotEmpty
+            ? _lainnyaController.text.trim()
+            : 'Lainnya')
+        : (_selectedCategory ?? 'Lainnya');
+    final detail = _detailController.text.trim().isNotEmpty
+        ? _detailController.text.trim()
+        : 'Laporan masalah dari aplikasi (Log sistem: $_includeSystemLogs)';
+
+    ApiService.submitReport(
+      category: category,
+      description: detail,
+    );
+
     // Tampilkan dialog laporan diproses sesuai Figma Laporan diproses.png
     showReportProcessedDialog(
       context,
