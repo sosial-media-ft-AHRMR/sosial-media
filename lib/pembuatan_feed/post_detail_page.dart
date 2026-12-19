@@ -85,7 +85,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     super.dispose();
   }
 
-  void _addComment() {
+  Future<void> _addComment() async {
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
 
@@ -102,19 +102,24 @@ class _PostDetailPageState extends State<PostDetailPage> {
       });
     });
 
-    ApiService.createComment(
+    _commentController.clear();
+    FocusScope.of(context).unfocus();
+
+    final saved = await ApiService.createComment(
       postId: widget.post.id,
       commentText: text,
     );
 
-    _commentController.clear();
-    FocusScope.of(context).unfocus();
-
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Komentar berhasil dikirim!'),
-        backgroundColor: QcumberColors.primaryGreen,
-        duration: Duration(seconds: 1),
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Komentar berhasil dikirim ke MySQL!'
+              : 'Komentar tampil lokal (gagal simpan ke server MySQL).',
+        ),
+        backgroundColor: saved ? QcumberColors.primaryGreen : Colors.orange[800],
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -409,6 +414,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           Expanded(
             child: TextField(
               controller: _commentController,
+              textInputAction: TextInputAction.send,
               style: GoogleFonts.poppins(fontSize: 14, color: Colors.black87),
               decoration: InputDecoration(
                 hintText: 'Komentar',
