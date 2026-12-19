@@ -12,6 +12,7 @@ import 'screens/call_room_audio_screen.dart';
 import 'screens/call_room_video_screen.dart';
 import 'screens/chat_list_screen.dart';
 import 'screens/chat_room_screen.dart';
+import 'screens/kirim_gambar.dart';
 import 'screens/daftar_akun_screen.dart';
 import 'screens/daftar_berhasil_screen.dart';
 import 'screens/incoming_call_audio_screen.dart';
@@ -86,6 +87,7 @@ class QcumberApp extends StatelessWidget {
             // Komunikasi, Pesan & Panggilan
             '/chat_list': (context) => const ChatListScreen(),
             '/chat_room': (context) => const ChatRoomScreen(),
+            '/kirim_gambar': (context) => const KirimGambarScreen(),
             '/incoming_call_audio': (context) =>
                 const IncomingCallAudioScreen(),
             '/call_room_audio': (context) => const CallRoomAudioScreen(),
