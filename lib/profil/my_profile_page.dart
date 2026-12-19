@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
+import '../services/auth_service.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/post_card.dart';
 import 'edit_profil_page.dart';
@@ -33,7 +34,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   String _name = 'Alexumber';
   String _handle = '@acumber';
   String _bio = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
-  final String _avatarUrl = 'assets/feed/alexumber_avatar.jpg';
+  String _avatarUrl = 'assets/feed/alexumber_avatar.jpg';
   final String _coverUrl = 'assets/feed/alexumber_cover.jpg';
   final String _followers = '15RB';
   final String _following = '300';
@@ -43,7 +44,42 @@ class _MyProfilePageState extends State<MyProfilePage> {
   @override
   void initState() {
     super.initState();
+    _loadUserProfile();
     _initializePosts();
+  }
+
+  Future<void> _loadUserProfile() async {
+    final user = AuthService.instance.currentUser;
+    if (user != null) {
+      if (user.displayName != null && user.displayName!.isNotEmpty) {
+        _name = user.displayName!;
+      }
+      if (user.email != null && user.email!.isNotEmpty) {
+        _handle = '@${user.email!.split('@').first}';
+      }
+      if (user.photoURL != null && user.photoURL!.isNotEmpty) {
+        _avatarUrl = user.photoURL!;
+      }
+
+      final profile = await AuthService.instance.getUserProfile(user.uid);
+      if (profile != null && mounted) {
+        setState(() {
+          if (profile['name'] != null && profile['name'].toString().isNotEmpty) {
+            _name = profile['name'];
+          }
+          if (profile['username'] != null && profile['username'].toString().isNotEmpty) {
+            _handle = profile['username'];
+          }
+          if (profile['bio'] != null && profile['bio'].toString().isNotEmpty) {
+            _bio = profile['bio'];
+          }
+          if (profile['photoUrl'] != null && profile['photoUrl'].toString().isNotEmpty) {
+            _avatarUrl = profile['photoUrl'];
+          }
+          _initializePosts();
+        });
+      }
+    }
   }
 
   void _initializePosts() {
@@ -126,6 +162,16 @@ class _MyProfilePageState extends State<MyProfilePage> {
         }
         _initializePosts();
       });
+
+      final user = AuthService.instance.currentUser;
+      if (user != null) {
+        await AuthService.instance.updateUserProfile(
+          uid: user.uid,
+          name: _name,
+          username: _handle,
+          bio: _bio,
+        );
+      }
     }
   }
 
@@ -246,18 +292,31 @@ class _MyProfilePageState extends State<MyProfilePage> {
                           ],
                         ),
                         child: ClipOval(
-                          child: Image.asset(
-                            _avatarUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              color: const Color(0xFFDEEBCE),
-                              child: const Icon(
-                                Icons.person,
-                                size: 54,
-                                color: Color(0xFF165540),
-                              ),
-                            ),
-                          ),
+                          child: _avatarUrl.startsWith('http')
+                              ? Image.network(
+                                  _avatarUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    color: const Color(0xFFDEEBCE),
+                                    child: const Icon(
+                                      Icons.person,
+                                      size: 54,
+                                      color: Color(0xFF165540),
+                                    ),
+                                  ),
+                                )
+                              : Image.asset(
+                                  _avatarUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    color: const Color(0xFFDEEBCE),
+                                    child: const Icon(
+                                      Icons.person,
+                                      size: 54,
+                                      color: Color(0xFF165540),
+                                    ),
+                                  ),
+                                ),
                         ),
                       ),
                     ),
