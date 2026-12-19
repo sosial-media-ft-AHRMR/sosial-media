@@ -39,9 +39,10 @@ class PostItem {
 
     return PostItem(
       id: (json['id'] ?? '').toString(),
-      username: (json['username'] ?? json['name'] ?? 'Qcumber').toString(),
+      username: (json['username'] ?? json['user_name'] ?? json['name'] ?? 'Qcumber').toString(),
       location: (json['location_name'] ?? json['location'] ?? 'Indonesia').toString(),
-      userAvatarUrl: (json['photo_url'] ??
+      userAvatarUrl: (json['user_photo_url'] ??
+              json['photo_url'] ??
               json['user_avatar_url'] ??
               'assets/feed/avatar_qcumber.jpg')
           .toString(),

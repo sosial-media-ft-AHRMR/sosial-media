@@ -27,8 +27,9 @@ class CommentItemData {
       id: (json['id'] ?? '').toString(),
       postId: (json['post_id'] ?? '').toString(),
       userUid: (json['user_uid'] ?? '').toString(),
-      username: (json['username'] ?? json['name'] ?? 'Pengguna').toString(),
-      avatarUrl: (json['photo_url'] ??
+      username: (json['username'] ?? json['user_name'] ?? json['name'] ?? 'Pengguna').toString(),
+      avatarUrl: (json['user_photo_url'] ??
+              json['photo_url'] ??
               json['user_avatar_url'] ??
               'assets/feed/alexumber_avatar.jpg')
           .toString(),
@@ -47,11 +48,11 @@ class ApiService {
   static const Duration _timeout = Duration(seconds: 8);
 
   /// Menyimpan UID pengguna aktif saat ini setelah login/sync
-  static String currentUserUid = 'uid_alexumber_001';
+  static String currentUserUid = 'uid_alexumber';
   static String currentUserName = 'Alexumber';
-  static String currentUsername = '@acumber';
+  static String currentUsername = 'Alexumber';
   static String currentUserEmail = 'alexumber@gmail.com';
-  static String currentUserBio = 'hi';
+  static String currentUserBio = 'A fresh slice of life on Qcumber.';
   static String currentUserPhotoUrl = 'assets/feed/alexumber_avatar.jpg';
 
   /// 1. Sinkronisasi data user saat Login / Register (auth_sync.php)
@@ -104,7 +105,7 @@ class ApiService {
       final response = await http
           .get(
             Uri.parse(
-              '$baseUrl/posts_get.php?user_uid=${Uri.encodeComponent(currentUserUid)}',
+              '$baseUrl/posts_get.php?current_uid=${Uri.encodeComponent(currentUserUid)}',
             ),
           )
           .timeout(_timeout);
@@ -150,7 +151,7 @@ class ApiService {
           )
           .timeout(_timeout);
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
         return data['status'] == true;
       }
@@ -180,6 +181,10 @@ class ApiService {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['status'] == true) {
+          final payload = data['data'];
+          if (payload is Map && payload.containsKey('is_liked')) {
+            return payload['is_liked'] as bool?;
+          }
           return data['liked'] as bool?;
         }
       }
@@ -236,7 +241,7 @@ class ApiService {
           )
           .timeout(_timeout);
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
         return data['status'] == true;
       }
@@ -247,7 +252,7 @@ class ApiService {
     }
   }
 
-  /// 7. Memperbarui profil pengguna di MySQL (profile_update.php / auth_sync.php)
+  /// 7. Memperbarui profil pengguna di MySQL (user_update.php)
   static Future<bool> updateProfile({
     required String name,
     required String username,
@@ -264,7 +269,7 @@ class ApiService {
     try {
       final response = await http
           .post(
-            Uri.parse('$baseUrl/auth_sync.php'),
+            Uri.parse('$baseUrl/user_update.php'),
             body: {
               'uid': userUid ?? currentUserUid,
               'name': name,
@@ -305,7 +310,7 @@ class ApiService {
           )
           .timeout(_timeout);
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
         return data['status'] == true;
       }
