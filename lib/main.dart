@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import 'fitur pendukung/fitur_pendukung.dart';
 import 'informasi_pribadi/informasi_pribadi_page.dart';
@@ -22,7 +23,9 @@ import 'screens/mrshadow_story_screen.dart';
 import 'screens/halaman_efek_screen.dart';
 import 'ubah_sandi/ubah_sandi_page.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(const QcumberApp());
 }
 
