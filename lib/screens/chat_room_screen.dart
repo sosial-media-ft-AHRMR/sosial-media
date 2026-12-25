@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:sosial_media/screens/incoming_call_audio_screen.dart';
 import 'package:sosial_media/screens/incoming_call_video_screen.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
@@ -42,22 +41,6 @@ class ChatRoomScreen extends StatefulWidget {
 class _ChatRoomScreenState extends State<ChatRoomScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  final ImagePicker _picker = ImagePicker();
-
-  // Koleksi 11 gambar aset lokal untuk kisi 4 kolom "semua gambar"
-  final List<String> _galleryAssets = const [
-    'assets/images/Shawn (Post).jpg',
-    'assets/feed/cake_swan.png',
-    'assets/images/thv (post).jpg',
-    'assets/images/Peter (Post).jpg',
-    'assets/images/Burning.jpg',
-    'assets/images/Alexumber (post 1).jpg',
-    'assets/images/Your.Idol (Post).jpg',
-    'assets/feed/alexumber_post1.jpg',
-    'assets/feed/alexumber_post2.jpg',
-    'assets/feed/alexumber_post3.jpg',
-    'assets/feed/alexumber_post4.jpg',
-  ];
 
   // Daftar pesan percakapan asli sesuai desain Figma
   late List<ChatMessage> _messages;
@@ -180,31 +163,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         );
       }
     });
-  }
-
-  void _takeCameraPhoto() async {
-    try {
-      final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
-      if (photo != null) {
-        _sendImage(photo.path);
-      }
-    } catch (_) {
-      // Jika kamera fisik tidak aktif di emulator, kirimkan foto default
-      _sendImage(_galleryAssets[1]);
-    }
-  }
-
-  void _pickGalleryFile() async {
-    try {
-      final XFile? photo = await _picker.pickImage(source: ImageSource.gallery);
-      if (photo != null) {
-        _sendImage(photo.path);
-      } else {
-        _sendFileMessage('Dokumen_Qcumber.pdf');
-      }
-    } catch (_) {
-      _sendFileMessage('Dokumen_Qcumber.pdf');
-    }
   }
 
   void _openAudioCall() {
@@ -672,99 +630,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// Panel Bawah "semua gambar" Sesuai 100% Figma
-  /// Ketika foto diklik, GAMBAR LANGSUNG TERKIRIM DAN MUNCUL DI PERCAKAPAN
-  Widget _buildGalleryPanel() {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: Color(0xFFE5EFE2), // Warna latar sage lembut Figma
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 14,
-        bottom: MediaQuery.of(context).padding.bottom > 0
-            ? MediaQuery.of(context).padding.bottom + 8
-            : 16,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Header Teks "semua gambar"
-          Text(
-            'semua gambar',
-            style: GoogleFonts.poppins(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF165540),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Grid 4 Kolom: 1 Slot Kamera + 11 Slot Foto yang Langsung Kirim Gambar
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.0,
-            ),
-            itemCount: 12,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                // Slot 1: Kamera (Jepret foto & langsung tampil di chat)
-                return GestureDetector(
-                  onTap: _takeCameraPhoto,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDEEBCE),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.camera_alt_outlined,
-                        size: 28,
-                        color: Color(0xFF165540),
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              // Slot 2 - 12: Foto Galeri (Klik untuk LANGSUNG MUNCULKAN GAMBAR DI CHAT)
-              final assetIndex = (index - 1) % _galleryAssets.length;
-              final asset = _galleryAssets[assetIndex];
-
-              return GestureDetector(
-                onTap: () {
-                  _sendImage(asset);
-                },
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDEEBCE),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Center(
-                    child: Icon(
-                      Icons.photo_library_outlined,
-                      size: 26,
-                      color: const Color(0xFF165540).withValues(alpha: 0.9),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
       ),
     );
   }
