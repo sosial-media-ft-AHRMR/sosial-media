@@ -1,17 +1,27 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:sosial_media/screens/incoming_call_audio_screen.dart';
 import 'package:sosial_media/screens/incoming_call_video_screen.dart';
+import 'package:sosial_media/theme/qcumber_colors.dart';
+import 'package:sosial_media/screens/kirim_gambar.dart';
+import 'package:sosial_media/widgets/popups/dokumen_gambar_sheet.dart';
 
 /// Model pesan dalam ruang percakapan
 class ChatMessage {
   final String text;
   final bool isMe;
   final String time;
+  final String? imageAsset;
+  final String? fileName;
 
   const ChatMessage({
     required this.text,
     required this.isMe,
     required this.time,
+    this.imageAsset,
+    this.fileName,
   });
 }
 
@@ -32,31 +42,82 @@ class ChatRoomScreen extends StatefulWidget {
 class _ChatRoomScreenState extends State<ChatRoomScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final ImagePicker _picker = ImagePicker();
+
+  // Koleksi 11 gambar aset lokal untuk kisi 4 kolom "semua gambar"
+  final List<String> _galleryAssets = const [
+    'assets/images/Shawn (Post).jpg',
+    'assets/feed/cake_swan.png',
+    'assets/images/thv (post).jpg',
+    'assets/images/Peter (Post).jpg',
+    'assets/images/Burning.jpg',
+    'assets/images/Alexumber (post 1).jpg',
+    'assets/images/Your.Idol (Post).jpg',
+    'assets/feed/alexumber_post1.jpg',
+    'assets/feed/alexumber_post2.jpg',
+    'assets/feed/alexumber_post3.jpg',
+    'assets/feed/alexumber_post4.jpg',
+  ];
 
   // Daftar pesan percakapan asli sesuai desain Figma
-  final List<ChatMessage> _messages = [
-    const ChatMessage(
-      text: 'Hai, Alex!',
-      isMe: false,
-      time: '01.00',
-    ),
-    const ChatMessage(
-      text: 'Halo, Shawn!',
-      isMe: true,
-      time: '01.01',
-    ),
-    const ChatMessage(
-      text: 'How are you?',
-      isMe: false,
-      time: '01.02',
-    ),
-  ];
+  late List<ChatMessage> _messages;
+
+  @override
+  void initState() {
+    super.initState();
+    _messages = [
+      const ChatMessage(
+        text: 'Hai, Alex!',
+        isMe: false,
+        time: '01.00',
+      ),
+      const ChatMessage(
+        text: 'Halo, Shawn!',
+        isMe: true,
+        time: '01.01',
+      ),
+      const ChatMessage(
+        text: 'How are you?',
+        isMe: false,
+        time: '01.02',
+      ),
+    ];
+  }
 
   @override
   void dispose() {
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Menampilkan Pop Up "Dokumen/gambar" (Sesuai 100% Desain Figma)
+  Future<void> _showDokumenGambarPopup() async {
+    final option = await DokumenGambarSheet.show(context);
+    if (!mounted || option == null) return;
+
+    if (option == 'pdf') {
+      _sendFileMessage('Proposal_Proyek_Qcumber.pdf');
+    } else if (option == 'foto') {
+      final result = await Navigator.of(context).push<Map<String, dynamic>>(
+        MaterialPageRoute(
+          builder: (context) => KirimGambarScreen(
+            contactName: widget.contactName,
+            avatarAsset: widget.avatarAsset,
+            initialImage: "assets/images/Men's photo selfie.jpg",
+            initialCaption: "Ini foto yang kemarin kita bahas 📸",
+          ),
+        ),
+      );
+
+      if (result != null && mounted) {
+        final String? image = result['image'] as String?;
+        final String caption = (result['caption'] as String?) ?? '';
+        if (image != null && image.isNotEmpty) {
+          _sendImage(image, caption: caption);
+        }
+      }
+    }
   }
 
   void _sendMessage() {
@@ -74,6 +135,42 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       _messageController.clear();
     });
 
+    _scrollToBottom();
+  }
+
+  /// Mengirim foto langsung ke dalam percakapan (muncul gelembung gambar)
+  void _sendImage(String path, {String caption = ''}) {
+    setState(() {
+      _messages.add(
+        ChatMessage(
+          text: caption,
+          imageAsset: path,
+          isMe: true,
+          time: TimeOfDay.now().format(context),
+        ),
+      );
+    });
+
+    _scrollToBottom();
+  }
+
+  /// Mengirim file dokumen langsung ke dalam percakapan
+  void _sendFileMessage(String fileName) {
+    setState(() {
+      _messages.add(
+        ChatMessage(
+          text: 'Mengirim file: $fileName',
+          isMe: true,
+          time: TimeOfDay.now().format(context),
+          fileName: fileName,
+        ),
+      );
+    });
+
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
     Future.delayed(const Duration(milliseconds: 100), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -83,6 +180,31 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         );
       }
     });
+  }
+
+  void _takeCameraPhoto() async {
+    try {
+      final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
+      if (photo != null) {
+        _sendImage(photo.path);
+      }
+    } catch (_) {
+      // Jika kamera fisik tidak aktif di emulator, kirimkan foto default
+      _sendImage(_galleryAssets[1]);
+    }
+  }
+
+  void _pickGalleryFile() async {
+    try {
+      final XFile? photo = await _picker.pickImage(source: ImageSource.gallery);
+      if (photo != null) {
+        _sendImage(photo.path);
+      } else {
+        _sendFileMessage('Dokumen_Qcumber.pdf');
+      }
+    } catch (_) {
+      _sendFileMessage('Dokumen_Qcumber.pdf');
+    }
   }
 
   void _openAudioCall() {
@@ -121,7 +243,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      resizeToAvoidBottomInset: true,
+      resizeToAvoidBottomInset: false, // Menghindari dorongan keyboard otomatis
       body: Container(
         decoration: const BoxDecoration(
           gradient: RadialGradient(
@@ -140,11 +262,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               // 1. App Bar Chat Room Khas Figma
               _buildAppBar(),
 
-              // 2. Daftar Pesan Percakapan (Message Bubbles)
+              // 2. Daftar Pesan Percakapan (Pesan Teks & Pesan Gambar yang Langsung Muncul)
               Expanded(
                 child: ListView.builder(
                   controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   itemCount: _messages.length,
                   itemBuilder: (context, index) {
                     final msg = _messages[index];
@@ -153,7 +275,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 ),
               ),
 
-              // 3. Bottom Input Bar Khas Figma (Pill Input + Mic/Gallery/Send)
+              // 3. Bottom Input Bar Khas Figma (Paperclip di kiri + Ketik Pesan.. + Mic + Image di kanan)
               _buildInputBar(),
             ],
           ),
@@ -165,7 +287,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   /// App Bar Atas Chat Room Khas Figma
   Widget _buildAppBar() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Row(
         children: [
           IconButton(
@@ -300,55 +422,165 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  /// Bubble Pesan Presisi 99% Sesuai Figma
+  /// Bubble Pesan Presisi Sesuai Figma (Teks, Gambar Langsung Muncul, dan File)
   Widget _buildMessageBubble(ChatMessage msg) {
+    final bool hasImage = msg.imageAsset != null && msg.imageAsset!.isNotEmpty;
+    final bool hasFile = msg.fileName != null && msg.fileName!.isNotEmpty;
+
     return Align(
       alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 16),
+        margin: const EdgeInsets.only(bottom: 14),
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.72,
+          maxWidth: MediaQuery.of(context).size.width * 0.74,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: hasImage
+            ? const EdgeInsets.all(7)
+            : const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         decoration: BoxDecoration(
-          color: msg.isMe
-              ? const Color(0xFFB5DA78) // Outgoing: Hijau lemon / sage terang khas Figma
-              : const Color(0xFFD5DBD8), // Incoming: Abu-abu netral kehijauan khas Figma
+          color: msg.isMe ? const Color(0xFFB5DA78) : const Color(0xFFD5DBD8),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(msg.isMe ? 18 : 3), // Kiri lancip untuk incoming
-            bottomRight: Radius.circular(msg.isMe ? 3 : 18), // Kanan lancip untuk outgoing
+            bottomLeft: Radius.circular(msg.isMe ? 18 : 3),
+            bottomRight: Radius.circular(msg.isMe ? 3 : 18),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
           ],
         ),
-        child: Text(
-          msg.text,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: Color(0xFF165540), // Teks hijau tua presisi Figma
-            height: 1.3,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. Gambar yang Langsung Tampil di Percakapan
+            if (hasImage) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: _buildImageWidget(msg.imageAsset!),
+              ),
+              if (msg.text.isNotEmpty) const SizedBox(height: 6),
+            ],
+
+            // 2. Kartu File / Dokumen
+            if (hasFile) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.insert_drive_file_rounded,
+                        color: Color(0xFF165540), size: 26),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        msg.fileName!,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF165540),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+
+            // 3. Teks Pesan
+            if (msg.text.isNotEmpty && !hasFile)
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: hasImage ? 6 : 0,
+                  vertical: hasImage ? 4 : 0,
+                ),
+                child: Text(
+                  msg.text,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF165540),
+                    height: 1.3,
+                  ),
+                ),
+              ),
+
+            // Penanda waktu kecil
+            Padding(
+              padding: EdgeInsets.only(
+                top: 2,
+                left: hasImage ? 6 : 0,
+                right: hasImage ? 6 : 0,
+              ),
+              child: Align(
+                alignment: Alignment.bottomRight,
+                child: Text(
+                  msg.time,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: const Color(0xFF165540).withValues(alpha: 0.65),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  /// Bottom Input Bar Sesuai 99% Figma Chat Room.png & Chat Room-4.png
-  Widget _buildInputBar() {
-    final bool hasText = _messageController.text.trim().isNotEmpty;
+  Widget _buildImageWidget(String path) {
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: 180,
+        errorBuilder: (context, error, stackTrace) => Container(
+          height: 150,
+          color: Colors.black12,
+          alignment: Alignment.center,
+          child: const Icon(Icons.image, size: 40, color: Color(0xFF165540)),
+        ),
+      );
+    } else {
+      return Image.file(
+        File(path),
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: 180,
+        errorBuilder: (context, error, stackTrace) => Container(
+          height: 150,
+          color: Colors.black12,
+          alignment: Alignment.center,
+          child: const Icon(Icons.image, size: 40, color: Color(0xFF165540)),
+        ),
+      );
+    }
+  }
 
+  /// Bottom Input Bar Sesuai 100% Figma: Ketik Pesan.. + Mic + Paperclip + Image
+  Widget _buildInputBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        6,
+        16,
+        MediaQuery.of(context).padding.bottom > 0
+            ? MediaQuery.of(context).padding.bottom + 8
+            : 16,
+      ),
       child: Container(
-        height: 54,
+        height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -361,29 +593,40 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             ),
           ],
           border: Border.all(
-            color: const Color(0xFFC4D5C0), // Border tipis halus Figma
-            width: 1.0,
+            color: const Color(0xFFC4D5C0),
+            width: 1.2,
           ),
         ),
         child: Row(
           children: [
-            // Kolom Teks Input (Langsung 'Ketik Pesan..' di sebelah kiri sesuai Figma)
+            // 1. Icon Paperclip di Sisi Kiri (Memicu Pop-up Dokumen/gambar sesuai Figma)
+            GestureDetector(
+              onTap: _showDokumenGambarPopup,
+              behavior: HitTestBehavior.opaque,
+              child: const Padding(
+                padding: EdgeInsets.only(left: 2, right: 8),
+                child: Icon(
+                  Icons.attach_file_rounded,
+                  size: 24,
+                  color: Color(0xFF165540),
+                ),
+              ),
+            ),
+
+            // 2. Kolom Input Teks di Tengah
             Expanded(
               child: TextField(
                 controller: _messageController,
                 onSubmitted: (_) => _sendMessage(),
-                onChanged: (_) {
-                  setState(() {});
-                },
                 style: const TextStyle(
-                  fontSize: 16,
+                  fontSize: 15.5,
                   color: Color(0xFF165540),
                   fontWeight: FontWeight.w500,
                 ),
                 decoration: const InputDecoration(
                   hintText: 'Ketik Pesan..',
                   hintStyle: TextStyle(
-                    fontSize: 16,
+                    fontSize: 15.5,
                     color: Color(0xFF165540),
                     fontWeight: FontWeight.w400,
                   ),
@@ -394,60 +637,134 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               ),
             ),
 
-            // Tombol di Sisi Kanan Input Bar
-            if (hasText)
-              GestureDetector(
-                onTap: _sendMessage,
-                behavior: HitTestBehavior.opaque,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  child: Icon(
-                    Icons.send_rounded,
-                    color: Color(0xFF165540), // Icon kirim pesawat kertas hijau Figma Chat Room-4.png
-                    size: 26,
+            // 3. Icon Mic
+            GestureDetector(
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Perekam Suara Aktif'),
+                    backgroundColor: QcumberColors.primaryGreen,
+                    duration: Duration(seconds: 1),
                   ),
-                ),
-              )
-            else ...[
-              GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Perekam Suara Aktif'),
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
-                },
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: Icon(
-                    Icons.mic_none_rounded,
-                    size: 26,
-                    color: Color(0xFF165540),
-                  ),
+                );
+              },
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5),
+                child: Icon(
+                  Icons.mic_none_rounded,
+                  size: 24,
+                  color: Color(0xFF165540),
                 ),
               ),
-              GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Pilih Foto dari Galeri'),
-                      duration: Duration(seconds: 1),
-                    ),
-                  );
-                },
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6),
-                  child: Icon(
-                    Icons.image_outlined,
-                    size: 26,
-                    color: Color(0xFF165540),
-                  ),
+            ),
+
+            // 4. Icon Image (Juga dapat memicu Pop-up Dokumen/gambar / Galeri)
+            GestureDetector(
+              onTap: _showDokumenGambarPopup,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5),
+                child: Icon(
+                  Icons.image_outlined,
+                  size: 24,
+                  color: Color(0xFF165540),
                 ),
               ),
-            ],
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Panel Bawah "semua gambar" Sesuai 100% Figma
+  /// Ketika foto diklik, GAMBAR LANGSUNG TERKIRIM DAN MUNCUL DI PERCAKAPAN
+  Widget _buildGalleryPanel() {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: Color(0xFFE5EFE2), // Warna latar sage lembut Figma
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 14,
+        bottom: MediaQuery.of(context).padding.bottom > 0
+            ? MediaQuery.of(context).padding.bottom + 8
+            : 16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header Teks "semua gambar"
+          Text(
+            'semua gambar',
+            style: GoogleFonts.poppins(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF165540),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Grid 4 Kolom: 1 Slot Kamera + 11 Slot Foto yang Langsung Kirim Gambar
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 1.0,
+            ),
+            itemCount: 12,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                // Slot 1: Kamera (Jepret foto & langsung tampil di chat)
+                return GestureDetector(
+                  onTap: _takeCameraPhoto,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDEEBCE),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.camera_alt_outlined,
+                        size: 28,
+                        color: Color(0xFF165540),
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              // Slot 2 - 12: Foto Galeri (Klik untuk LANGSUNG MUNCULKAN GAMBAR DI CHAT)
+              final assetIndex = (index - 1) % _galleryAssets.length;
+              final asset = _galleryAssets[assetIndex];
+
+              return GestureDetector(
+                onTap: () {
+                  _sendImage(asset);
+                },
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDEEBCE),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      Icons.photo_library_outlined,
+                      size: 26,
+                      color: const Color(0xFF165540).withValues(alpha: 0.9),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
