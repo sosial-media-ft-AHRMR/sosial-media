@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/story_item.dart';
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Widget bar horizontal untuk menampilkan Stories ("Slice")
@@ -66,7 +67,7 @@ class SliceStoryBar extends StatelessWidget {
               style: GoogleFonts.poppins(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: QcumberColors.primaryGreen,
+                color: ThemeController.instance.primaryTextColor,
               ),
             ),
           ],

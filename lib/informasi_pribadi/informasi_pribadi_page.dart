@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
+
 /// Halaman Informasi Pribadi Qcumber
 /// Konversi presisi 99% dari Desain Figma "Informasi dan Pribadi.png"
 ///
@@ -80,21 +82,14 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF22261C) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            stops: [0.0, 0.35, 0.8],
-            colors: [
-              Color(0xFFB5CBA9),
-              Color(0xFFF6F8F4),
-              Color(0xFFFFFFFF),
-            ],
-          ),
+        decoration: BoxDecoration(
+          gradient: ThemeController.instance.settingsGradient,
         ),
         child: SafeArea(
           child: Column(

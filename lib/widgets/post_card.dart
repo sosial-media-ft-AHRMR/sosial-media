@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Clipper presisi 100% sesuai lekukan Figma Feed.png & feed_preview.png
@@ -358,7 +359,9 @@ class _PostCardState extends State<PostCard> {
             style: GoogleFonts.poppins(
               fontSize: 13,
               fontWeight: FontWeight.w400,
-              color: QcumberColors.sageText,
+              color: ThemeController.instance.isDarkMode
+                  ? const Color(0xFFC7E39F)
+                  : QcumberColors.sageText,
             ),
           ),
 
@@ -445,7 +448,9 @@ class _PostCardState extends State<PostCard> {
           style: GoogleFonts.poppins(
             fontSize: 13,
             fontWeight: FontWeight.w400,
-            color: QcumberColors.sageText,
+            color: ThemeController.instance.isDarkMode
+                ? const Color(0xFFE5EFE2)
+                : QcumberColors.sageText,
             height: 1.35,
           ),
           children: [

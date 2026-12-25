@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Ubah Kata Sandi Qcumber
@@ -114,21 +115,12 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF22261C) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF2F7EF),
-              Colors.white,
-            ],
-            stops: [0.0, 0.18, 0.40],
-          ),
+        decoration: BoxDecoration(
+          gradient: ThemeController.instance.settingsGradient,
         ),
         child: SafeArea(
           child: Column(

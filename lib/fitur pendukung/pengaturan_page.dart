@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/auth_service.dart';
 import '../informasi_pribadi/informasi_pribadi_page.dart';
 import '../laporkan_masalah/laporkan_masalah_page.dart';
+import '../mode_gelap_terang/theme_controller.dart';
 import '../pengaturan/pengaturan.dart';
 import '../pusat bantuan/pusat_bantuan_page.dart';
+import '../screens/login_screen.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/popups/logout_dialog.dart';
 import '../widgets/popups/switch_account_sheet.dart';
@@ -31,16 +34,28 @@ class PengaturanPage extends StatefulWidget {
 class _PengaturanPageState extends State<PengaturanPage> {
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final user = AuthService.instance.currentUser;
+    final displayName =
+        (user?.displayName != null && user!.displayName!.isNotEmpty)
+            ? user.displayName!
+            : 'Alexumber';
+    final avatarUrl = (user?.photoURL != null && user!.photoURL!.isNotEmpty)
+        ? user.photoURL!
+        : 'assets/feed/alexumber_avatar.jpg';
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFCFDEC7), Color(0xFFF7FAF5), Colors.white],
-            stops: [0.0, 0.18, 0.45],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFCFDEC7), Color(0xFFF7FAF5), Colors.white],
+                  stops: [0.0, 0.18, 0.45],
+                ),
         ),
         child: SafeArea(
           bottom: false,
@@ -230,14 +245,20 @@ class _PengaturanPageState extends State<PengaturanPage> {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(16),
-                          onTap: () => showSwitchAccountSheet(context),
+                          onTap: () => showSwitchAccountSheet(
+                            context,
+                            activeUsername: displayName,
+                            activeAvatarUrl: avatarUrl,
+                          ),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16.0,
                               vertical: 12.0,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: isDark
+                                  ? const Color(0xFF1E2319)
+                                  : Colors.white,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color: const Color(0xFF82A86C)
@@ -265,34 +286,46 @@ class _PengaturanPageState extends State<PengaturanPage> {
                                     ),
                                   ),
                                   child: ClipOval(
-                                    child: Image.asset(
-                                      'assets/feed/alexumber_avatar.jpg',
-                                      fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (context, error, stackTrace) =>
-                                              const Icon(
-                                                Icons.person,
-                                                color:
-                                                    QcumberColors.primaryGreen,
-                                              ),
-                                    ),
+                                    child: avatarUrl.startsWith('http')
+                                        ? Image.network(
+                                            avatarUrl,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) =>
+                                                const Icon(
+                                                  Icons.person,
+                                                  color: QcumberColors
+                                                      .primaryGreen,
+                                                ),
+                                          )
+                                        : Image.asset(
+                                            avatarUrl,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) =>
+                                                const Icon(
+                                                  Icons.person,
+                                                  color: QcumberColors
+                                                      .primaryGreen,
+                                                ),
+                                          ),
                                   ),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Text(
-                                    'Alexumber',
+                                    displayName,
                                     style: GoogleFonts.poppins(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
-                                      color: QcumberColors.primaryGreen,
+                                      color: ThemeController
+                                          .instance.primaryTextColor,
                                     ),
                                   ),
                                 ),
-                                const Icon(
+                                Icon(
                                   Icons.arrow_forward_ios_rounded,
                                   size: 16,
-                                  color: QcumberColors.primaryGreen,
+                                  color: ThemeController
+                                      .instance.primaryTextColor,
                                 ),
                               ],
                             ),
@@ -308,7 +341,19 @@ class _PengaturanPageState extends State<PengaturanPage> {
                       icon: Icons.logout_rounded,
                       title: 'Keluar',
                       showChevron: false,
-                      onTap: () => showLogoutConfirmationDialog(context),
+                      onTap: () => showLogoutConfirmationDialog(
+                        context,
+                        onConfirmLogout: () async {
+                          final navigator = Navigator.of(context);
+                          await AuthService.instance.signOut();
+                          navigator.pushAndRemoveUntil(
+                            MaterialPageRoute(
+                              builder: (context) => const LoginScreen(),
+                            ),
+                            (route) => false,
+                          );
+                        },
+                      ),
                     ),
 
                     const SizedBox(height: 36),

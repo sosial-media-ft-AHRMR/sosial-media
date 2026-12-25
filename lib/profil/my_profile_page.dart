@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
+import '../mode_gelap_terang/theme_controller.dart';
 import '../services/auth_service.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/post_card.dart';
@@ -191,12 +192,15 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Scaffold(
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: QcumberColors.pageBackgroundGradient,
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : QcumberColors.pageBackgroundGradient,
         ),
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -256,16 +260,27 @@ class _MyProfilePageState extends State<MyProfilePage> {
                         ),
                       ),
 
-                    // Kontainer Lengkung Mulai di Y = 168 (Membentuk latar belakang melengkung)
+                    // Kontainer Lengkung Mulai di Y = 168 (Gradasi mulus menyatu ke bawah sesuai Figma)
                     Positioned(
                       top: 168,
                       left: 0,
                       right: 0,
                       bottom: 0,
                       child: Container(
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE5EFE2),
-                          borderRadius: BorderRadius.only(
+                        decoration: BoxDecoration(
+                          gradient: isDark
+                              ? QcumberColors.darkModeGradient
+                              : const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0xFFD2E5CB),
+                                    Color(0xFFF3F8F1),
+                                    Colors.white,
+                                  ],
+                                  stops: [0.0, 0.65, 1.0],
+                                ),
+                          borderRadius: const BorderRadius.only(
                             topLeft: Radius.circular(32),
                             topRight: Radius.circular(32),
                           ),
@@ -273,7 +288,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       ),
                     ),
 
-                    // Avatar Bulat Berborder Putih Tebal di Kiri Bawah Cover
+                    // Avatar Bulat Berborder Hijau Sage Lembut (#D8E8D1) di Kiri Bawah Cover
                     Positioned(
                       top: 115,
                       left: 20,
@@ -282,7 +297,10 @@ class _MyProfilePageState extends State<MyProfilePage> {
                         height: 104,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 4),
+                          border: Border.all(
+                            color: const Color(0xFFD8E8D1),
+                            width: 4,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.12),

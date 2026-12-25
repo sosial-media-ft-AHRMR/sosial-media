@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:sosial_media/firebase/auth_service.dart';
+import 'package:sosial_media/main_scaffold.dart';
 import 'package:sosial_media/screens/login_screen.dart';
 
 class DaftarBerhasilScreen extends StatelessWidget {
@@ -6,6 +8,11 @@ class DaftarBerhasilScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = AuthService.instance.currentUser;
+    final displayName = (user?.displayName != null && user!.displayName!.isNotEmpty)
+        ? user.displayName!
+        : 'Alexumber';
+
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -24,101 +31,85 @@ class DaftarBerhasilScreen extends StatelessWidget {
         ),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 36.0, vertical: 24.0),
+            padding: const EdgeInsets.symmetric(horizontal: 28.0, vertical: 28.0),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 16),
-
-                // 1. Pesan Sambutan Atas
-                Column(
-                  children: const [
-                    Text(
-                      'Welcome to the circle, Alexumber!',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF165540),
-                        height: 1.25,
-                      ),
-                    ),
-                    SizedBox(height: 14),
-                    Text(
-                      'Akunmu udah siap. Yuk intip apa yang lagi seger dan rame hari ini',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: Color(0xFF2D4F41),
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-
-                // 2. Ikon Sukses & Logo Tengah
-                Column(
-                  children: [
-                    Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF165540),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF165540).withValues(alpha: 0.35),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.check_rounded,
-                        color: Colors.white,
-                        size: 72,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Image.asset(
-                      'assets/images/logo.png',
-                      width: 90,
-                      height: 90,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Icon(
-                          Icons.eco_rounded,
-                          size: 70,
-                          color: Color(0xFF165540),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Qcumber',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF165540),
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ],
-                ),
-
-                // 3. Tombol "Masuk ke Beranda"
+                // 1. Pesan Sambutan Atas (Rata kiri & warna putih sesuai Figma)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 16.0),
-                  child: SizedBox(
-                    width: 250,
-                    height: 52,
-                    child: ElevatedButton(
+                  padding: const EdgeInsets.only(top: 24.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Welcome to the circle,\n$displayName!',
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Akunmu udah siap. Yuk intip apa yang lagi seger dan rame hari ini',
+                        textAlign: TextAlign.left,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.white,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 2. Logo Qcumber Besar di Tengah (tanpa lingkaran centang sesuai Figma)
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        'assets/images/logo.png',
+                        width: 175,
+                        height: 175,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(
+                            Icons.eco_rounded,
+                            size: 110,
+                            color: Color(0xFF165540),
+                          );
+                        },
+                      ),
+                      const Text(
+                        'Qcumber',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF165540),
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 3. Teks Aksi "Masuk ke Beranda" (sesuai Figma)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 24.0),
+                    child: TextButton(
                       onPressed: () {
-                        // Kembali ke Halaman Login
+                        final target = AuthService.instance.currentUser != null
+                            ? const MainScaffold()
+                            : const LoginScreen();
                         Navigator.of(context).pushAndRemoveUntil(
                           PageRouteBuilder(
                             pageBuilder: (context, animation, secondaryAnimation) =>
-                                const LoginScreen(),
+                                target,
                             transitionsBuilder:
                                 (context, animation, secondaryAnimation, child) {
                               return FadeTransition(opacity: animation, child: child);
@@ -128,21 +119,12 @@ class DaftarBerhasilScreen extends StatelessWidget {
                           (route) => false,
                         );
                       },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF165540),
-                        foregroundColor: Colors.white,
-                        elevation: 4,
-                        shadowColor: const Color(0xFF165540).withValues(alpha: 0.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(26),
-                        ),
-                      ),
                       child: const Text(
                         'Masuk ke Beranda',
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
+                          color: Color(0xFF165540),
                         ),
                       ),
                     ),

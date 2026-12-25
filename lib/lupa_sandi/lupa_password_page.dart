@@ -1,6 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/auth_service.dart';
 import 'verifikasi_email_page.dart';
 
 /// Halaman 1 Lupa Password sesuai desain Figma `figma/lupa sandi/Lupa password.png`
@@ -14,6 +16,7 @@ class LupaPasswordPage extends StatefulWidget {
 class _LupaPasswordPageState extends State<LupaPasswordPage> {
   final TextEditingController _inputController = TextEditingController();
   bool _isPhoneMode = false;
+  bool _isLoading = false;
 
   static const Color _primaryGreen = Color(0xFF165540);
   static const Color _fieldFillColor = Color(0xFFEAF1E6);
@@ -25,7 +28,8 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isLoading) return;
     final value = _inputController.text.trim();
     if (value.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -43,6 +47,37 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
       return;
     }
 
+    if (!_isPhoneMode) {
+      setState(() => _isLoading = true);
+      try {
+        await AuthService.instance.sendPasswordResetEmail(value);
+        if (!mounted) return;
+        await _showResetEmailSentDialog(value);
+      } on FirebaseAuthException catch (e) {
+        if (!mounted) return;
+        final msg = e.code == 'invalid-email'
+            ? 'Format email tidak valid.'
+            : (e.message ?? 'Gagal mengirim email reset password.');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), backgroundColor: Colors.red),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Terjadi kesalahan: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      } finally {
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+      }
+      return;
+    }
+
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -50,6 +85,87 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
           identifier: value,
           isPhone: _isPhoneMode,
         ),
+      ),
+    );
+  }
+
+  Future<void> _showResetEmailSentDialog(String email) async {
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          children: [
+            const Icon(Icons.mark_email_read_rounded, color: _primaryGreen),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Cek Inbox Email Anda',
+                style: GoogleFonts.poppins(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: _primaryGreen,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Tautan reset kata sandi telah dikirim oleh Firebase ke:\n\n$email\n\nSilakan buka inbox (atau folder Spam) lalu klik tautan tersebut untuk membuat kata sandi baru.',
+          style: GoogleFonts.poppins(fontSize: 13.5, color: Colors.black87),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              try {
+                await AuthService.instance.sendPasswordResetEmail(email);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Email reset sandi dikirim ulang ke $email',
+                      style: GoogleFonts.poppins(color: Colors.white),
+                    ),
+                    backgroundColor: _primaryGreen,
+                  ),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Gagal kirim ulang: $e'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
+            child: Text(
+              'Kirim Ulang',
+              style: GoogleFonts.poppins(
+                color: _primaryGreen,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _primaryGreen,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.pop(context);
+            },
+            child: Text(
+              'Kembali ke Login',
+              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
       ),
     );
   }

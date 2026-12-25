@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:sosial_media/screens/daftar_akun_screen.dart';
 import 'package:sosial_media/main_scaffold.dart';
 import 'package:sosial_media/lupa_sandi/lupa_sandi.dart';
 import 'package:sosial_media/services/auth_service.dart';
+import 'package:sosial_media/widgets/apk_download_banner.dart';
+import 'package:sosial_media/widgets/google_logo_icon.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -148,128 +151,120 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF82A86C), // Hijau segar
-              Color(0xFFB3CEC9), // Mint lembut
-              Color(0xFFF8FBFA), // Putih bersih
-            ],
-            stops: [0.0, 0.45, 1.0],
-          ),
+    final content = Container(
+      width: double.infinity,
+      height: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF82A86C), // Hijau segar
+            Color(0xFFB3CEC9), // Mint lembut
+            Color(0xFFF8FBFA), // Putih bersih
+          ],
+          stops: [0.0, 0.45, 1.0],
         ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 20.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // 1. Logo & Judul Brand
-                  Image.asset(
-                    'assets/images/logo.png',
-                    width: 120,
-                    height: 120,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const Icon(
-                        Icons.eco_rounded,
-                        size: 90,
-                        color: Color(0xFF165540),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Qcumber',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
+      ),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 20.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // 1. Logo & Judul Brand
+                Image.asset(
+                  'assets/images/logo.png',
+                  width: 165,
+                  height: 165,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(
+                      Icons.eco_rounded,
+                      size: 110,
                       color: Color(0xFF165540),
-                      letterSpacing: -0.5,
+                    );
+                  },
+                ),
+                const Text(
+                  'Qcumber',
+                  style: TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF165540),
+                    letterSpacing: -0.5,
+                  ),
+                ),
+
+                const SizedBox(height: 28),
+
+                // 2. Input Email
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Masukkan Email',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF1E1E1E),
                     ),
                   ),
-
-                  const SizedBox(height: 36),
-
-                  // 2. Input Email
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: const Text(
-                      'Masukkan Email',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E293B),
-                      ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(
+                      color: const Color(0xFF85A498),
+                      width: 1.0,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    alignment: Alignment.center,
-                    child: TextField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
-                      decoration: const InputDecoration(
-                        hintText: 'alexumber@gmail.com',
-                        hintStyle: TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  alignment: Alignment.center,
+                  child: TextField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
+                    decoration: const InputDecoration(
+                      hintText: 'Email',
+                      hintStyle: TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
                     ),
                   ),
+                ),
 
-                  const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-                  // 3. Input Password
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: const Text(
-                      'Masukkan Password',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E293B),
-                      ),
+                // 3. Input Password
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Masukkan Password',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF1E1E1E),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(
+                      color: const Color(0xFF85A498),
+                      width: 1.0,
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
                       children: [
                         Expanded(
@@ -326,7 +321,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF1E4D3E),
+                          color: Color(0xFF419213),
                         ),
                       ),
                     ),
@@ -346,7 +341,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         elevation: 3,
                         shadowColor: const Color(0xFF165540).withValues(alpha: 0.4),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(25),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                       child: _isLoading
@@ -361,7 +356,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           : const Text(
                               'Masuk',
                               style: TextStyle(
-                                fontSize: 18,
+                                fontSize: 22,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 0.5,
                               ),
@@ -400,16 +395,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Google Icon
+                      // Google Icon (4 warna resmi)
                       _socialButton(
-                        child: const Text(
-                          'G',
-                          style: TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFFEA4335),
-                          ),
-                        ),
+                        child: const GoogleLogoIcon(size: 34),
                         onTap: _isLoading ? () {} : _handleGoogleSignIn,
                       ),
                       const SizedBox(width: 24),
@@ -417,20 +405,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       _socialButton(
                         child: const Icon(
                           Icons.apple,
-                          size: 30,
+                          size: 36,
                           color: Colors.black,
                         ),
-                        onTap: _handleLogin,
+                        onTap: () => _showComingSoon('Apple'),
                       ),
-                      const SizedBox(width: 24),
+                      const SizedBox(width: 28),
                       // Smartphone Icon
                       _socialButton(
                         child: const Icon(
                           Icons.smartphone,
-                          size: 26,
+                          size: 32,
                           color: Colors.black87,
                         ),
-                        onTap: _handleLogin,
+                        onTap: () => _showComingSoon('Nomor HP'),
                       ),
                     ],
                   ),
@@ -455,18 +443,48 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF165540),
+                            color: Color(0xFF419213),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  if (kIsWeb) ...[
+                    const SizedBox(height: 16),
+                    const ApkDownloadBanner(),
+                    const SizedBox(height: 10),
+                  ],
                 ],
               ),
             ),
           ),
         ),
+    );
+
+    if (kIsWeb) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFE7EEE2),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 430, maxHeight: 880),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(body: content);
+  }
+
+  void _showComingSoon(String provider) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Login melalui $provider segera hadir'),
+        backgroundColor: const Color(0xFF165540),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -474,23 +492,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _socialButton({required Widget child, required VoidCallback onTap}) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: child,
+      borderRadius: BorderRadius.circular(24),
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: Center(child: child),
       ),
     );
   }

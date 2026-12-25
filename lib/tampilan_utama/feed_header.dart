@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Widget Header Qcumber Sesuai 99% dengan Figma feed_preview.png
@@ -18,18 +19,29 @@ class FeedHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final headerTextColor = isDark ? Colors.white : QcumberColors.primaryGreen;
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          stops: [0.0, 0.95],
-          colors: [
-            Color(0xFFFFFFFF),
-            Color(0xFFAED09B),
-          ],
-        ),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Color(0xFF25281E),
+                  Color(0xFF536744),
+                ],
+              )
+            : const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                stops: [0.0, 0.95],
+                colors: [
+                  Color(0xFFFFFFFF),
+                  Color(0xFFAED09B),
+                ],
+              ),
       ),
       padding: const EdgeInsets.only(
         top: 6.0,
@@ -54,6 +66,7 @@ class FeedHeader extends StatelessWidget {
                   width: 28,
                   height: 28,
                   fit: BoxFit.contain,
+                  color: isDark ? Colors.white : null,
                   errorBuilder: (context, error, stackTrace) => Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +114,7 @@ class FeedHeader extends StatelessWidget {
                 style: GoogleFonts.poppins(
                   fontSize: 38,
                   fontWeight: FontWeight.w700,
-                  color: QcumberColors.primaryGreen,
+                  color: headerTextColor,
                   letterSpacing: -0.5,
                   height: 1.1,
                 ),
@@ -112,7 +125,7 @@ class FeedHeader extends StatelessWidget {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.w400,
-                  color: QcumberColors.primaryGreen,
+                  color: headerTextColor,
                   letterSpacing: 0.1,
                 ),
               ),

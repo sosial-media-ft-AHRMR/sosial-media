@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Floating Bottom Navigation Bar dengan 5 tab
@@ -16,14 +17,16 @@ class FloatingBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Container(
       margin: const EdgeInsets.only(left: 18, right: 18, bottom: 20),
       height: 64,
       decoration: BoxDecoration(
-        color: QcumberColors.white,
+        color: isDark ? const Color(0xFF25281E) : QcumberColors.white,
         borderRadius: BorderRadius.circular(32),
         border: Border.all(
-          color: const Color(0xFFDEEBCE).withValues(alpha: 0.7),
+          color: (isDark ? const Color(0xFF536744) : const Color(0xFFDEEBCE))
+              .withValues(alpha: 0.7),
           width: 1.2,
         ),
         boxShadow: [
@@ -71,21 +74,23 @@ class FloatingBottomNav extends StatelessWidget {
 
   Widget _buildNavAssetItem({required int index, required String assetPath}) {
     final bool isActive = currentIndex == index;
+    final bool isDark = ThemeController.instance.isDarkMode;
+    final Color activeColor =
+        isDark ? Colors.white : QcumberColors.primaryGreen;
+    final Color inactiveColor =
+        isDark ? const Color(0xFF9AB88C) : QcumberColors.lightSage;
 
     return InkWell(
       onTap: () => onTabSelected(index),
       borderRadius: BorderRadius.circular(30),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 150),
-          opacity: isActive ? 1.0 : 0.70,
-          child: Image.asset(
-            assetPath,
-            width: 28,
-            height: 28,
-            fit: BoxFit.contain,
-          ),
+        child: Image.asset(
+          assetPath,
+          width: 28,
+          height: 28,
+          fit: BoxFit.contain,
+          color: isActive ? activeColor : inactiveColor,
         ),
       ),
     );

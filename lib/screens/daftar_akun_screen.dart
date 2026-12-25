@@ -240,7 +240,7 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
                             elevation: 3,
                             shadowColor: const Color(0xFF165540).withValues(alpha: 0.4),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(25),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                           child: _isLoading
@@ -298,14 +298,11 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
           height: 48,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: const Color(0xFF85A498),
+              width: 1.0,
+            ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,

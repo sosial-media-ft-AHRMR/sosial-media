@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../profil/profil.dart';
 import '../theme/qcumber_colors.dart';
 
@@ -180,12 +181,15 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Container(
       width: double.infinity,
       height: double.infinity,
       // Gradasi warna latar belakang resmi sesuai Foto Kedua
-      decoration: const BoxDecoration(
-        gradient: QcumberColors.pageBackgroundGradient,
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? QcumberColors.darkModeGradient
+            : QcumberColors.pageBackgroundGradient,
       ),
       child: SafeArea(
         bottom: false,
@@ -202,7 +206,7 @@ class _SearchPageState extends State<SearchPage> {
                 style: GoogleFonts.poppins(
                   fontSize: 34,
                   fontWeight: FontWeight.w700,
-                  color: QcumberColors.primaryGreen,
+                  color: ThemeController.instance.primaryTextColor,
                   letterSpacing: -0.5,
                 ),
               ),

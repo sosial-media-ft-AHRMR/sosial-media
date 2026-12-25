@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../mode_gelap_terang/theme_controller.dart';
 import '../../theme/qcumber_colors.dart';
 
 /// Switch Account Bottom Sheet ("Beralih akun.png")
@@ -26,10 +27,11 @@ class SwitchAccountSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFECF2E9), // Warna presisi Figma Beralih akun.png
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF25281E) : const Color(0xFFECF2E9),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
       child: SafeArea(
@@ -74,16 +76,27 @@ class SwitchAccountSheet extends StatelessWidget {
                           ),
                         ),
                         child: ClipOval(
-                          child: Image.asset(
-                            activeAvatarUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(
-                              Icons.person,
-                              color: QcumberColors.primaryGreen,
-                              size: 26,
-                            ),
-                          ),
+                          child: activeAvatarUrl.startsWith('http')
+                              ? Image.network(
+                                  activeAvatarUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(
+                                    Icons.person,
+                                    color: QcumberColors.primaryGreen,
+                                    size: 26,
+                                  ),
+                                )
+                              : Image.asset(
+                                  activeAvatarUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(
+                                    Icons.person,
+                                    color: QcumberColors.primaryGreen,
+                                    size: 26,
+                                  ),
+                                ),
                         ),
                       ),
                       const SizedBox(width: 14),

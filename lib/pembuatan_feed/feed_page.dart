@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
 import '../models/story_item.dart';
+import '../mode_gelap_terang/theme_controller.dart';
 import 'menambah_cerita.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/post_card.dart';
@@ -54,11 +55,14 @@ class FeedPageState extends State<FeedPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Container(
       width: double.infinity,
       height: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: QcumberColors.pageBackgroundGradient,
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? QcumberColors.darkModeGradient
+            : QcumberColors.pageBackgroundGradient,
       ),
       child: SafeArea(
         bottom: false,

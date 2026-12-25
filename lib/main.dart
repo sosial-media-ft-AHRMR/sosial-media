@@ -1,5 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'firebase_options.dart';
+import 'firebase/firebase.dart';
 
 import 'fitur pendukung/fitur_pendukung.dart';
 import 'informasi_pribadi/informasi_pribadi_page.dart';
@@ -25,7 +31,11 @@ import 'ubah_sandi/ubah_sandi_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (!kIsWeb) {
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  }
+  await NotificationService.instance.initialize();
   runApp(const QcumberApp());
 }
 
@@ -46,7 +56,7 @@ class QcumberApp extends StatelessWidget {
           theme: ThemeData(
             useMaterial3: true,
             brightness: Brightness.light,
-            fontFamily: 'sans-serif',
+            fontFamily: GoogleFonts.poppins().fontFamily,
             scaffoldBackgroundColor: Colors.white,
             colorScheme: ColorScheme.fromSeed(
               brightness: Brightness.light,
@@ -58,7 +68,7 @@ class QcumberApp extends StatelessWidget {
           darkTheme: ThemeData(
             useMaterial3: true,
             brightness: Brightness.dark,
-            fontFamily: 'sans-serif',
+            fontFamily: GoogleFonts.poppins().fontFamily,
             scaffoldBackgroundColor: const Color(0xFF1A1D16),
             colorScheme: ColorScheme.fromSeed(
               brightness: Brightness.dark,

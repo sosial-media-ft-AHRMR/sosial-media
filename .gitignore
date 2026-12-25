@@ -46,3 +46,13 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Android release signing (do not commit!)
+android/key.properties
+*.jks
+*.keystore
+
+# Local build & Firebase hosting cache
+android/build/
+.firebase/
+

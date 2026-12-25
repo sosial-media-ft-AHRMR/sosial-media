@@ -1,21 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../firebase/auth_service.dart';
 import '../../fitur pendukung/disimpan_page.dart';
 import '../../fitur pendukung/notifikasi_page.dart';
 import '../../fitur pendukung/pengaturan_page.dart';
+import '../../mode_gelap_terang/theme_controller.dart';
+import '../../screens/login_screen.dart';
 import '../../theme/qcumber_colors.dart';
 import 'logout_dialog.dart';
 
-/// Menu Bar Drawer Qcumber
-/// Konversi presisi 99% dari Desain Figma "Menu Bar.png" (220 x 874)
-///
-/// Fitur:
-/// - Lebar presisi 220px dengan gradien halus latar hijau sage lembut ke putih
-/// - Profil header: Foto avatar Alexumber dan username 'Alexumber' (#165540)
-/// - Menu navigasi: Notifikasi, Disimpan, Pengaturan
-/// - Tombol Keluar di bagian bawah dengan konfirmasi logout terintegrasi
+/// Menu Bar Drawer Qcumber (Desain Figma Menu Bar.png, lebar 220px).
 class MenuBarDrawer extends StatelessWidget {
+  final VoidCallback? onProfileTap;
   final VoidCallback? onNotificationTap;
   final VoidCallback? onSavedTap;
   final VoidCallback? onSettingsTap;
@@ -23,6 +20,7 @@ class MenuBarDrawer extends StatelessWidget {
 
   const MenuBarDrawer({
     super.key,
+    this.onProfileTap,
     this.onNotificationTap,
     this.onSavedTap,
     this.onSettingsTap,
@@ -31,24 +29,35 @@ class MenuBarDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final user = AuthService.instance.currentUser;
+    final displayName =
+        (user?.displayName != null && user!.displayName!.isNotEmpty)
+            ? user.displayName!
+            : 'Alexumber';
+    final photoUrl = user?.photoURL ?? '';
+
     return Drawer(
-      width: 220,
-      elevation: 8,
+      width: 224,
+      elevation: 6,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.horizontal(right: Radius.circular(20)),
+        borderRadius: BorderRadius.horizontal(right: Radius.circular(24)),
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFDBE6D5),
-              Color(0xFFFBFCFA),
-              Color(0xFFFBFCFA),
-            ],
-            stops: [0.0, 0.35, 1.0],
-          ),
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.horizontal(right: Radius.circular(24)),
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFDBE6D5),
+                    Color(0xFFFBFCFA),
+                    Color(0xFFFBFCFA),
+                  ],
+                  stops: [0.0, 0.30, 1.0],
+                ),
         ),
         child: SafeArea(
           child: Column(
@@ -56,56 +65,72 @@ class MenuBarDrawer extends StatelessWidget {
             children: [
               const SizedBox(height: 24),
 
-              // 1. Profil Pengguna Header: Avatar + Username
+              // 1. Profil Pengguna Header: Avatar + Nama Akun Asli
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18.0),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: QcumberColors.cucumberGreen,
-                          width: 1.5,
-                        ),
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/feed/alexumber_avatar.jpg',
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                            Icons.person,
-                            color: QcumberColors.primaryGreen,
-                            size: 26,
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () {
+                    Navigator.pop(context);
+                    onProfileTap?.call();
+                  },
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: QcumberColors.cucumberGreen,
+                            width: 1.5,
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Alexumber',
-                        style: GoogleFonts.poppins(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: QcumberColors.primaryGreen,
+                        child: ClipOval(
+                          child: photoUrl.startsWith('http')
+                              ? Image.network(
+                                  photoUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    Icons.account_circle,
+                                    size: 40,
+                                    color: QcumberColors.primaryGreen,
+                                  ),
+                                )
+                              : Image.asset(
+                                  'assets/feed/alexumber_avatar.jpg',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    Icons.account_circle,
+                                    size: 40,
+                                    color: QcumberColors.primaryGreen,
+                                  ),
+                                ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          displayName,
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: ThemeController.instance.primaryTextColor,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 40),
 
-              // 2. Daftar Menu Navigasi Utama
-              _buildMenuItem(
-                icon: Icons.notifications_none_rounded,
+              _buildDrawerItem(
+                iconAsset: 'assets/feed/icon_drawer_notifikasi.png',
+                fallbackIcon: Icons.notifications_none_rounded,
                 title: 'Notifikasi',
                 onTap: () {
                   final navigator = Navigator.of(context);
@@ -121,10 +146,12 @@ class MenuBarDrawer extends StatelessWidget {
                   }
                 },
               ),
-              const SizedBox(height: 10),
 
-              _buildMenuItem(
-                icon: Icons.bookmark_border_rounded,
+              const SizedBox(height: 24),
+
+              _buildDrawerItem(
+                iconAsset: 'assets/feed/icon_drawer_disimpan.png',
+                fallbackIcon: Icons.bookmark_border_rounded,
                 title: 'Disimpan',
                 onTap: () {
                   final navigator = Navigator.of(context);
@@ -140,10 +167,12 @@ class MenuBarDrawer extends StatelessWidget {
                   }
                 },
               ),
-              const SizedBox(height: 10),
 
-              _buildMenuItem(
-                icon: Icons.settings_outlined,
+              const SizedBox(height: 24),
+
+              _buildDrawerItem(
+                iconAsset: 'assets/feed/icon_drawer_pengaturan.png',
+                fallbackIcon: Icons.settings_outlined,
                 title: 'Pengaturan',
                 onTap: () {
                   final navigator = Navigator.of(context);
@@ -162,23 +191,33 @@ class MenuBarDrawer extends StatelessWidget {
 
               const Spacer(),
 
-              // 3. Tombol Logout / Keluar di Bagian Bawah
-              Padding(
-                padding: const EdgeInsets.only(bottom: 24.0),
-                child: _buildMenuItem(
-                  icon: Icons.logout_rounded,
-                  title: 'Keluar',
-                  color: const Color(0xFFC3423F),
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onLogoutTap != null) {
-                      onLogoutTap!();
-                    } else {
-                      showLogoutConfirmationDialog(context);
-                    }
-                  },
-                ),
+              _buildDrawerItem(
+                iconAsset: 'assets/feed/icon_drawer_keluar.png',
+                fallbackIcon: Icons.logout_rounded,
+                title: 'Keluar',
+                onTap: () {
+                  Navigator.pop(context);
+                  if (onLogoutTap != null) {
+                    onLogoutTap!();
+                  } else {
+                    showLogoutConfirmationDialog(
+                      context,
+                      onConfirmLogout: () async {
+                        final navigator = Navigator.of(context);
+                        await AuthService.instance.signOut();
+                        navigator.pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (context) => const LoginScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      },
+                    );
+                  }
+                },
               ),
+
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -186,39 +225,46 @@ class MenuBarDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildMenuItem({
-    required IconData icon,
+  Widget _buildDrawerItem({
+    required String iconAsset,
+    required IconData fallbackIcon,
     required String title,
     required VoidCallback onTap,
-    Color? color,
   }) {
-    final textColor = color ?? QcumberColors.primaryGreen;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        splashColor: QcumberColors.cucumberGreen.withValues(alpha: 0.15),
-        highlightColor: Colors.transparent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-          child: Row(
-            children: [
-              Icon(icon, size: 22, color: textColor),
-              const SizedBox(width: 14),
-              Text(
+    final color = ThemeController.instance.primaryTextColor;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22.0, vertical: 6.0),
+        child: Row(
+          children: [
+            Image.asset(
+              iconAsset,
+              width: 24,
+              height: 24,
+              color: color,
+              errorBuilder: (context, error, stackTrace) => Icon(
+                fallbackIcon,
+                color: color,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
                 title,
                 style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: textColor,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: color,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
-

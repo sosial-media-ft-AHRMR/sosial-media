@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/auth_service.dart';
 import '../models/post_item.dart';
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/post_card.dart';
 
@@ -67,14 +69,24 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
 
+    final currentUser = AuthService.instance.currentUser;
+    final userName = (currentUser?.displayName != null &&
+            currentUser!.displayName!.isNotEmpty)
+        ? currentUser.displayName!
+        : 'Alexumber';
+    final avatarUrl = (currentUser?.photoURL != null &&
+            currentUser!.photoURL!.isNotEmpty)
+        ? currentUser.photoURL!
+        : 'assets/feed/alexumber_avatar.jpg';
+
     setState(() {
       _comments.add({
         'id': 'c_${DateTime.now().millisecondsSinceEpoch}',
-        'username': 'Anda',
+        'username': userName,
         'isVerified': true,
         'timeAgo': 'Baru saja',
         'text': text,
-        'avatarUrl': 'assets/feed/avatar_thv.png',
+        'avatarUrl': avatarUrl,
         'isLiked': false,
         'replies': [],
       });
@@ -94,16 +106,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Scaffold(
-      backgroundColor: QcumberColors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : QcumberColors.white,
       body: Stack(
         children: [
           // 1. Efek Latar Radial Glow
           Positioned.fill(
             child: Container(
-              decoration: const BoxDecoration(
-                color: QcumberColors.white,
-                gradient: QcumberColors.backgroundGlow,
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF25281E) : QcumberColors.white,
+                gradient: isDark
+                    ? QcumberColors.darkModeGradient
+                    : QcumberColors.backgroundGlow,
               ),
             ),
           ),

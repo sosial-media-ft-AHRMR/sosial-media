@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../mode_gelap_terang/theme_controller.dart';
 import '../../theme/qcumber_colors.dart';
 
 /// Logout Confirmation Dialog / Bottom Sheet
@@ -21,10 +22,12 @@ class LogoutConfirmationDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final primaryText = ThemeController.instance.primaryTextColor;
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFE7EEE2), // Warna latar presisi Figma Log Out.png
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF25281E) : const Color(0xFFE7EEE2),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
       child: SafeArea(
@@ -36,12 +39,20 @@ class LogoutConfirmationDialog extends StatelessWidget {
             Container(
               width: 38,
               height: 4,
-              margin: const EdgeInsets.only(bottom: 24),
+              margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
                 color: const Color(0xFF82A86C).withValues(alpha: 0.6),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
+
+            // Ikon Logout 60x60 sesuai Figma Log Out.png
+            Icon(
+              Icons.logout_rounded,
+              size: 60,
+              color: primaryText,
+            ),
+            const SizedBox(height: 12),
 
             // Teks Pertanyaan Konfirmasi
             Text(
@@ -49,7 +60,7 @@ class LogoutConfirmationDialog extends StatelessWidget {
               style: GoogleFonts.poppins(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: QcumberColors.primaryGreen,
+                color: primaryText,
                 height: 1.4,
               ),
               textAlign: TextAlign.center,
