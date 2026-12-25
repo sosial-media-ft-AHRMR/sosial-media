@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../firebase/auth_service.dart';
 import '../models/post_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/post_card.dart';
 
@@ -56,6 +57,27 @@ class _PostDetailPageState extends State<PostDetailPage> {
       // Postingan lain menampilkan kondisi "Belum ada komentar" sesuai No Comment.png
       _comments = [];
     }
+    _loadCommentsFromApi();
+  }
+
+  Future<void> _loadCommentsFromApi() async {
+    final apiComments = await ApiService.fetchComments(widget.post.id);
+    if (apiComments != null && apiComments.isNotEmpty && mounted) {
+      setState(() {
+        _comments = apiComments
+            .map((c) => {
+                  'id': c.id,
+                  'username': c.username,
+                  'isVerified': false,
+                  'timeAgo': c.createdAt,
+                  'text': c.commentText,
+                  'avatarUrl': c.avatarUrl,
+                  'isLiked': false,
+                  'replies': <Map<String, dynamic>>[],
+                })
+            .toList();
+      });
+    }
   }
 
   @override
@@ -65,7 +87,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     super.dispose();
   }
 
-  void _addComment() {
+  Future<void> _addComment() async {
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
 
@@ -82,11 +104,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
     setState(() {
       _comments.add({
         'id': 'c_${DateTime.now().millisecondsSinceEpoch}',
-        'username': userName,
+        'username': (currentUser?.displayName != null &&
+                currentUser!.displayName!.isNotEmpty)
+            ? userName
+            : ApiService.currentUserName,
         'isVerified': true,
         'timeAgo': 'Baru saja',
         'text': text,
-        'avatarUrl': avatarUrl,
+        'avatarUrl': (currentUser?.photoURL != null &&
+                currentUser!.photoURL!.isNotEmpty)
+            ? avatarUrl
+            : ApiService.currentUserPhotoUrl,
         'isLiked': false,
         'replies': [],
       });
@@ -95,11 +123,21 @@ class _PostDetailPageState extends State<PostDetailPage> {
     _commentController.clear();
     FocusScope.of(context).unfocus();
 
+    final saved = await ApiService.createComment(
+      postId: widget.post.id,
+      commentText: text,
+    );
+
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Komentar berhasil dikirim!'),
-        backgroundColor: QcumberColors.primaryGreen,
-        duration: Duration(seconds: 1),
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Komentar berhasil dikirim ke MySQL!'
+              : 'Komentar tampil lokal (gagal simpan ke server MySQL).',
+        ),
+        backgroundColor: saved ? QcumberColors.primaryGreen : Colors.orange[800],
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -397,6 +435,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           Expanded(
             child: TextField(
               controller: _commentController,
+              textInputAction: TextInputAction.send,
               style: GoogleFonts.poppins(fontSize: 14, color: Colors.black87),
               decoration: InputDecoration(
                 hintText: 'Komentar',

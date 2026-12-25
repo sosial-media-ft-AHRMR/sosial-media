@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:sosial_media/screens/daftar_berhasil_screen.dart';
+import 'package:sosial_media/services/api_service.dart';
 import 'package:sosial_media/services/auth_service.dart';
 
 class DaftarAkunScreen extends StatefulWidget {
@@ -65,11 +66,21 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await AuthService.instance.registerWithEmail(
+      final credential = await AuthService.instance.registerWithEmail(
         name: nama,
         email: email,
         password: password,
       );
+
+      final user = credential.user;
+      if (user != null) {
+        await ApiService.syncUser(
+          uid: user.uid,
+          name: nama,
+          username: '@${nama.replaceAll(RegExp(r'\s+'), '').toLowerCase()}',
+          email: email,
+        );
+      }
 
       if (!mounted) return;
 

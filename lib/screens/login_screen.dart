@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:sosial_media/screens/daftar_akun_screen.dart';
 import 'package:sosial_media/main_scaffold.dart';
 import 'package:sosial_media/lupa_sandi/lupa_sandi.dart';
+import 'package:sosial_media/services/api_service.dart';
 import 'package:sosial_media/services/auth_service.dart';
 import 'package:sosial_media/widgets/apk_download_banner.dart';
 import 'package:sosial_media/widgets/google_logo_icon.dart';
@@ -45,10 +46,24 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await AuthService.instance.loginWithEmail(
+      final credential = await AuthService.instance.loginWithEmail(
         email: email,
         password: password,
       );
+
+      final user = credential.user;
+      if (user != null) {
+        final displayName = (user.displayName != null && user.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : email.split('@').first;
+        await ApiService.syncUser(
+          uid: user.uid,
+          name: displayName,
+          username: '@${displayName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}',
+          email: user.email ?? email,
+          photoUrl: user.photoURL ?? '',
+        );
+      }
 
       if (!mounted) return;
 
@@ -102,6 +117,20 @@ class _LoginScreenState extends State<LoginScreen> {
       if (credential == null) {
         // User membatalkan
         return;
+      }
+
+      final user = credential.user;
+      if (user != null) {
+        final displayName = (user.displayName != null && user.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : 'Pengguna Google';
+        await ApiService.syncUser(
+          uid: user.uid,
+          name: displayName,
+          username: '@${displayName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}',
+          email: user.email ?? '',
+          photoUrl: user.photoURL ?? '',
+        );
       }
 
       if (!mounted) return;

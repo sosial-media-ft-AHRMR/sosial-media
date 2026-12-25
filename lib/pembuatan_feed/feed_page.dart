@@ -28,6 +28,12 @@ class FeedPageState extends State<FeedPage> {
   final ScrollController _scrollController = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    PostRepository.loadFromApi();
+  }
+
+  @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
