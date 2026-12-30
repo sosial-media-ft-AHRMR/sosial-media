@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
+import '../mode_gelap_terang/theme_controller.dart';
+import '../services/auth_service.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/post_card.dart';
 import 'edit_profil_page.dart';
@@ -33,20 +35,71 @@ class _MyProfilePageState extends State<MyProfilePage> {
   String _name = 'Alexumber';
   String _handle = '@acumber';
   String _bio = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
-  final String _avatarUrl = 'assets/feed/alexumber_avatar.jpg';
+  String _avatarUrl = 'assets/feed/alexumber_avatar.jpg';
   final String _coverUrl = 'assets/feed/alexumber_cover.jpg';
-  final String _followers = '15RB';
-  final String _following = '300';
+  String _followers = '15RB';
+  String _following = '300';
+  bool _isLoggedInUser = false;
 
   late List<PostItem> _myPosts;
 
   @override
   void initState() {
     super.initState();
+    _loadUserProfile();
     _initializePosts();
   }
 
+  Future<void> _loadUserProfile() async {
+    final user = AuthService.instance.currentUser;
+    if (user != null) {
+      _isLoggedInUser = true;
+      _followers = '0';
+      _following = '0';
+      if (user.displayName != null && user.displayName!.isNotEmpty) {
+        _name = user.displayName!;
+      }
+      if (user.email != null && user.email!.isNotEmpty) {
+        _handle = '@${user.email!.split('@').first}';
+      }
+      if (user.photoURL != null && user.photoURL!.isNotEmpty) {
+        _avatarUrl = user.photoURL!;
+      }
+
+      final profile = await AuthService.instance.getUserProfile(user.uid);
+      if (profile != null && mounted) {
+        setState(() {
+          if (profile['name'] != null && profile['name'].toString().isNotEmpty) {
+            _name = profile['name'];
+          }
+          if (profile['username'] != null && profile['username'].toString().isNotEmpty) {
+            _handle = profile['username'];
+          }
+          if (profile['bio'] != null && profile['bio'].toString().isNotEmpty) {
+            _bio = profile['bio'];
+          }
+          if (profile['photoUrl'] != null && profile['photoUrl'].toString().isNotEmpty) {
+            _avatarUrl = profile['photoUrl'];
+          }
+          if (profile['followersCount'] != null) {
+            _followers = profile['followersCount'].toString();
+          }
+          if (profile['followingCount'] != null) {
+            _following = profile['followingCount'].toString();
+          }
+          _initializePosts();
+        });
+      } else if (mounted) {
+        setState(_initializePosts);
+      }
+    }
+  }
+
   void _initializePosts() {
+    if (_isLoggedInUser) {
+      _myPosts = [];
+      return;
+    }
     _myPosts = [
       PostItem(
         id: 'alexumber_post_1',
@@ -126,6 +179,16 @@ class _MyProfilePageState extends State<MyProfilePage> {
         }
         _initializePosts();
       });
+
+      final user = AuthService.instance.currentUser;
+      if (user != null) {
+        await AuthService.instance.updateUserProfile(
+          uid: user.uid,
+          name: _name,
+          username: _handle,
+          bio: _bio,
+        );
+      }
     }
   }
 
@@ -145,12 +208,15 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Scaffold(
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: QcumberColors.pageBackgroundGradient,
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : QcumberColors.pageBackgroundGradient,
         ),
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -210,16 +276,18 @@ class _MyProfilePageState extends State<MyProfilePage> {
                         ),
                       ),
 
-                    // Kontainer Lengkung Mulai di Y = 168 (Membentuk latar belakang melengkung)
+                    // Kontainer Lengkung Mulai di Y = 168 (menyatu mulus tanpa garis putih)
                     Positioned(
                       top: 168,
                       left: 0,
                       right: 0,
                       bottom: 0,
                       child: Container(
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE5EFE2),
-                          borderRadius: BorderRadius.only(
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? const Color(0xFF25281E)
+                              : const Color(0xFFE5EFE2),
+                          borderRadius: const BorderRadius.only(
                             topLeft: Radius.circular(32),
                             topRight: Radius.circular(32),
                           ),
@@ -227,7 +295,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       ),
                     ),
 
-                    // Avatar Bulat Berborder Putih Tebal di Kiri Bawah Cover
+                    // Avatar Bulat Berborder Hijau Sage Lembut (#D8E8D1) di Kiri Bawah Cover
                     Positioned(
                       top: 115,
                       left: 20,
@@ -236,7 +304,10 @@ class _MyProfilePageState extends State<MyProfilePage> {
                         height: 104,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 4),
+                          border: Border.all(
+                            color: const Color(0xFFD8E8D1),
+                            width: 4,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.12),
@@ -246,18 +317,31 @@ class _MyProfilePageState extends State<MyProfilePage> {
                           ],
                         ),
                         child: ClipOval(
-                          child: Image.asset(
-                            _avatarUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              color: const Color(0xFFDEEBCE),
-                              child: const Icon(
-                                Icons.person,
-                                size: 54,
-                                color: Color(0xFF165540),
-                              ),
-                            ),
-                          ),
+                          child: _avatarUrl.startsWith('http')
+                              ? Image.network(
+                                  _avatarUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    color: const Color(0xFFDEEBCE),
+                                    child: const Icon(
+                                      Icons.person,
+                                      size: 54,
+                                      color: Color(0xFF165540),
+                                    ),
+                                  ),
+                                )
+                              : Image.asset(
+                                  _avatarUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    color: const Color(0xFFDEEBCE),
+                                    child: const Icon(
+                                      Icons.person,
+                                      size: 54,
+                                      color: Color(0xFF165540),
+                                    ),
+                                  ),
+                                ),
                         ),
                       ),
                     ),
@@ -299,12 +383,14 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 ),
               ),
 
-              // 2. Bagian Konten Profil di Bawah Banner
+              // 2. Bagian Konten Profil di Bawah Banner (warna menyatu mulus)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE5EFE2),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF25281E)
+                      : const Color(0xFFE5EFE2),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,16 +514,54 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 ),
               ),
 
-              // 3. Feed Postingan Notched Foto (Sesuai My Profile.png)
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(top: 8, bottom: 120),
-                itemCount: _myPosts.length,
-                itemBuilder: (context, index) {
-                  return PostCard(post: _myPosts[index]);
-                },
-              ),
+              // 3. Feed Postingan Notched Foto atau Empty State akun baru
+              if (_myPosts.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 48, 24, 140),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.photo_library_outlined,
+                          size: 52,
+                          color: isDark
+                              ? const Color(0xFFC7E39F)
+                              : const Color(0xFF82A86C),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Belum ada postingan',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: ThemeController.instance.primaryTextColor,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tekan tombol + di bawah untuk membagikan momen pertamamu.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(
+                            fontSize: 13,
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF536947),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.only(top: 8, bottom: 120),
+                  itemCount: _myPosts.length,
+                  itemBuilder: (context, index) {
+                    return PostCard(post: _myPosts[index]);
+                  },
+                ),
             ],
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../services/api_service.dart';
 
 /// Model data lokasi (nama alamat & koordinat opsional) yang kompatibel
 /// dengan feed, detail post, chat, maupun fitur sharing.
@@ -174,6 +175,52 @@ class PostItem {
       likeCount: (map['likeCount'] as num?)?.toInt() ?? 0,
     );
   }
+  
+  /// Konversi JSON dari REST API MySQL ke objek PostItem
+  factory PostItem.fromJson(Map<String, dynamic> json) {
+    final rawLikes = json['like_count'] ?? json['likes_count'] ?? 0;
+    final parsedLikes = int.tryParse(rawLikes.toString()) ?? 0;
+    final rawLiked = json['is_liked'];
+    final isLiked = rawLiked == true || rawLiked == 1 || rawLiked == '1';
+
+    final rawLat = json['latitude'];
+    final rawLng = json['longitude'];
+    final double? latitude = rawLat is num
+        ? rawLat.toDouble()
+        : double.tryParse(rawLat?.toString() ?? '');
+    final double? longitude = rawLng is num
+        ? rawLng.toDouble()
+        : double.tryParse(rawLng?.toString() ?? '');
+
+    final rawLocation =
+        (json['location_name'] ?? json['location'] ?? '').toString().trim();
+    final location = rawLocation.isNotEmpty
+        ? rawLocation
+        : (latitude != null && longitude != null)
+            ? '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}'
+            : 'Indonesia';
+
+    return PostItem(
+      id: (json['id'] ?? '').toString(),
+      username: (json['username'] ?? json['user_name'] ?? json['name'] ?? 'Qcumber').toString(),
+      location: location,
+      latitude: latitude,
+      longitude: longitude,
+      userAvatarUrl: (json['user_photo_url'] ??
+              json['photo_url'] ??
+              json['user_avatar_url'] ??
+              'assets/feed/avatar_qcumber.jpg')
+          .toString(),
+      postImageUrl:
+          (json['image_url'] ?? 'assets/feed/post_bali.png').toString(),
+      timeAgo: (json['created_at'] ?? 'Baru saja').toString(),
+      caption: (json['caption'] ?? '').toString(),
+      isVerified: json['is_verified'] == true || json['is_verified'] == 1,
+      isLiked: isLiked,
+      isSaved: false,
+      likeCount: parsedLikes,
+    );
+  }
 
   /// 5 Postingan mock dengan gambar asli lokal hasil ekspor Figma
   static List<PostItem> getMockPosts() {
@@ -263,7 +310,17 @@ class PostRepository {
   static final ValueNotifier<List<PostItem>> postsNotifier =
       ValueNotifier<List<PostItem>>(PostItem.getMockPosts());
 
-  /// Menambahkan postingan baru langsung ke paling atas feed
+  /// Mengambil data postingan terbaru dari API MySQL.
+  /// Jika API offline / belum dijalankan, tetap mempertahankan data lokal agar UI tidak kosong.
+  static Future<void> loadFromApi() async {
+    final rawPosts = await ApiService.fetchPosts();
+    if (rawPosts != null && rawPosts.isNotEmpty) {
+      postsNotifier.value =
+          rawPosts.map((json) => PostItem.fromJson(json)).toList();
+    }
+  }
+
+  /// Menambahkan postingan baru langsung ke paling atas feed dan mengirim ke MySQL
   static void addPost({
     required String imagePath,
     required String caption,
@@ -271,28 +328,40 @@ class PostRepository {
     double? latitude,
     double? longitude,
   }) {
-    final currentList = List<PostItem>.from(postsNotifier.value);
     final trimmedLocation = location?.trim() ?? '';
     final resolvedLocation = trimmedLocation.isNotEmpty
         ? trimmedLocation
         : (latitude != null && longitude != null)
             ? '${latitude.toStringAsFixed(4)}, ${longitude.toStringAsFixed(4)}'
             : 'Jakarta, Indonesia';
+    final effectiveCaption =
+        caption.isEmpty ? 'A fresh slice of life #Qcumber' : caption;
+
+    final currentList = List<PostItem>.from(postsNotifier.value);
 
     final newPost = PostItem(
       id: 'post_${DateTime.now().millisecondsSinceEpoch}',
-      username: 'Qcumber',
+      username: ApiService.currentUserName,
       location: resolvedLocation,
       latitude: latitude,
       longitude: longitude,
       isVerified: true,
-      userAvatarUrl: 'assets/feed/avatar_qcumber.jpg',
+      userAvatarUrl: ApiService.currentUserPhotoUrl,
       postImageUrl: imagePath,
       timeAgo: 'Baru saja',
-      caption: caption.isEmpty ? 'A fresh slice of life #Qcumber' : caption,
+      caption: effectiveCaption,
       likeCount: 0,
     );
     currentList.insert(0, newPost);
     postsNotifier.value = currentList;
+
+    // Kirim ke backend API MySQL
+    ApiService.createPost(
+      caption: effectiveCaption,
+      imageUrl: imagePath,
+      locationName: resolvedLocation,
+      latitude: latitude,
+      longitude: longitude,
+    );
   }
 }

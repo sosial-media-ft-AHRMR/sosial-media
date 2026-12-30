@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
+import '../theme/qcumber_colors.dart';
 import 'masukkan_kata_sandi_dua_langkah_page.dart';
 
 /// Halaman 1 Pengantar Verifikasi Dua Langkah sesuai desain Figma
@@ -13,22 +15,30 @@ class AturVerifikasiDuaLangkahPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final titleColor = isDark ? Colors.white : _primaryGreen;
+    final bodyColor = isDark ? Colors.white70 : _subtitleGreen;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.20, 0.50],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFFCFDEC7),
+                      Color(0xFFF7FAF5),
+                      Colors.white,
+                    ],
+                    stops: [0.0, 0.20, 0.50],
+                  ),
+                ).gradient,
         ),
         child: SafeArea(
           child: Column(
@@ -43,9 +53,9 @@ class AturVerifikasiDuaLangkahPage extends StatelessWidget {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: _primaryGreen,
+                        color: titleColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -60,7 +70,7 @@ class AturVerifikasiDuaLangkahPage extends StatelessWidget {
                         style: GoogleFonts.poppins(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: _primaryGreen,
+                          color: titleColor,
                         ),
                       ),
                     ),
@@ -81,13 +91,14 @@ class AturVerifikasiDuaLangkahPage extends StatelessWidget {
                     width: 110,
                     height: 110,
                     decoration: BoxDecoration(
-                      color: _primaryGreen.withValues(alpha: 0.1),
+                      color: (isDark ? QcumberColors.limeGreen : _primaryGreen)
+                          .withValues(alpha: 0.15),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.lock_rounded,
                       size: 64,
-                      color: _primaryGreen,
+                      color: isDark ? QcumberColors.limeGreen : _primaryGreen,
                     ),
                   ),
                 ),
@@ -106,7 +117,7 @@ class AturVerifikasiDuaLangkahPage extends StatelessWidget {
                       style: GoogleFonts.poppins(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: _primaryGreen,
+                        color: titleColor,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -116,7 +127,7 @@ class AturVerifikasiDuaLangkahPage extends StatelessWidget {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w400,
-                        color: _subtitleGreen,
+                        color: bodyColor,
                         height: 1.45,
                       ),
                     ),

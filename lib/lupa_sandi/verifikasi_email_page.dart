@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
+import '../theme/qcumber_colors.dart';
 import 'reset_password_page.dart';
 
 /// Halaman 2 Verifikasi Email / Nomor HP sesuai desain Figma `figma/lupa sandi/Verifikasi email.png`
@@ -98,27 +100,34 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final titleColor = isDark ? Colors.white : _primaryGreen;
+    final bodyColor = isDark ? Colors.white70 : Colors.black87;
+    final boxFill = isDark ? const Color(0xFF2D3326) : _boxFillColor;
+    final accentLink = isDark ? QcumberColors.limeGreen : _primaryGreen;
     final title = widget.isPhone ? 'Verifikasi nomor hp' : 'Verifikasi email';
     final subtitle = widget.isPhone
         ? 'Silahkan masukkan kode 4 digit yang telah dikirimkan ke nomor hp anda'
         : 'Silahkan masukkan kode 4 digit yang telah dikirimkan ke email anda';
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF2F7EF),
-              Colors.white,
-            ],
-            stops: [0.0, 0.35, 0.7],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFCFDEC7),
+                    Color(0xFFF2F7EF),
+                    Colors.white,
+                  ],
+                  stops: [0.0, 0.35, 0.7],
+                ),
         ),
         child: SafeArea(
           child: Column(
@@ -129,9 +138,9 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: _primaryGreen,
+                        color: titleColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -143,7 +152,7 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: _primaryGreen,
+                        color: titleColor,
                       ),
                     ),
                   ],
@@ -190,7 +199,7 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: _primaryGreen,
+                          color: titleColor,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -203,7 +212,7 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w400,
-                          color: Colors.black87,
+                          color: bodyColor,
                           height: 1.45,
                         ),
                         textAlign: TextAlign.center,
@@ -220,8 +229,14 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
                             height: 66,
                             margin: const EdgeInsets.symmetric(horizontal: 7),
                             decoration: BoxDecoration(
-                              color: _boxFillColor,
+                              color: boxFill,
                               borderRadius: BorderRadius.circular(12),
+                              border: isDark
+                                  ? Border.all(
+                                      color: QcumberColors.lightSage,
+                                      width: 1.0,
+                                    )
+                                  : null,
                             ),
                             child: TextField(
                               controller: _controllers[index],
@@ -235,7 +250,7 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
                               style: GoogleFonts.poppins(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.black87,
+                                color: isDark ? Colors.white : Colors.black87,
                               ),
                               decoration: const InputDecoration(
                                 counterText: '',
@@ -258,7 +273,7 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
                           style: GoogleFonts.poppins(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w500,
-                            color: _primaryGreen,
+                            color: accentLink,
                           ),
                         ),
                       ),

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "80824309554",
+    "project_id": "qcumber-508fa",
+    "storage_bucket": "qcumber-508fa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:80824309554:android:29cc2458079e3b3bda692b",
+        "android_client_info": {
+          "package_name": "com.example.sosial_media"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "80824309554-7nn0uvc5digq3borkedsg5p5vahbepm1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.sosial_media",
+            "certificate_hash": "7b5f83bec111086177fd82fda1c5d380f510d105"
+          }
+        },
+        {
+          "client_id": "80824309554-lntonr03fkm6h1q4p0j7qt4f3jiudqf8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBP-NsRQKXrBtfLc4-rNsiYKY1HQWh9qa8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "80824309554-lntonr03fkm6h1q4p0j7qt4f3jiudqf8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

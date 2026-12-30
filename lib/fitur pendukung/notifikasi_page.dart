@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/notification_service.dart';
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Model item notifikasi internal halaman Notifikasi
@@ -129,19 +132,22 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.22, 0.5],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFCFDEC7),
+                    Color(0xFFF7FAF5),
+                    Colors.white,
+                  ],
+                  stops: [0.0, 0.22, 0.5],
+                ),
         ),
         child: SafeArea(
           bottom: false,
@@ -172,34 +178,305 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                         color: QcumberColors.primaryGreen,
                       ),
                     ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.notifications_active_outlined,
+                        color: QcumberColors.primaryGreen,
+                        size: 22,
+                      ),
+                      tooltip: 'Lihat FCM Token',
+                      onPressed: _showFcmTokenDialog,
+                    ),
                   ],
                 ),
               ),
 
               // 2. Daftar Notifikasi Scrollable
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 8.0),
-                  physics: const BouncingScrollPhysics(),
+                child: ListenableBuilder(
+                  listenable: NotificationService.instance,
+                  builder: (context, _) {
+                    final pushItems =
+                        NotificationService.instance.incomingNotifications;
+                    final unreadCount =
+                        NotificationService.instance.unreadCount;
+                    return ListView(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18.0, vertical: 8.0),
+                      physics: const BouncingScrollPhysics(),
+                      children: [
+                        if (pushItems.isNotEmpty) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildSectionHeader(
+                                  unreadCount > 0
+                                      ? 'Notifikasi Terbaru ($unreadCount baru)'
+                                      : 'Notifikasi Terbaru',
+                                ),
+                              ),
+                              if (unreadCount > 0)
+                                TextButton(
+                                  onPressed: () => NotificationService.instance
+                                      .markAllAsRead(),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: Text(
+                                    'Tandai semua dibaca',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: ThemeController.instance.isDarkMode
+                                          ? const Color(0xFFC7E39F)
+                                          : QcumberColors.primaryGreen,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          ...pushItems.map(_buildPushNotificationTile),
+                          const SizedBox(height: 16),
+                        ],
+                        _buildSectionHeader('Hari ini'),
+                        ..._todayNotifications.map(_buildNotificationTile),
+                        const SizedBox(height: 16),
+
+                        _buildSectionHeader('Kemarin'),
+                        ..._yesterdayNotifications.map(_buildNotificationTile),
+                        const SizedBox(height: 16),
+
+                        _buildSectionHeader('7 hari terakhir'),
+                        ..._last7DaysNotifications.map(_buildNotificationTile),
+                        const SizedBox(height: 16),
+
+                        _buildSectionHeader('30 hari terakhir'),
+                        ..._last30DaysNotifications.map(_buildNotificationTile),
+                        const SizedBox(height: 32),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showFcmTokenDialog() async {
+    final token =
+        NotificationService.instance.fcmToken ??
+        await NotificationService.instance.refreshToken();
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'FCM Token Perangkat',
+          style: GoogleFonts.poppins(
+            fontWeight: FontWeight.w700,
+            color: QcumberColors.primaryGreen,
+            fontSize: 16,
+          ),
+        ),
+        content: SelectableText(
+          token ?? 'Token belum tersedia (pastikan Google Play Services aktif).',
+          style: GoogleFonts.poppins(fontSize: 12),
+        ),
+        actions: [
+          if (token != null)
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: token));
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('FCM Token disalin ke clipboard!'),
+                    backgroundColor: QcumberColors.primaryGreen,
+                  ),
+                );
+              },
+              child: const Text('Salin Token'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  IconData _iconForType(String type) {
+    switch (type) {
+      case 'like':
+        return Icons.favorite_rounded;
+      case 'comment':
+        return Icons.chat_bubble_rounded;
+      case 'chat':
+        return Icons.mark_chat_unread_rounded;
+      case 'report':
+        return Icons.report_gmailerrorred_rounded;
+      case 'follow':
+        return Icons.person_add_alt_1_rounded;
+      default:
+        return Icons.notifications_active_rounded;
+    }
+  }
+
+  void _showNotificationOptions(PushNotificationEntry entry) {
+    final isDark = ThemeController.instance.isDarkMode;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF82A86C).withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              if (!entry.isRead)
+                ListTile(
+                  leading: Icon(
+                    Icons.done_all_rounded,
+                    color: ThemeController.instance.primaryTextColor,
+                  ),
+                  title: Text(
+                    'Tandai sudah dibaca',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w500,
+                      color: ThemeController.instance.primaryTextColor,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    NotificationService.instance.markAsRead(entry.id);
+                  },
+                ),
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.redAccent,
+                ),
+                title: Text(
+                  'Hapus notifikasi',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.w500,
+                    color: Colors.redAccent,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  NotificationService.instance.deleteNotification(entry.id);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Notifikasi dihapus',
+                        style: GoogleFonts.poppins(fontSize: 13),
+                      ),
+                      backgroundColor: QcumberColors.primaryGreen,
+                      duration: const Duration(seconds: 1),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPushNotificationTile(PushNotificationEntry entry) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final hh = entry.receivedAt.hour.toString().padLeft(2, '0');
+    final mm = entry.receivedAt.minute.toString().padLeft(2, '0');
+    final unreadBg = isDark
+        ? const Color(0xFF34422C)
+        : const Color(0xFFE9F4E4);
+
+    return Material(
+      color: entry.isRead ? Colors.transparent : unreadBg,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => NotificationService.instance.markAsRead(entry.id),
+        onLongPress: () => _showNotificationOptions(entry),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 10.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: entry.isRead
+                      ? QcumberColors.cucumberGreen
+                      : QcumberColors.primaryGreen,
+                ),
+                child: Icon(
+                  _iconForType(entry.type),
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSectionHeader('Hari ini'),
-                    ..._todayNotifications.map(_buildNotificationTile),
-                    const SizedBox(height: 16),
-
-                    _buildSectionHeader('Kemarin'),
-                    ..._yesterdayNotifications.map(_buildNotificationTile),
-                    const SizedBox(height: 16),
-
-                    _buildSectionHeader('7 hari terakhir'),
-                    ..._last7DaysNotifications.map(_buildNotificationTile),
-                    const SizedBox(height: 16),
-
-                    _buildSectionHeader('30 hari terakhir'),
-                    ..._last30DaysNotifications.map(_buildNotificationTile),
-                    const SizedBox(height: 32),
+                    Text(
+                      entry.title,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13.5,
+                        fontWeight:
+                            entry.isRead ? FontWeight.w500 : FontWeight.w700,
+                        color: ThemeController.instance.primaryTextColor,
+                      ),
+                    ),
+                    Text(
+                      '${entry.body}  •  $hh:$mm',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        color: isDark ? Colors.white70 : Colors.black87,
+                      ),
+                    ),
                   ],
                 ),
               ),
+              if (!entry.isRead)
+                Container(
+                  width: 9,
+                  height: 9,
+                  margin: const EdgeInsets.only(left: 8),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFF419213),
+                  ),
+                ),
             ],
           ),
         ),

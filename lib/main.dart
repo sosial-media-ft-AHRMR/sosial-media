@@ -1,4 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import 'firebase_options.dart';
+import 'firebase/firebase.dart';
 
 import 'fitur pendukung/fitur_pendukung.dart';
 import 'informasi_pribadi/informasi_pribadi_page.dart';
@@ -12,6 +19,7 @@ import 'screens/call_room_audio_screen.dart';
 import 'screens/call_room_video_screen.dart';
 import 'screens/chat_list_screen.dart';
 import 'screens/chat_room_screen.dart';
+import 'screens/kirim_gambar.dart';
 import 'screens/daftar_akun_screen.dart';
 import 'screens/daftar_berhasil_screen.dart';
 import 'screens/incoming_call_audio_screen.dart';
@@ -22,7 +30,13 @@ import 'screens/mrshadow_story_screen.dart';
 import 'screens/halaman_efek_screen.dart';
 import 'ubah_sandi/ubah_sandi_page.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (!kIsWeb) {
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  }
+  await NotificationService.instance.initialize();
   runApp(const QcumberApp());
 }
 
@@ -43,7 +57,7 @@ class QcumberApp extends StatelessWidget {
           theme: ThemeData(
             useMaterial3: true,
             brightness: Brightness.light,
-            fontFamily: 'sans-serif',
+            fontFamily: GoogleFonts.poppins().fontFamily,
             scaffoldBackgroundColor: Colors.white,
             colorScheme: ColorScheme.fromSeed(
               brightness: Brightness.light,
@@ -55,7 +69,7 @@ class QcumberApp extends StatelessWidget {
           darkTheme: ThemeData(
             useMaterial3: true,
             brightness: Brightness.dark,
-            fontFamily: 'sans-serif',
+            fontFamily: GoogleFonts.poppins().fontFamily,
             scaffoldBackgroundColor: const Color(0xFF1A1D16),
             colorScheme: ColorScheme.fromSeed(
               brightness: Brightness.dark,
@@ -86,6 +100,7 @@ class QcumberApp extends StatelessWidget {
             // Komunikasi, Pesan & Panggilan
             '/chat_list': (context) => const ChatListScreen(),
             '/chat_room': (context) => const ChatRoomScreen(),
+            '/kirim_gambar': (context) => const KirimGambarScreen(),
             '/incoming_call_audio': (context) =>
                 const IncomingCallAudioScreen(),
             '/call_room_audio': (context) => const CallRoomAudioScreen(),

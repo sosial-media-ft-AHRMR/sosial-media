@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../mode_gelap_terang/theme_controller.dart';
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Edit Profil Sesuai 99% dengan Desain Figma Edit Profil.png
@@ -72,6 +74,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
       'email': _emailController.text.trim(),
       'alamat': _alamatController.text.trim(),
     };
+
+    ApiService.updateProfile(
+      name: _nameController.text.trim(),
+      username: _usernameController.text.trim(),
+      bio: _bioController.text.trim(),
+      email: _emailController.text.trim(),
+      alamat: _alamatController.text.trim(),
+    );
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -153,12 +163,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final sheetColor = isDark ? const Color(0xFF25281E) : Colors.white;
     return Scaffold(
+      backgroundColor: sheetColor,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: QcumberColors.pageBackgroundGradient,
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : QcumberColors.pageBackgroundGradient,
         ),
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -258,16 +273,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       ),
                     ),
 
-                    // Kontainer Putih
+                    // Kontainer Lengkung
                     Positioned(
                       top: 175,
                       left: 0,
                       right: 0,
                       bottom: 0,
                       child: Container(
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.vertical(
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF25281E) : Colors.white,
+                          borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(28),
                           ),
                         ),
@@ -294,19 +309,35 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               ],
                             ),
                             child: ClipOval(
-                              child: Image.asset(
-                                widget.avatarUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Container(
-                                  color: const Color(0xFFDEEBCE),
-                                  child: const Icon(
-                                    Icons.person,
-                                    size: 54,
-                                    color: Color(0xFF165540),
-                                  ),
-                                ),
-                              ),
+                              child: widget.avatarUrl.startsWith('http')
+                                  ? Image.network(
+                                      widget.avatarUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              Container(
+                                        color: const Color(0xFFDEEBCE),
+                                        child: const Icon(
+                                          Icons.person,
+                                          size: 54,
+                                          color: Color(0xFF165540),
+                                        ),
+                                      ),
+                                    )
+                                  : Image.asset(
+                                      widget.avatarUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              Container(
+                                        color: const Color(0xFFDEEBCE),
+                                        child: const Icon(
+                                          Icons.person,
+                                          size: 54,
+                                          color: Color(0xFF165540),
+                                        ),
+                                      ),
+                                    ),
                             ),
                           ),
 
@@ -357,38 +388,47 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 ),
               ),
 
-              // 2. Konten Formulir Edit Profil
+              // 2. Konten Formulir Edit Profil (Nama, Username, Biografi sesuai Figma)
               Container(
                 width: double.infinity,
-                color: Colors.white,
+                color: isDark ? const Color(0xFF25281E) : Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     const SizedBox(height: 8),
 
-                    // Nama Pengguna + Ikon Pensil
+                    // Nama Pengguna + Ikon Pensil (bisa diedit langsung)
                     IntrinsicWidth(
                       child: Column(
                         children: [
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                _nameController.text.isNotEmpty
-                                    ? _nameController.text
-                                    : 'Alexumber',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF165540),
-                                  letterSpacing: -0.3,
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 240),
+                                child: IntrinsicWidth(
+                                  child: TextField(
+                                    controller: _nameController,
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w700,
+                                      color: ThemeController.instance.primaryTextColor,
+                                      letterSpacing: -0.3,
+                                    ),
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Icon(
+                              Icon(
                                 Icons.edit_outlined,
-                                color: Color(0xFF165540),
+                                color: ThemeController.instance.primaryTextColor,
                                 size: 20,
                               ),
                             ],
@@ -419,24 +459,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       maxLines: 2,
                     ),
 
-                    const SizedBox(height: 18),
-
-                    // Kolom 3: Email (BARU)
-                    _buildFormField(
-                      label: 'Email',
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                    ),
-
-                    const SizedBox(height: 18),
-
-                    // Kolom 4: Alamat (BARU)
-                    _buildFormField(
-                      label: 'Alamat',
-                      controller: _alamatController,
-                    ),
-
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 36),
 
                     // Tombol Simpan Perubahan
                     SizedBox(

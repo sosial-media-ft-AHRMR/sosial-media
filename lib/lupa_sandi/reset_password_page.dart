@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
+import '../theme/qcumber_colors.dart';
+
 /// Halaman 3 Reset Password Baru sesuai desain Figma `figma/lupa sandi/Ubah sandi.png`
 class ResetPasswordPage extends StatefulWidget {
   const ResetPasswordPage({super.key});
@@ -94,22 +97,32 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final titleColor = isDark ? Colors.white : _primaryGreen;
+    final fieldFill = isDark ? const Color(0xFF2D3326) : _fieldFillColor;
+    final borderColor = isDark ? QcumberColors.lightSage : _primaryGreen;
+    final inputTextColor = isDark ? Colors.white : Colors.black87;
+    final infoBg = isDark ? const Color(0xFF394631) : _infoBannerColor;
+    final infoText = isDark ? Colors.white : Colors.black87;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF2F7EF),
-              Colors.white,
-            ],
-            stops: [0.0, 0.35, 0.7],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFCFDEC7),
+                    Color(0xFFF2F7EF),
+                    Colors.white,
+                  ],
+                  stops: [0.0, 0.35, 0.7],
+                ),
         ),
         child: SafeArea(
           child: Column(
@@ -120,9 +133,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: _primaryGreen,
+                        color: titleColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -134,7 +147,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: _primaryGreen,
+                        color: titleColor,
                       ),
                     ),
                   ],
@@ -159,15 +172,15 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: _infoBannerColor,
+                          color: infoBg,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.error_outline_rounded,
-                              color: Colors.black87,
+                              color: infoText,
                               size: 24,
                             ),
                             const SizedBox(width: 12),
@@ -177,7 +190,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                                 style: GoogleFonts.poppins(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w400,
-                                  color: Colors.black87,
+                                  color: infoText,
                                   height: 1.35,
                                 ),
                               ),
@@ -194,7 +207,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: _primaryGreen,
+                          color: titleColor,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -206,26 +219,26 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
-                          color: Colors.black87,
+                          color: inputTextColor,
                         ),
                         decoration: InputDecoration(
                           filled: true,
-                          fillColor: _fieldFillColor,
+                          fillColor: fieldFill,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 14,
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: _primaryGreen,
+                            borderSide: BorderSide(
+                              color: borderColor,
                               width: 1.2,
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: _primaryGreen,
+                            borderSide: BorderSide(
+                              color: borderColor,
                               width: 1.6,
                             ),
                           ),
@@ -240,7 +253,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: _primaryGreen,
+                          color: titleColor,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -252,26 +265,26 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
-                          color: Colors.black87,
+                          color: inputTextColor,
                         ),
                         decoration: InputDecoration(
                           filled: true,
-                          fillColor: _fieldFillColor,
+                          fillColor: fieldFill,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 14,
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: _primaryGreen,
+                            borderSide: BorderSide(
+                              color: borderColor,
                               width: 1.2,
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: _primaryGreen,
+                            borderSide: BorderSide(
+                              color: borderColor,
                               width: 1.6,
                             ),
                           ),

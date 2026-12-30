@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../models/post_item.dart';
+import '../theme/qcumber_colors.dart';
 import '../widgets/post_card.dart';
 
 /// Halaman Profil Pengguna Sesuai 99% dengan Desain Figma User Profil.png & Component 7.png
@@ -108,11 +110,14 @@ class _UserProfilePageState extends State<UserProfilePage> {
       );
     }
 
+    final isDark = ThemeController.instance.isDarkMode;
+    final primaryText = isDark ? Colors.white : const Color(0xFF165540);
+    final secondaryText = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
     final topPadding = MediaQuery.of(context).padding.top;
     final backBtnTop = topPadding > 0 ? topPadding + 6 : 32.0;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: SizedBox(
         width: double.infinity,
         height: double.infinity,
@@ -153,13 +158,16 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFA5C284).withValues(alpha: 0.85),
+                              color: (isDark
+                                      ? const Color(0xFF25281E)
+                                      : const Color(0xFFA5C284))
+                                  .withValues(alpha: 0.85),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Center(
+                            child: Center(
                               child: Icon(
                                 Icons.chevron_left_rounded,
-                                color: Color(0xFF165540),
+                                color: primaryText,
                                 size: 32,
                               ),
                             ),
@@ -168,23 +176,27 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       ),
 
                     // Latar Belakang Kartu Lengkung Mulai di Y = 175
-                    // Gradasi vertikal presisi sesuai Figma: #B4CBA8 -> #D6E3CE -> #FFFFFF
                     Positioned(
                       top: 175,
                       left: 0,
                       right: 0,
                       bottom: 0,
                       child: Container(
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0xFFB4CBA8),
-                              Color(0xFFD6E3CE),
-                            ],
+                            colors: isDark
+                                ? const [
+                                    Color(0xFF394631),
+                                    Color(0xFF2D3326),
+                                  ]
+                                : const [
+                                    Color(0xFFB4CBA8),
+                                    Color(0xFFD6E3CE),
+                                  ],
                           ),
-                          borderRadius: BorderRadius.only(
+                          borderRadius: const BorderRadius.only(
                             topLeft: Radius.circular(30),
                             topRight: Radius.circular(30),
                           ),
@@ -201,7 +213,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         height: 130,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 4),
+                          border: Border.all(
+                            color: isDark ? const Color(0xFF2D3326) : Colors.white,
+                            width: 4,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.08),
@@ -216,11 +231,13 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) =>
                                 Container(
-                              color: const Color(0xFFDEEBCE),
-                              child: const Icon(
+                              color: isDark
+                                  ? const Color(0xFF394631)
+                                  : const Color(0xFFDEEBCE),
+                              child: Icon(
                                 Icons.person,
                                 size: 60,
-                                color: Color(0xFF165540),
+                                color: primaryText,
                               ),
                             ),
                           ),
@@ -228,7 +245,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       ),
                     ),
 
-                    // Nama Akun "Qcumber" & Handle "@qcumber" di Samping Kanan Avatar
+                    // Nama Akun & Handle di Samping Kanan Avatar
                     Positioned(
                       top: 195,
                       left: 172,
@@ -241,7 +258,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             style: GoogleFonts.poppins(
                               fontSize: 32,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF165540),
+                              color: primaryText,
                               letterSpacing: -0.5,
                               height: 1.1,
                             ),
@@ -254,7 +271,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             style: GoogleFonts.poppins(
                               fontSize: 18,
                               fontWeight: FontWeight.w400,
-                              color: const Color(0xFF165540),
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF165540),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -266,20 +285,27 @@ class _UserProfilePageState extends State<UserProfilePage> {
                 ),
               ),
 
-              // 2. Konten Profil Lanjutan (Gradasi mengalir dari #D6E3CE ke #FFFFFF)
+              // 2. Konten Profil Lanjutan (menyambung mulus tanpa garis horizontal)
               Container(
                 width: double.infinity,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xFFD6E3CE),
-                      Color(0xFFEBF1E8),
-                      Color(0xFFFFFFFF),
-                      Color(0xFFFFFFFF),
-                    ],
-                    stops: [0.0, 0.25, 0.65, 1.0],
+                    colors: isDark
+                        ? const [
+                            Color(0xFF2D3326),
+                            Color(0xFF25281E),
+                            Color(0xFF25281E),
+                            Color(0xFF1E2119),
+                          ]
+                        : const [
+                            Color(0xFFD6E3CE),
+                            Color(0xFFEBF1E8),
+                            Color(0xFFFFFFFF),
+                            Color(0xFFFFFFFF),
+                          ],
+                    stops: const [0.0, 0.25, 0.65, 1.0],
                   ),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -294,7 +320,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       style: GoogleFonts.poppins(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w400,
-                        color: const Color(0xFF165540),
+                        color: isDark ? Colors.white70 : const Color(0xFF165540),
                         height: 1.35,
                       ),
                     ),
@@ -305,7 +331,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     RichText(
                       text: TextSpan(
                         style: GoogleFonts.poppins(
-                          color: const Color(0xFF165540),
+                          color: primaryText,
                         ),
                         children: [
                           TextSpan(
@@ -358,7 +384,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                     : const Color(0xFF165540),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: const Color(0xFF165540),
+                                  color: secondaryText,
                                   width: 1.2,
                                 ),
                               ),
@@ -369,7 +395,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w600,
                                     color: _isFollowing
-                                        ? const Color(0xFF165540)
+                                        ? secondaryText
                                         : Colors.white,
                                   ),
                                 ),
@@ -380,7 +406,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
                         const SizedBox(width: 12),
 
-                        // Tombol Bagikan Profil (Outline Hijau Tua #165540)
+                        // Tombol Bagikan Profil (Outline Hijau Tua / Lime)
                         Expanded(
                           child: GestureDetector(
                             onTap: _shareProfile,
@@ -390,7 +416,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                 color: Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: const Color(0xFF165540),
+                                  color: secondaryText,
                                   width: 1.2,
                                 ),
                               ),
@@ -400,7 +426,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF165540),
+                                    color: secondaryText,
                                   ),
                                 ),
                               ),
@@ -421,7 +447,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             style: GoogleFonts.poppins(
                               fontSize: 19,
                               fontWeight: FontWeight.w400,
-                              color: const Color(0xFF165540),
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF165540),
                               letterSpacing: 0.1,
                             ),
                           ),

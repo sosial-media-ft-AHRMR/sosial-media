@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../lupa_sandi/lupa_sandi.dart';
+import '../mode_gelap_terang/theme_controller.dart';
+import '../theme/qcumber_colors.dart';
 import '../widgets/popups/two_factor_success_dialog.dart';
 
 /// Halaman 2 Masukkan Kata Sandi Verifikasi Dua Langkah sesuai desain Figma
@@ -67,22 +69,32 @@ class _MasukkanKataSandiDuaLangkahPageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final titleColor = isDark ? Colors.white : _primaryGreen;
+    final bodyColor = isDark ? Colors.white70 : _subtitleGreen;
+    final fieldFill = isDark ? const Color(0xFF2D3326) : _fieldFillColor;
+    final borderColor = isDark ? QcumberColors.lightSage : _primaryGreen;
+    final hintColor = isDark ? Colors.white54 : _hintTextColor;
+    final accentLink = isDark ? QcumberColors.limeGreen : _primaryGreen;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.20, 0.50],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFCFDEC7),
+                    Color(0xFFF7FAF5),
+                    Colors.white,
+                  ],
+                  stops: [0.0, 0.20, 0.50],
+                ),
         ),
         child: SafeArea(
           child: Column(
@@ -97,9 +109,9 @@ class _MasukkanKataSandiDuaLangkahPageState
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: _primaryGreen,
+                        color: titleColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -114,7 +126,7 @@ class _MasukkanKataSandiDuaLangkahPageState
                         style: GoogleFonts.poppins(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: _primaryGreen,
+                          color: titleColor,
                         ),
                       ),
                     ),
@@ -135,7 +147,7 @@ class _MasukkanKataSandiDuaLangkahPageState
                     style: GoogleFonts.poppins(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: _subtitleGreen,
+                      color: bodyColor,
                       height: 1.4,
                     ),
                   ),
@@ -149,10 +161,10 @@ class _MasukkanKataSandiDuaLangkahPageState
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: _fieldFillColor,
+                    color: fieldFill,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _primaryGreen,
+                      color: borderColor,
                       width: 1.2,
                     ),
                   ),
@@ -162,13 +174,13 @@ class _MasukkanKataSandiDuaLangkahPageState
                     style: GoogleFonts.poppins(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w500,
-                      color: _primaryGreen,
+                      color: isDark ? Colors.white : _primaryGreen,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Masukan kata sandi',
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 14,
-                        color: _hintTextColor,
+                        color: hintColor,
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16.0,
@@ -180,7 +192,7 @@ class _MasukkanKataSandiDuaLangkahPageState
                           _obscureText
                               ? Icons.visibility_off_outlined
                               : Icons.visibility_outlined,
-                          color: _primaryGreen,
+                          color: titleColor,
                           size: 22,
                         ),
                         onPressed: () {
@@ -215,7 +227,7 @@ class _MasukkanKataSandiDuaLangkahPageState
                       style: GoogleFonts.poppins(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
-                        color: _primaryGreen,
+                        color: accentLink,
                       ),
                     ),
                   ),

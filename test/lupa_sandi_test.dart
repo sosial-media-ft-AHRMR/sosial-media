@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sosial_media/lupa_sandi/lupa_sandi.dart';
-import 'package:sosial_media/tampilan_utama/login_page.dart';
+import 'package:sosial_media/screens/login_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -143,11 +143,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     });
 
-    testWidgets('5. LoginPage navigates to LupaPasswordPage when tapped',
+    testWidgets('5. LoginScreen navigates to LupaPasswordPage when tapped',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: LoginPage(),
+          home: LoginScreen(),
         ),
       );
       await tester.pump();

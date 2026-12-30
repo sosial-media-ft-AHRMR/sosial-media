@@ -3,7 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/notification_service.dart';
 import '../models/post_item.dart';
+import '../mode_gelap_terang/theme_controller.dart';
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 import 'location_picker_page.dart';
 
@@ -297,18 +300,30 @@ class _PostCardState extends State<PostCard> {
                               post.likeCount--;
                             }
                           });
+                          ApiService.toggleLike(postId: post.id);
+                          if (post.isLiked) {
+                            NotificationService.instance.recordActivity(
+                              title: 'Anda menyukai postingan',
+                              body: 'Menyukai postingan dari ${post.username}.',
+                              type: 'like',
+                            );
+                          }
                         },
                         child: AnimatedScale(
                           duration: const Duration(milliseconds: 150),
                           scale: post.isLiked ? 1.15 : 1.0,
-                          child: Image.asset(
-                            post.isLiked
-                                ? 'assets/feed/icon_heart_red.png'
-                                : 'assets/feed/icon_heart.png',
-                            height: 25,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
-                          ),
+                          child: post.isLiked
+                              ? const Icon(
+                                  Icons.favorite_rounded,
+                                  color: Color(0xFFE53935),
+                                  size: 26,
+                                )
+                              : Image.asset(
+                                  'assets/feed/icon_heart.png',
+                                  height: 25,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.high,
+                                ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -380,7 +395,9 @@ class _PostCardState extends State<PostCard> {
             style: GoogleFonts.poppins(
               fontSize: 13,
               fontWeight: FontWeight.w400,
-              color: QcumberColors.sageText,
+              color: ThemeController.instance.isDarkMode
+                  ? const Color(0xFFC7E39F)
+                  : QcumberColors.sageText,
             ),
           ),
 
@@ -394,7 +411,22 @@ class _PostCardState extends State<PostCard> {
   }
 
   Widget _buildPostImage(String path) {
-    if (path.startsWith('assets/')) {
+    if (path.startsWith('http')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => Container(
+          color: const Color(0xFFE2E8F0),
+          child: const Center(
+            child: Icon(
+              Icons.broken_image_rounded,
+              size: 48,
+              color: Colors.grey,
+            ),
+          ),
+        ),
+      );
+    } else if (path.startsWith('assets/')) {
       return Image.asset(
         path,
         fit: BoxFit.cover,
@@ -428,7 +460,14 @@ class _PostCardState extends State<PostCard> {
   }
 
   Widget _buildAvatarImage(String path) {
-    if (path.startsWith('assets/')) {
+    if (path.startsWith('http')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) =>
+            const Icon(Icons.account_circle, size: 34, color: Colors.white),
+      );
+    } else if (path.startsWith('assets/')) {
       return Image.asset(
         path,
         fit: BoxFit.cover,
@@ -467,7 +506,9 @@ class _PostCardState extends State<PostCard> {
           style: GoogleFonts.poppins(
             fontSize: 13,
             fontWeight: FontWeight.w400,
-            color: QcumberColors.sageText,
+            color: ThemeController.instance.isDarkMode
+                ? const Color(0xFFE5EFE2)
+                : QcumberColors.sageText,
             height: 1.35,
           ),
           children: [

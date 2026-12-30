@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/chat_room_screen.dart';
+import 'package:sosial_media/theme/qcumber_colors.dart';
 
 /// Model data untuk item percakapan di Chat List
 class ChatItemData {
@@ -143,18 +145,22 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final primaryText = ThemeController.instance.primaryTextColor;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0.85, -0.65),
-            radius: 1.35,
-            colors: [
-              Color(0xFFA5C895), // Gradasi hijau pastel lembut khas Figma
-              Color(0xFFFFFFFF), // Memudar ke putih bersih
-            ],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const RadialGradient(
+                  center: Alignment(0.85, -0.65),
+                  radius: 1.35,
+                  colors: [
+                    Color(0xFFA5C895), // Gradasi hijau pastel lembut khas Figma
+                    Color(0xFFFFFFFF), // Memudar ke putih bersih
+                  ],
+                ),
         ),
         child: SafeArea(
           bottom: false,
@@ -166,15 +172,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   const SizedBox(height: 12),
 
                   // 1. App Bar Header: Judul Aplikasi "Qcumber"
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 24),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
                       'Qcumber',
                       style: TextStyle(
                         fontFamily: 'sans-serif',
                         fontSize: 36,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF165540), // Dark green khas Figma
+                        color: primaryText,
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -249,14 +255,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   const SizedBox(height: 18),
 
                   // 3. Section Title: "Pesan"
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 24),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Text(
                       'Pesan',
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF165540),
+                        color: primaryText,
                       ),
                     ),
                   ),

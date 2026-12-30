@@ -1,0 +1,323 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+/// Model sederhana untuk item komentar dari API MySQL
+class CommentItemData {
+  final String id;
+  final String postId;
+  final String userUid;
+  final String username;
+  final String avatarUrl;
+  final String commentText;
+  final String createdAt;
+
+  const CommentItemData({
+    required this.id,
+    required this.postId,
+    required this.userUid,
+    required this.username,
+    required this.avatarUrl,
+    required this.commentText,
+    required this.createdAt,
+  });
+
+  factory CommentItemData.fromJson(Map<String, dynamic> json) {
+    return CommentItemData(
+      id: (json['id'] ?? '').toString(),
+      postId: (json['post_id'] ?? '').toString(),
+      userUid: (json['user_uid'] ?? '').toString(),
+      username: (json['username'] ?? json['user_name'] ?? json['name'] ?? 'Pengguna').toString(),
+      avatarUrl: (json['user_photo_url'] ??
+              json['photo_url'] ??
+              json['user_avatar_url'] ??
+              'assets/feed/alexumber_avatar.jpg')
+          .toString(),
+      commentText: (json['comment_text'] ?? '').toString(),
+      createdAt: (json['created_at'] ?? 'Baru saja').toString(),
+    );
+  }
+}
+
+/// Service REST API untuk menghubungkan Flutter Qcumber ke Backend PHP (mysqli)
+/// Catatan URL:
+/// - Android Emulator ke localhost laptop: http://10.0.2.2/qcumber-api
+/// - HP Fisik (WiFi sama): ganti 10.0.2.2 dengan IP laptop (cek via ipconfig)
+class ApiService {
+  static const String baseUrl = 'http://10.0.2.2/qcumber-api';
+  static const Duration _timeout = Duration(seconds: 8);
+
+  /// Menyimpan UID pengguna aktif saat ini setelah login/sync
+  static String currentUserUid = 'uid_alexumber';
+  static String currentUserName = 'Alexumber';
+  static String currentUsername = 'Alexumber';
+  static String currentUserEmail = 'alexumber@gmail.com';
+  static String currentUserBio = 'A fresh slice of life on Qcumber.';
+  static String currentUserPhotoUrl = 'assets/feed/alexumber_avatar.jpg';
+
+  /// 1. Sinkronisasi data user saat Login / Register (auth_sync.php)
+  static Future<bool> syncUser({
+    required String uid,
+    required String name,
+    required String username,
+    required String email,
+    String photoUrl = '',
+    String bio = '',
+    String fcmToken = '',
+  }) async {
+    currentUserUid = uid;
+    currentUserName = name;
+    currentUsername = username;
+    currentUserEmail = email;
+    if (photoUrl.isNotEmpty) currentUserPhotoUrl = photoUrl;
+    if (bio.isNotEmpty) currentUserBio = bio;
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth_sync.php'),
+            body: {
+              'uid': uid,
+              'name': name,
+              'username': username,
+              'email': email,
+              'photo_url': photoUrl,
+              'bio': bio,
+              'fcm_token': fcmToken,
+            },
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.syncUser fallback (server offline): $e');
+      return false;
+    }
+  }
+
+  /// 2. Mengambil daftar postingan feed dari MySQL (posts_get.php)
+  static Future<List<Map<String, dynamic>>?> fetchPosts() async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse(
+              '$baseUrl/posts_get.php?current_uid=${Uri.encodeComponent(currentUserUid)}',
+            ),
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> &&
+            decoded['status'] == true &&
+            decoded['data'] is List) {
+          return List<Map<String, dynamic>>.from(decoded['data']);
+        } else if (decoded is List) {
+          return List<Map<String, dynamic>>.from(decoded);
+        }
+      }
+      return null;
+    } catch (e) {
+      debugPrint('ApiService.fetchPosts fallback (server offline): $e');
+      return null;
+    }
+  }
+
+  /// 3. Membuat postingan baru ke MySQL (posts_create.php)
+  static Future<bool> createPost({
+    required String caption,
+    required String imageUrl,
+    String locationName = 'Jakarta, Indonesia',
+    double? latitude,
+    double? longitude,
+    String? userUid,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/posts_create.php'),
+            body: {
+              'user_uid': userUid ?? currentUserUid,
+              'caption': caption,
+              'image_url': imageUrl,
+              'location_name': locationName,
+              if (latitude != null) 'latitude': latitude.toString(),
+              if (longitude != null) 'longitude': longitude.toString(),
+            },
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        return data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.createPost fallback (server offline): $e');
+      return false;
+    }
+  }
+
+  /// 4. Toggle Like pada postingan (like_toggle.php)
+  static Future<bool?> toggleLike({
+    required String postId,
+    String? userUid,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/like_toggle.php'),
+            body: {
+              'post_id': postId,
+              'user_uid': userUid ?? currentUserUid,
+            },
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['status'] == true) {
+          final payload = data['data'];
+          if (payload is Map && payload.containsKey('is_liked')) {
+            return payload['is_liked'] as bool?;
+          }
+          return data['liked'] as bool?;
+        }
+      }
+      return null;
+    } catch (e) {
+      debugPrint('ApiService.toggleLike fallback (server offline): $e');
+      return null;
+    }
+  }
+
+  /// 5. Mengambil daftar komentar postingan (comments_get.php)
+  static Future<List<CommentItemData>?> fetchComments(String postId) async {
+    try {
+      final response = await http
+          .get(
+            Uri.parse(
+              '$baseUrl/comments_get.php?post_id=${Uri.encodeComponent(postId)}',
+            ),
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> &&
+            decoded['status'] == true &&
+            decoded['data'] is List) {
+          return (decoded['data'] as List)
+              .map((e) => CommentItemData.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+        }
+      }
+      return null;
+    } catch (e) {
+      debugPrint('ApiService.fetchComments fallback (server offline): $e');
+      return null;
+    }
+  }
+
+  /// 6. Mengirim komentar baru ke MySQL (comments_create.php)
+  static Future<bool> createComment({
+    required String postId,
+    required String commentText,
+    String? userUid,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/comments_create.php'),
+            body: {
+              'post_id': postId,
+              'user_uid': userUid ?? currentUserUid,
+              'comment_text': commentText,
+            },
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        return data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.createComment fallback (server offline): $e');
+      return false;
+    }
+  }
+
+  /// 7. Memperbarui profil pengguna di MySQL (user_update.php)
+  static Future<bool> updateProfile({
+    required String name,
+    required String username,
+    required String bio,
+    String? email,
+    String? alamat,
+    String? userUid,
+  }) async {
+    currentUserName = name;
+    currentUsername = username;
+    currentUserBio = bio;
+    if (email != null && email.isNotEmpty) currentUserEmail = email;
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/user_update.php'),
+            body: {
+              'uid': userUid ?? currentUserUid,
+              'name': name,
+              'username': username,
+              'email': email ?? currentUserEmail,
+              'bio': bio,
+              'alamat': ?alamat,
+            },
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.updateProfile fallback (server offline): $e');
+      return false;
+    }
+  }
+
+  /// 8. Mengirim laporan masalah ke MySQL (report_create.php)
+  static Future<bool> submitReport({
+    required String category,
+    required String description,
+    String? userUid,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/report_create.php'),
+            body: {
+              'user_uid': userUid ?? currentUserUid,
+              'category': category,
+              'description': description,
+            },
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        return data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.submitReport fallback (server offline): $e');
+      return false;
+    }
+  }
+}
