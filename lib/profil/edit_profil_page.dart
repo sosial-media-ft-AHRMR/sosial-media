@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
@@ -44,6 +47,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late TextEditingController _bioController;
   late TextEditingController _emailController;
   late TextEditingController _alamatController;
+  late String _avatarPath;
+  late String _coverPath;
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
@@ -53,6 +59,138 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _bioController = TextEditingController(text: widget.initialBio);
     _emailController = TextEditingController(text: widget.initialEmail);
     _alamatController = TextEditingController(text: widget.initialAlamat);
+    _avatarPath = widget.avatarUrl;
+    _coverPath = widget.coverUrl;
+  }
+
+  Widget _buildImage(String path, {required Widget fallback}) {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => fallback,
+    );
+  }
+
+  Future<void> _pickImage({
+    required bool isCover,
+    required ImageSource source,
+  }) async {
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: source,
+        maxWidth: isCover ? 1600 : 1024,
+        maxHeight: isCover ? 900 : 1024,
+        imageQuality: 85,
+      );
+      if (picked != null && mounted) {
+        setState(() {
+          if (isCover) {
+            _coverPath = picked.path;
+          } else {
+            _avatarPath = picked.path;
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tidak dapat mengambil gambar: $e',
+              style: const TextStyle(color: Colors.white),
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  void _showImageSourceSheet({required bool isCover}) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final bgColor = isDark ? const Color(0xFF25281E) : const Color(0xFFE9F1E4);
+    final textColor = isDark ? Colors.white : const Color(0xFF165540);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: (isDark
+                            ? QcumberColors.lightSage
+                            : const Color(0xFF82A86C))
+                        .withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text(
+                isCover ? 'Ganti Foto Sampul' : 'Ganti Foto Profil',
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.photo_library_outlined, color: textColor),
+                title: Text(
+                  'Pilih dari Galeri',
+                  style: GoogleFonts.poppins(color: textColor, fontSize: 14),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImage(isCover: isCover, source: ImageSource.gallery);
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.camera_alt_outlined, color: textColor),
+                title: Text(
+                  'Ambil Foto Kamera',
+                  style: GoogleFonts.poppins(color: textColor, fontSize: 14),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickImage(isCover: isCover, source: ImageSource.camera);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -73,6 +211,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
       'bio': _bioController.text.trim(),
       'email': _emailController.text.trim(),
       'alamat': _alamatController.text.trim(),
+      'avatarUrl': _avatarPath,
+      'coverUrl': _coverPath,
     };
 
     ApiService.updateProfile(
@@ -192,10 +332,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       left: 0,
                       right: 0,
                       height: 185,
-                      child: Image.asset(
-                        widget.coverUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
+                      child: _buildImage(
+                        _coverPath,
+                        fallback: Container(
                           color: const Color(0xFF222B27),
                         ),
                       ),
@@ -248,15 +387,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       top: MediaQuery.of(context).padding.top + 8,
                       right: 16,
                       child: GestureDetector(
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Pilih foto sampul baru'),
-                              backgroundColor: Color(0xFF165540),
-                              duration: Duration(seconds: 1),
-                            ),
-                          );
-                        },
+                        onTap: () => _showImageSourceSheet(isCover: true),
                         child: Container(
                           width: 38,
                           height: 38,
@@ -309,35 +440,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               ],
                             ),
                             child: ClipOval(
-                              child: widget.avatarUrl.startsWith('http')
-                                  ? Image.network(
-                                      widget.avatarUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (context, error, stackTrace) =>
-                                              Container(
-                                        color: const Color(0xFFDEEBCE),
-                                        child: const Icon(
-                                          Icons.person,
-                                          size: 54,
-                                          color: Color(0xFF165540),
-                                        ),
-                                      ),
-                                    )
-                                  : Image.asset(
-                                      widget.avatarUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder:
-                                          (context, error, stackTrace) =>
-                                              Container(
-                                        color: const Color(0xFFDEEBCE),
-                                        child: const Icon(
-                                          Icons.person,
-                                          size: 54,
-                                          color: Color(0xFF165540),
-                                        ),
-                                      ),
-                                    ),
+                              child: _buildImage(
+                                _avatarPath,
+                                fallback: Container(
+                                  color: const Color(0xFFDEEBCE),
+                                  child: const Icon(
+                                    Icons.person,
+                                    size: 54,
+                                    color: Color(0xFF165540),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
 
@@ -346,15 +459,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             right: 0,
                             bottom: 0,
                             child: GestureDetector(
-                              onTap: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Pilih foto profil baru'),
-                                    backgroundColor: Color(0xFF165540),
-                                    duration: Duration(seconds: 1),
-                                  ),
-                                );
-                              },
+                              onTap: () => _showImageSourceSheet(isCover: false),
                               child: Container(
                                 width: 32,
                                 height: 32,

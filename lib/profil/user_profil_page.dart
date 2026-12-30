@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../mode_gelap_terang/theme_controller.dart';
 import '../models/post_item.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/popups/share_bottom_sheet.dart';
 import '../widgets/post_card.dart';
 
 /// Halaman Profil Pengguna Sesuai 99% dengan Desain Figma User Profil.png & Component 7.png
@@ -63,16 +63,12 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   void _shareProfile() {
     final handle = widget.creatorData?['handle'] ?? '@qcumber';
-    Clipboard.setData(ClipboardData(text: 'https://qcumber.app/$handle'));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Tautan profil $handle berhasil disalin!',
-          style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
-        ),
-        backgroundColor: const Color(0xFF165540),
-        duration: const Duration(seconds: 1),
-      ),
+    showShareBottomSheet(
+      context,
+      title: 'Bagikan profil $handle',
+      postAuthor: handle,
+      postUrl: 'https://qcumber.app/$handle',
+      isProfile: true,
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../services/api_service.dart';
+import '../services/auth_service.dart';
 
 /// Model data lokasi (nama alamat & koordinat opsional) yang kompatibel
 /// dengan feed, detail post, chat, maupun fitur sharing.
@@ -56,11 +57,12 @@ class PostLocation {
 /// Menggunakan pemanggilan aset lokal (Image.asset) sesuai permintaan pengguna
 class PostItem {
   final String id;
-  final String username;
+  final String? ownerUid;
+  String username;
   final String location;
   final double? latitude;
   final double? longitude;
-  final String userAvatarUrl;
+  String userAvatarUrl;
   final String postImageUrl;
   final String timeAgo;
   final String caption;
@@ -71,6 +73,7 @@ class PostItem {
 
   PostItem({
     required this.id,
+    this.ownerUid,
     required this.username,
     required this.location,
     this.latitude,
@@ -81,7 +84,7 @@ class PostItem {
     required this.caption,
     this.isVerified = false,
     this.isLiked = false,
-    this.isSaved = true,
+    this.isSaved = false,
     this.likeCount = 128,
   });
 
@@ -202,6 +205,7 @@ class PostItem {
 
     return PostItem(
       id: (json['id'] ?? '').toString(),
+      ownerUid: json['user_uid']?.toString(),
       username: (json['username'] ?? json['user_name'] ?? json['name'] ?? 'Qcumber').toString(),
       location: location,
       latitude: latitude,
@@ -238,7 +242,7 @@ class PostItem {
         caption:
             'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
         likeCount: 2540,
-        isSaved: true,
+        isSaved: false,
       ),
       PostItem(
         id: 'post_2',
@@ -283,7 +287,7 @@ class PostItem {
         caption:
             'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
         likeCount: 380,
-        isSaved: true,
+        isSaved: false,
       ),
       PostItem(
         id: 'post_5',
@@ -298,7 +302,7 @@ class PostItem {
         caption:
             'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
         likeCount: 1650,
-        isSaved: true,
+        isSaved: false,
       ),
     ];
   }
@@ -320,6 +324,45 @@ class PostRepository {
     }
   }
 
+  /// Mengubah status bookmark/simpan pada postingan dan memberi tahu Feed & Bookmark
+  static void toggleSave(String postId) {
+    final currentList = List<PostItem>.from(postsNotifier.value);
+    for (final p in currentList) {
+      if (p.id == postId) {
+        p.isSaved = !p.isSaved;
+        break;
+      }
+    }
+    postsNotifier.value = currentList;
+  }
+
+  /// Perbarui nama & foto pemilik pada semua postingan milik [ownerUid] (atau [oldName])
+  static void updateAuthorInfo({
+    String? ownerUid,
+    String? oldName,
+    required String newName,
+    String? newAvatarUrl,
+  }) {
+    final currentList = List<PostItem>.from(postsNotifier.value);
+    bool changed = false;
+    for (final p in currentList) {
+      final matchesUid =
+          ownerUid != null && ownerUid.isNotEmpty && p.ownerUid == ownerUid;
+      final matchesOldName =
+          oldName != null && oldName.isNotEmpty && p.username == oldName;
+      if (matchesUid || matchesOldName) {
+        p.username = newName;
+        if (newAvatarUrl != null && newAvatarUrl.isNotEmpty) {
+          p.userAvatarUrl = newAvatarUrl;
+        }
+        changed = true;
+      }
+    }
+    if (changed) {
+      postsNotifier.value = currentList;
+    }
+  }
+
   /// Menambahkan postingan baru langsung ke paling atas feed dan mengirim ke MySQL
   static void addPost({
     required String imagePath,
@@ -336,17 +379,27 @@ class PostRepository {
             : 'Jakarta, Indonesia';
     final effectiveCaption =
         caption.isEmpty ? 'A fresh slice of life #Qcumber' : caption;
+    final user = AuthService.instance.currentUser;
+    final authorName = (user?.displayName != null &&
+            user!.displayName!.trim().isNotEmpty)
+        ? user.displayName!.trim()
+        : ApiService.currentUserName;
+    final authorAvatar = (user?.photoURL != null &&
+            user!.photoURL!.trim().isNotEmpty)
+        ? user.photoURL!.trim()
+        : ApiService.currentUserPhotoUrl;
 
     final currentList = List<PostItem>.from(postsNotifier.value);
 
     final newPost = PostItem(
       id: 'post_${DateTime.now().millisecondsSinceEpoch}',
-      username: ApiService.currentUserName,
+      ownerUid: user?.uid,
+      username: authorName,
       location: resolvedLocation,
       latitude: latitude,
       longitude: longitude,
       isVerified: true,
-      userAvatarUrl: ApiService.currentUserPhotoUrl,
+      userAvatarUrl: authorAvatar,
       postImageUrl: imagePath,
       timeAgo: 'Baru saja',
       caption: effectiveCaption,

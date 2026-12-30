@@ -4,35 +4,32 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../mode_gelap_terang/theme_controller.dart';
 import '../../theme/qcumber_colors.dart';
 
 /// Share Bottom Sheet Qcumber
-/// Konversi presisi 99% dari Desain Figma "Share.png" (402 x 226)
-///
-/// Fitur:
-/// - Latar warna pale sage (#E9F1E4) dengan sudut rounded atas 24px
-/// - Deretan avatar pengguna untuk kirim langsung (Rangga, Your.Idol, Shawn, dsb.)
-/// - Tiga tombol aksi cepat:
-///   1. "Tambahkan ke cerita"
-///   2. "Salin Tautan"
-///   3. "Bagikan"
+/// Konversi presisi dari Desain Figma "Share.png" + header judul, pratinjau tautan, & Mode Gelap
 class ShareBottomSheet extends StatelessWidget {
+  final String? title;
   final String? postUrl;
   final String? postAuthor;
   final String? postLocation;
   final double? latitude;
   final double? longitude;
+  final bool isProfile;
   final VoidCallback? onAddToStory;
   final VoidCallback? onCopyLink;
   final VoidCallback? onShareExternal;
 
   const ShareBottomSheet({
     super.key,
+    this.title,
     this.postUrl,
     this.postAuthor,
     this.postLocation,
     this.latitude,
     this.longitude,
+    this.isProfile = false,
     this.onAddToStory,
     this.onCopyLink,
     this.onShareExternal,
@@ -106,6 +103,24 @@ class ShareBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final bgColor = isDark ? const Color(0xFF25281E) : const Color(0xFFE9F1E4);
+    final primaryText = isDark ? Colors.white : QcumberColors.primaryGreen;
+    final subText = isDark ? Colors.white70 : QcumberColors.sageText;
+    final dividerColor =
+        isDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFD0DFC9);
+    final chipBg = isDark ? const Color(0xFF2D3326) : Colors.white;
+    final chipBorder = isDark
+        ? QcumberColors.lightSage.withValues(alpha: 0.35)
+        : const Color(0xFFD0DFC9);
+    final effectiveUrl = _resolvedShareUrl;
+    final effectiveTitle = title ??
+        (postAuthor != null && postAuthor!.isNotEmpty
+            ? (isProfile
+                ? 'Bagikan profil $postAuthor'
+                : 'Bagikan postingan @$postAuthor')
+            : (isProfile ? 'Bagikan Profil' : 'Bagikan Postingan'));
+
     // Daftar kontak untuk kirim langsung sesuai desain Figma
     final contacts = [
       {'name': 'Rangga', 'avatar': 'assets/feed/story_rangga.png'},
@@ -115,12 +130,31 @@ class ShareBottomSheet extends StatelessWidget {
       {'name': 'Peter', 'avatar': 'assets/feed/avatar_peter.png'},
     ];
 
+    void copyLinkAction() {
+      Navigator.pop(context);
+      Clipboard.setData(ClipboardData(text: effectiveUrl));
+      if (onCopyLink != null) {
+        onCopyLink!();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tautan berhasil disalin ke papan klip',
+              style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+            ),
+            duration: const Duration(seconds: 1),
+            backgroundColor: QcumberColors.primaryGreen,
+          ),
+        );
+      }
+    }
+
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFE9F1E4), // Sesuai warna Figma Share.png
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+      padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 14.0),
       child: SafeArea(
         top: false,
         child: Column(
@@ -132,13 +166,84 @@ class ShareBottomSheet extends StatelessWidget {
               child: Container(
                 width: 38,
                 height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
+                margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF82A86C).withValues(alpha: 0.6),
+                  color: (isDark ? QcumberColors.lightSage : const Color(0xFF82A86C))
+                      .withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
+
+            // Header Judul Ringkas
+            Text(
+              effectiveTitle,
+              style: GoogleFonts.poppins(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+                color: primaryText,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 10),
+
+            // Pratinjau Tautan + Tombol Salin Cepat
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: chipBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: chipBorder),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.link_rounded,
+                    size: 18,
+                    color: isDark
+                        ? QcumberColors.limeGreen
+                        : QcumberColors.primaryGreen,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      effectiveUrl,
+                      style: GoogleFonts.poppins(
+                        fontSize: 12,
+                        color: subText,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: copyLinkAction,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: QcumberColors.primaryGreen,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Salin',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
 
             // 1. Deretan Avatar Kontak (Kirim Langsung)
             SizedBox(
@@ -156,8 +261,13 @@ class ShareBottomSheet extends StatelessWidget {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            'Postingan terkirim ke ${contact['name']}',
-                            style: GoogleFonts.poppins(fontSize: 13),
+                            isProfile
+                                ? 'Profil terkirim ke ${contact['name']}'
+                                : 'Postingan terkirim ke ${contact['name']}',
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              color: Colors.white,
+                            ),
                           ),
                           duration: const Duration(seconds: 1),
                           backgroundColor: QcumberColors.primaryGreen,
@@ -173,7 +283,10 @@ class ShareBottomSheet extends StatelessWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: QcumberColors.cucumberGreen.withValues(alpha: 0.5),
+                              color: (isDark
+                                      ? QcumberColors.limeGreen
+                                      : QcumberColors.cucumberGreen)
+                                  .withValues(alpha: 0.6),
                               width: 1.5,
                             ),
                           ),
@@ -182,9 +295,9 @@ class ShareBottomSheet extends StatelessWidget {
                               contact['avatar']!,
                               fit: BoxFit.cover,
                               errorBuilder: (context, error, stackTrace) =>
-                                  const Icon(
+                                  Icon(
                                 Icons.person,
-                                color: QcumberColors.primaryGreen,
+                                color: primaryText,
                                 size: 28,
                               ),
                             ),
@@ -198,7 +311,7 @@ class ShareBottomSheet extends StatelessWidget {
                             style: GoogleFonts.poppins(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
-                              color: QcumberColors.primaryGreen,
+                              color: primaryText,
                             ),
                             textAlign: TextAlign.center,
                             maxLines: 1,
@@ -212,63 +325,48 @@ class ShareBottomSheet extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 16),
-            const Divider(color: Color(0xFFD0DFC9), height: 1),
+            const SizedBox(height: 14),
+            Divider(color: dividerColor, height: 1),
             const SizedBox(height: 14),
 
             // 2. Tombol Aksi Bawah
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildActionButton(
-                  context: context,
-                  icon: Icons.add_circle_outline_rounded,
-                  label: 'Tambahkan ke\ncerita',
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onAddToStory != null) {
-                      onAddToStory!();
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Membagikan ke Cerita Anda',
-                            style: GoogleFonts.poppins(fontSize: 13),
+                if (!isProfile)
+                  _buildActionButton(
+                    isDark: isDark,
+                    icon: Icons.add_circle_outline_rounded,
+                    label: 'Tambahkan ke\ncerita',
+                    onTap: () {
+                      Navigator.pop(context);
+                      if (onAddToStory != null) {
+                        onAddToStory!();
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Membagikan ke Cerita Anda',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: Colors.white,
+                              ),
+                            ),
+                            duration: const Duration(seconds: 1),
+                            backgroundColor: QcumberColors.primaryGreen,
                           ),
-                          duration: const Duration(seconds: 1),
-                          backgroundColor: QcumberColors.primaryGreen,
-                        ),
-                      );
-                    }
-                  },
-                ),
+                        );
+                      }
+                    },
+                  ),
                 _buildActionButton(
-                  context: context,
+                  isDark: isDark,
                   icon: Icons.link_rounded,
                   label: 'Salin Tautan',
-                  onTap: () {
-                    Navigator.pop(context);
-                    Clipboard.setData(ClipboardData(
-                      text: _resolvedShareUrl,
-                    ));
-                    if (onCopyLink != null) {
-                      onCopyLink!();
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Tautan berhasil disalin ke papan klip',
-                            style: GoogleFonts.poppins(fontSize: 13),
-                          ),
-                          duration: const Duration(seconds: 1),
-                          backgroundColor: QcumberColors.primaryGreen,
-                        ),
-                      );
-                    }
-                  },
+                  onTap: copyLinkAction,
                 ),
                 _buildActionButton(
-                  context: context,
+                  isDark: isDark,
                   icon: Icons.share_outlined,
                   label: 'Bagikan',
                   onTap: () async {
@@ -281,7 +379,7 @@ class ShareBottomSheet extends StatelessWidget {
                   },
                 ),
                 _buildActionButton(
-                  context: context,
+                  isDark: isDark,
                   icon: Icons.chat_outlined,
                   label: 'WhatsApp',
                   onTap: () async {
@@ -290,7 +388,7 @@ class ShareBottomSheet extends StatelessWidget {
                   },
                 ),
                 _buildActionButton(
-                  context: context,
+                  isDark: isDark,
                   icon: Icons.open_in_browser_rounded,
                   label: 'Browser',
                   onTap: () async {
@@ -309,11 +407,12 @@ class ShareBottomSheet extends StatelessWidget {
   }
 
   Widget _buildActionButton({
-    required BuildContext context,
+    required bool isDark,
     required IconData icon,
     required String label,
     required VoidCallback onTap,
   }) {
+    final textColor = isDark ? Colors.white : QcumberColors.primaryGreen;
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -323,11 +422,11 @@ class ShareBottomSheet extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? const Color(0xFF2D3326) : Colors.white,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
+                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -336,7 +435,7 @@ class ShareBottomSheet extends StatelessWidget {
             child: Icon(
               icon,
               size: 22,
-              color: QcumberColors.primaryGreen,
+              color: isDark ? QcumberColors.limeGreen : QcumberColors.primaryGreen,
             ),
           ),
           const SizedBox(height: 6),
@@ -345,7 +444,7 @@ class ShareBottomSheet extends StatelessWidget {
             style: GoogleFonts.poppins(
               fontSize: 10.5,
               fontWeight: FontWeight.w500,
-              color: QcumberColors.primaryGreen,
+              color: textColor,
               height: 1.2,
             ),
             textAlign: TextAlign.center,
@@ -359,11 +458,13 @@ class ShareBottomSheet extends StatelessWidget {
 /// Helper function untuk memanggil ShareBottomSheet
 Future<void> showShareBottomSheet(
   BuildContext context, {
+  String? title,
   String? postUrl,
   String? postAuthor,
   String? postLocation,
   double? latitude,
   double? longitude,
+  bool isProfile = false,
   VoidCallback? onAddToStory,
   VoidCallback? onCopyLink,
   VoidCallback? onShareExternal,
@@ -373,11 +474,13 @@ Future<void> showShareBottomSheet(
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: (context) => ShareBottomSheet(
+      title: title,
       postUrl: postUrl,
       postAuthor: postAuthor,
       postLocation: postLocation,
       latitude: latitude,
       longitude: longitude,
+      isProfile: isProfile,
       onAddToStory: onAddToStory,
       onCopyLink: onCopyLink,
       onShareExternal: onShareExternal,

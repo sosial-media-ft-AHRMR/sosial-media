@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../services/api_service.dart';
+
 class AuthService {
   static final AuthService instance = AuthService._internal();
   AuthService._internal();
@@ -42,6 +44,10 @@ class AuthService {
       final cleanName = name.trim();
       final defaultUsername = cleanName.replaceAll(RegExp(r'\s+'), '').toLowerCase();
 
+      ApiService.currentUserName = cleanName;
+      ApiService.currentUserEmail = email.trim();
+      ApiService.currentUserPhotoUrl = '';
+
       try {
         // Simpan data profil pengguna ke koleksi 'users' di Firestore
         await _firestore.collection('users').doc(user.uid).set({
@@ -72,6 +78,12 @@ class AuthService {
 
     final user = userCredential.user;
     if (user != null) {
+      ApiService.currentUserName =
+          (user.displayName != null && user.displayName!.trim().isNotEmpty)
+              ? user.displayName!.trim()
+              : email.split('@').first;
+      ApiService.currentUserEmail = user.email ?? email.trim();
+      ApiService.currentUserPhotoUrl = user.photoURL ?? '';
       try {
         // Perbarui waktu login terakhir
         await _firestore.collection('users').doc(user.uid).set({
@@ -174,12 +186,14 @@ class AuthService {
     String? username,
     String? bio,
     String? photoUrl,
+    String? coverUrl,
   }) async {
     final data = <String, dynamic>{
       if (name != null) 'name': name.trim(),
       if (username != null) 'username': username.trim(),
       if (bio != null) 'bio': bio.trim(),
       if (photoUrl != null) 'photoUrl': photoUrl.trim(),
+      if (coverUrl != null) 'coverUrl': coverUrl.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
 
@@ -201,6 +215,9 @@ class AuthService {
 
   /// Keluar / Logout
   Future<void> signOut() async {
+    ApiService.currentUserName = 'Pengguna Qcumber';
+    ApiService.currentUserEmail = '';
+    ApiService.currentUserPhotoUrl = '';
     try {
       await _googleSignIn.signOut();
     } catch (_) {}

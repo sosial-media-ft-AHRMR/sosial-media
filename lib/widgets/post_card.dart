@@ -9,6 +9,7 @@ import '../mode_gelap_terang/theme_controller.dart';
 import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 import 'location_picker_page.dart';
+import 'popups/share_bottom_sheet.dart';
 
 /// Clipper presisi 100% sesuai lekukan Figma Feed.png & feed_preview.png
 /// Bagian bawah kiri dipotong dengan lekukan halus S-curve (lebar 168px, tinggi 44px)
@@ -342,7 +343,17 @@ class _PostCardState extends State<PostCard> {
 
                       // Share Icon (✈️)
                       GestureDetector(
-                        onTap: widget.onShareTap,
+                        onTap: () {
+                          if (widget.onShareTap != null) {
+                            widget.onShareTap!();
+                          } else {
+                            showShareBottomSheet(
+                              context,
+                              postAuthor: post.username,
+                              postUrl: 'https://qcumber.app/post/${post.id}',
+                            );
+                          }
+                        },
                         child: Image.asset(
                           'assets/feed/icon_share.png',
                           height: 25,
@@ -355,16 +366,25 @@ class _PostCardState extends State<PostCard> {
                       // Bookmark Icon (🔖)
                       GestureDetector(
                         onTap: () {
+                          final inRepo = PostRepository.postsNotifier.value
+                              .any((p) => p.id == post.id);
                           setState(() {
-                            post.isSaved = !post.isSaved;
+                            if (inRepo) {
+                              PostRepository.toggleSave(post.id);
+                            } else {
+                              post.isSaved = !post.isSaved;
+                            }
                           });
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
                                 post.isSaved
-                                    ? 'Postingan disimpan'
-                                    : 'Batal menyimpan',
-                                style: GoogleFonts.poppins(fontSize: 13),
+                                    ? 'Postingan disimpan ke Bookmark'
+                                    : 'Dihapus dari Bookmark',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  color: Colors.white,
+                                ),
                               ),
                               duration: const Duration(seconds: 1),
                               backgroundColor: QcumberColors.primaryGreen,

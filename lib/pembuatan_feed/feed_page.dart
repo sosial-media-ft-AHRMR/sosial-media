@@ -6,6 +6,7 @@ import '../models/story_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import 'menambah_cerita.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/popups/share_bottom_sheet.dart';
 import '../widgets/post_card.dart';
 import '../tampilan_utama/feed_header.dart';
 import '../pembuatan_feed/post_detail_page.dart';
@@ -92,10 +93,18 @@ class FeedPageState extends State<FeedPage> {
             // 2. KONTEN SCROLLABLE (STORIES DAN POSTINGAN FEED)
             // ==============================================================
             Expanded(
-              child: CustomScrollView(
-                controller: _scrollController,
-                physics: const BouncingScrollPhysics(),
-                slivers: [
+              child: RefreshIndicator(
+                color: const Color(0xFF165540),
+                onRefresh: () async {
+                  await PostRepository.loadFromApi();
+                  if (mounted) setState(() {});
+                },
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
                   const SliverToBoxAdapter(child: SizedBox(height: 12)),
 
                   // Baris Stories ("Slice") - Diperbarui secara otomatis saat pengguna membagikan cerita
@@ -161,15 +170,11 @@ class FeedPageState extends State<FeedPage> {
                                 );
                               },
                               onShareTap: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Bagikan postingan @${post.username}',
-                                      style: GoogleFonts.poppins(fontSize: 13),
-                                    ),
-                                    backgroundColor: QcumberColors.primaryGreen,
-                                    duration: const Duration(seconds: 1),
-                                  ),
+                                showShareBottomSheet(
+                                  context,
+                                  postAuthor: post.username,
+                                  postUrl:
+                                      'https://qcumber.app/post/${post.id}',
                                 );
                               },
                               onMenuTap: () {
@@ -185,6 +190,7 @@ class FeedPageState extends State<FeedPage> {
                   // Ruang padding bawah agar tidak tertutup Floating Bottom Nav
                   const SliverToBoxAdapter(child: SizedBox(height: 95)),
                 ],
+                ),
               ),
             ),
           ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/auth_service.dart';
 import '../firebase/notification_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
@@ -192,73 +193,108 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                 ),
               ),
 
-              // 2. Daftar Notifikasi Scrollable
+              // 2. Daftar Notifikasi Scrollable (selaras per akun login)
               Expanded(
                 child: ListenableBuilder(
                   listenable: NotificationService.instance,
                   builder: (context, _) {
-                    final pushItems =
+                    final user = AuthService.instance.currentUser;
+                    final isLoggedIn = user != null;
+                    final allItems =
                         NotificationService.instance.incomingNotifications;
+                    final fcmItems =
+                        allItems.where((n) => n.type == 'fcm').toList();
+                    final activityItems =
+                        allItems.where((n) => n.type != 'fcm').toList();
                     final unreadCount =
                         NotificationService.instance.unreadCount;
+
                     return ListView(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18.0, vertical: 8.0),
                       physics: const BouncingScrollPhysics(),
                       children: [
-                        if (pushItems.isNotEmpty) ...[
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildSectionHeader(
-                                  unreadCount > 0
-                                      ? 'Notifikasi Terbaru ($unreadCount baru)'
-                                      : 'Notifikasi Terbaru',
+                        if (unreadCount > 0) ...[
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () =>
+                                  NotificationService.instance.markAllAsRead(),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Tandai semua dibaca ($unreadCount)',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: ThemeController.instance.isDarkMode
+                                      ? const Color(0xFFC7E39F)
+                                      : QcumberColors.primaryGreen,
                                 ),
                               ),
-                              if (unreadCount > 0)
-                                TextButton(
-                                  onPressed: () => NotificationService.instance
-                                      .markAllAsRead(),
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: Text(
-                                    'Tandai semua dibaca',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: ThemeController.instance.isDarkMode
-                                          ? const Color(0xFFC7E39F)
-                                          : QcumberColors.primaryGreen,
-                                    ),
-                                  ),
-                                ),
-                            ],
+                            ),
                           ),
-                          ...pushItems.map(_buildPushNotificationTile),
+                        ],
+                        if (fcmItems.isNotEmpty) ...[
+                          _buildSectionHeader('Push Notifikasi (FCM)'),
+                          ...fcmItems.map(_buildPushNotificationTile),
                           const SizedBox(height: 16),
                         ],
-                        _buildSectionHeader('Hari ini'),
-                        ..._todayNotifications.map(_buildNotificationTile),
-                        const SizedBox(height: 16),
+                        if (activityItems.isNotEmpty) ...[
+                          _buildSectionHeader('Aktivitas Terbaru'),
+                          ...activityItems.map(_buildPushNotificationTile),
+                          const SizedBox(height: 16),
+                        ],
+                        if (isLoggedIn && allItems.isEmpty) ...[
+                          const SizedBox(height: 60),
+                          Center(
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.notifications_none_rounded,
+                                  size: 54,
+                                  color: isDark
+                                      ? Colors.white54
+                                      : QcumberColors.sageText,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Belum ada notifikasi atau aktivitas\nuntuk ${user.displayName?.isNotEmpty == true ? user.displayName! : (user.email ?? 'akun ini')}.',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13.5,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : QcumberColors.sageText,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (!isLoggedIn) ...[
+                          _buildSectionHeader('Hari ini'),
+                          ..._todayNotifications.map(_buildNotificationTile),
+                          const SizedBox(height: 16),
 
-                        _buildSectionHeader('Kemarin'),
-                        ..._yesterdayNotifications.map(_buildNotificationTile),
-                        const SizedBox(height: 16),
+                          _buildSectionHeader('Kemarin'),
+                          ..._yesterdayNotifications.map(_buildNotificationTile),
+                          const SizedBox(height: 16),
 
-                        _buildSectionHeader('7 hari terakhir'),
-                        ..._last7DaysNotifications.map(_buildNotificationTile),
-                        const SizedBox(height: 16),
+                          _buildSectionHeader('7 hari terakhir'),
+                          ..._last7DaysNotifications.map(_buildNotificationTile),
+                          const SizedBox(height: 16),
 
-                        _buildSectionHeader('30 hari terakhir'),
-                        ..._last30DaysNotifications.map(_buildNotificationTile),
+                          _buildSectionHeader('30 hari terakhir'),
+                          ..._last30DaysNotifications.map(_buildNotificationTile),
+                        ],
                         const SizedBox(height: 32),
                       ],
                     );

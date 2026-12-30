@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -98,26 +100,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final userName = (currentUser?.displayName != null &&
             currentUser!.displayName!.isNotEmpty)
         ? currentUser.displayName!
-        : 'Alexumber';
+        : ApiService.currentUserName;
     final avatarUrl = (currentUser?.photoURL != null &&
             currentUser!.photoURL!.isNotEmpty)
         ? currentUser.photoURL!
-        : 'assets/feed/alexumber_avatar.jpg';
+        : ApiService.currentUserPhotoUrl;
 
     setState(() {
       _comments.add({
         'id': 'c_${DateTime.now().millisecondsSinceEpoch}',
-        'username': (currentUser?.displayName != null &&
-                currentUser!.displayName!.isNotEmpty)
-            ? userName
-            : ApiService.currentUserName,
+        'username': userName,
         'isVerified': true,
         'timeAgo': 'Baru saja',
         'text': text,
-        'avatarUrl': (currentUser?.photoURL != null &&
-                currentUser!.photoURL!.isNotEmpty)
-            ? avatarUrl
-            : ApiService.currentUserPhotoUrl,
+        'avatarUrl': avatarUrl,
         'isLiked': false,
         'replies': [],
       });
@@ -400,19 +396,60 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   /// Komponen satu komentar
+  Widget _buildAvatarWidget(String path, {double size = 36}) {
+    final fallback = Container(
+      width: size,
+      height: size,
+      color: const Color(0xFFDDE8D5),
+      child: Icon(Icons.person, size: size * 0.56, color: const Color(0xFF165540)),
+    );
+    if (path.trim().isEmpty) {
+      return fallback;
+    }
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    return Image.file(
+      File(path),
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => fallback,
+    );
+  }
+
   Widget _buildCommentItem(Map<String, dynamic> item, {required bool isReply}) {
     final bool isLiked = item['isLiked'] as bool? ?? false;
+    final avatarSize = isReply ? 30.0 : 36.0;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Avatar Bulat menggunakan Image.asset
+        // Avatar Bulat (mendukung foto Google https & aset lokal)
         Container(
-          width: isReply ? 30 : 36,
-          height: isReply ? 30 : 36,
+          width: avatarSize,
+          height: avatarSize,
           decoration: const BoxDecoration(shape: BoxShape.circle),
           child: ClipOval(
-            child: Image.asset(item['avatarUrl'], fit: BoxFit.cover),
+            child: _buildAvatarWidget(
+              (item['avatarUrl'] ?? 'assets/feed/alexumber_avatar.jpg').toString(),
+              size: avatarSize,
+            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -520,15 +557,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
-          // Avatar Pengguna
+          // Avatar Pengguna (selaras dengan akun login)
           Container(
             width: 32,
             height: 32,
             decoration: const BoxDecoration(shape: BoxShape.circle),
             child: ClipOval(
-              child: Image.asset(
-                'assets/feed/avatar_thv.png',
-                fit: BoxFit.cover,
+              child: _buildAvatarWidget(
+                (AuthService.instance.currentUser?.photoURL?.isNotEmpty == true)
+                    ? AuthService.instance.currentUser!.photoURL!
+                    : ApiService.currentUserPhotoUrl,
+                size: 32,
               ),
             ),
           ),

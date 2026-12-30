@@ -1,11 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
+import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/popups/share_bottom_sheet.dart';
 import '../widgets/post_card.dart';
 import 'edit_profil_page.dart';
 
@@ -36,7 +39,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   String _handle = '@acumber';
   String _bio = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
   String _avatarUrl = 'assets/feed/alexumber_avatar.jpg';
-  final String _coverUrl = 'assets/feed/alexumber_cover.jpg';
+  String _coverUrl = 'assets/feed/alexumber_cover.jpg';
   String _followers = '15RB';
   String _following = '300';
   bool _isLoggedInUser = false;
@@ -56,14 +59,15 @@ class _MyProfilePageState extends State<MyProfilePage> {
       _isLoggedInUser = true;
       _followers = '0';
       _following = '0';
+      _avatarUrl = (user.photoURL != null && user.photoURL!.isNotEmpty)
+          ? user.photoURL!
+          : '';
+      _coverUrl = '';
       if (user.displayName != null && user.displayName!.isNotEmpty) {
         _name = user.displayName!;
       }
       if (user.email != null && user.email!.isNotEmpty) {
         _handle = '@${user.email!.split('@').first}';
-      }
-      if (user.photoURL != null && user.photoURL!.isNotEmpty) {
-        _avatarUrl = user.photoURL!;
       }
 
       final profile = await AuthService.instance.getUserProfile(user.uid);
@@ -80,6 +84,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
           }
           if (profile['photoUrl'] != null && profile['photoUrl'].toString().isNotEmpty) {
             _avatarUrl = profile['photoUrl'];
+          }
+          if (profile['coverUrl'] != null && profile['coverUrl'].toString().isNotEmpty) {
+            _coverUrl = profile['coverUrl'];
           }
           if (profile['followersCount'] != null) {
             _followers = profile['followersCount'].toString();
@@ -166,43 +173,85 @@ class _MyProfilePageState extends State<MyProfilePage> {
     );
 
     if (result != null && mounted) {
+      final oldName = _name;
       setState(() {
         if (result['name'] != null && result['name'].toString().isNotEmpty) {
-          _name = result['name'];
+          _name = result['name'].toString().trim();
         }
         if (result['handle'] != null &&
             result['handle'].toString().isNotEmpty) {
-          _handle = result['handle'];
+          final rawHandle = result['handle'].toString().trim();
+          _handle = rawHandle.startsWith('@') ? rawHandle : '@$rawHandle';
         }
         if (result['bio'] != null) {
-          _bio = result['bio'];
+          _bio = result['bio'].toString().trim();
+        }
+        if (result['avatarUrl'] != null &&
+            result['avatarUrl'].toString().isNotEmpty) {
+          _avatarUrl = result['avatarUrl'].toString();
+        }
+        if (result['coverUrl'] != null &&
+            result['coverUrl'].toString().isNotEmpty) {
+          _coverUrl = result['coverUrl'].toString();
         }
         _initializePosts();
       });
 
       final user = AuthService.instance.currentUser;
+      ApiService.currentUserName = _name;
+      ApiService.currentUserPhotoUrl = _avatarUrl;
+      PostRepository.updateAuthorInfo(
+        ownerUid: user?.uid,
+        oldName: oldName,
+        newName: _name,
+        newAvatarUrl: _avatarUrl,
+      );
+
       if (user != null) {
         await AuthService.instance.updateUserProfile(
           uid: user.uid,
           name: _name,
           username: _handle,
           bio: _bio,
+          photoUrl: _avatarUrl,
+          coverUrl: _coverUrl,
         );
       }
     }
   }
 
   void _shareProfile() {
-    Clipboard.setData(ClipboardData(text: 'https://qcumber.app/$_handle'));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Tautan profil $_handle berhasil disalin!',
-          style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
-        ),
-        backgroundColor: const Color(0xFF165540),
-        duration: const Duration(seconds: 1),
-      ),
+    showShareBottomSheet(
+      context,
+      title: 'Bagikan profil $_handle',
+      postAuthor: _handle,
+      postUrl: 'https://qcumber.app/$_handle',
+      isProfile: true,
+    );
+  }
+
+  Widget _buildProfileImage(String path, {required Widget fallback}) {
+    if (path.trim().isEmpty) {
+      return fallback;
+    }
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => fallback,
     );
   }
 
@@ -218,8 +267,18 @@ class _MyProfilePageState extends State<MyProfilePage> {
               ? QcumberColors.darkModeGradient
               : QcumberColors.pageBackgroundGradient,
         ),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
+        child: RefreshIndicator(
+          color: const Color(0xFF165540),
+          onRefresh: () async {
+            await Future.wait([
+              _loadUserProfile(),
+              PostRepository.loadFromApi(),
+            ]);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -229,17 +288,18 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    // Gambar Sampul Arsitektur Park Ave
+                    // Gambar Sampul Arsitektur Park Ave / Foto Sampul User
                     Positioned(
                       top: 0,
                       left: 0,
                       right: 0,
                       height: 185,
-                      child: Image.asset(
+                      child: _buildProfileImage(
                         _coverUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: const Color(0xFF222B27),
+                        fallback: Container(
+                          decoration: const BoxDecoration(
+                            gradient: QcumberColors.midGreenGradient,
+                          ),
                         ),
                       ),
                     ),
@@ -317,31 +377,17 @@ class _MyProfilePageState extends State<MyProfilePage> {
                           ],
                         ),
                         child: ClipOval(
-                          child: _avatarUrl.startsWith('http')
-                              ? Image.network(
-                                  _avatarUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) => Container(
-                                    color: const Color(0xFFDEEBCE),
-                                    child: const Icon(
-                                      Icons.person,
-                                      size: 54,
-                                      color: Color(0xFF165540),
-                                    ),
-                                  ),
-                                )
-                              : Image.asset(
-                                  _avatarUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) => Container(
-                                    color: const Color(0xFFDEEBCE),
-                                    child: const Icon(
-                                      Icons.person,
-                                      size: 54,
-                                      color: Color(0xFF165540),
-                                    ),
-                                  ),
-                                ),
+                          child: _buildProfileImage(
+                            _avatarUrl,
+                            fallback: Container(
+                              color: const Color(0xFFDEEBCE),
+                              child: const Icon(
+                                Icons.person,
+                                size: 54,
+                                color: Color(0xFF165540),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -514,56 +560,75 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 ),
               ),
 
-              // 3. Feed Postingan Notched Foto atau Empty State akun baru
-              if (_myPosts.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 48, 24, 140),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.photo_library_outlined,
-                          size: 52,
-                          color: isDark
-                              ? const Color(0xFFC7E39F)
-                              : const Color(0xFF82A86C),
+              // 3. Feed Postingan Notched Foto (sinkron dengan PostRepository)
+              ValueListenableBuilder<List<PostItem>>(
+                valueListenable: PostRepository.postsNotifier,
+                builder: (context, allPosts, _) {
+                  final currentUid = AuthService.instance.currentUser?.uid;
+                  final displayPosts = _isLoggedInUser
+                      ? allPosts.where((p) {
+                          if (currentUid != null && p.ownerUid == currentUid) {
+                            return true;
+                          }
+                          return p.username.toLowerCase() ==
+                              _name.toLowerCase();
+                        }).toList()
+                      : _myPosts;
+
+                  if (displayPosts.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 48, 24, 140),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.photo_library_outlined,
+                              size: 52,
+                              color: isDark
+                                  ? const Color(0xFFC7E39F)
+                                  : const Color(0xFF82A86C),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Belum ada postingan',
+                              style: GoogleFonts.poppins(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color:
+                                    ThemeController.instance.primaryTextColor,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Tekan tombol + di bawah untuk membagikan momen pertamamu.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                color: isDark
+                                    ? Colors.white70
+                                    : const Color(0xFF536947),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Belum ada postingan',
-                          style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: ThemeController.instance.primaryTextColor,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Tekan tombol + di bawah untuk membagikan momen pertamamu.',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(
-                            fontSize: 13,
-                            color: isDark
-                                ? Colors.white70
-                                : const Color(0xFF536947),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(top: 8, bottom: 120),
-                  itemCount: _myPosts.length,
-                  itemBuilder: (context, index) {
-                    return PostCard(post: _myPosts[index]);
-                  },
-                ),
+                      ),
+                    );
+                  }
+
+                  return ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(top: 8, bottom: 120),
+                    itemCount: displayPosts.length,
+                    itemBuilder: (context, index) {
+                      return PostCard(post: displayPosts[index]);
+                    },
+                  );
+                },
+              ),
             ],
           ),
+        ),
         ),
       ),
     );

@@ -334,7 +334,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       backgroundColor: ThemeController.instance.isDarkMode
           ? const Color(0xFF25281E)
           : Colors.white,
-      resizeToAvoidBottomInset: false, // Menghindari dorongan keyboard otomatis
+      resizeToAvoidBottomInset: true,
       body: Container(
         decoration: BoxDecoration(
           gradient: ThemeController.instance.isDarkMode
@@ -931,6 +931,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             Expanded(
               child: TextField(
                 controller: _messageController,
+                onTap: () {
+                  Future.delayed(const Duration(milliseconds: 250), () {
+                    if (mounted) _scrollToBottom();
+                  });
+                },
                 onSubmitted: (_) => _sendMessage(),
                 style: TextStyle(
                   fontSize: 15.5,
