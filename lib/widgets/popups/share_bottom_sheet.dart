@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme/qcumber_colors.dart';
 
@@ -17,6 +19,9 @@ import '../../theme/qcumber_colors.dart';
 class ShareBottomSheet extends StatelessWidget {
   final String? postUrl;
   final String? postAuthor;
+  final String? postLocation;
+  final double? latitude;
+  final double? longitude;
   final VoidCallback? onAddToStory;
   final VoidCallback? onCopyLink;
   final VoidCallback? onShareExternal;
@@ -25,10 +30,79 @@ class ShareBottomSheet extends StatelessWidget {
     super.key,
     this.postUrl,
     this.postAuthor,
+    this.postLocation,
+    this.latitude,
+    this.longitude,
     this.onAddToStory,
     this.onCopyLink,
     this.onShareExternal,
   });
+
+  String get _resolvedShareUrl {
+    if (postUrl != null && postUrl!.trim().isNotEmpty) {
+      return postUrl!.trim();
+    }
+    if (latitude != null && longitude != null) {
+      return 'https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude#map=16/$latitude/$longitude';
+    }
+    return 'https://qcumber.app/post/share-preview';
+  }
+
+  String get _shareMessage {
+    final shareLink = _resolvedShareUrl;
+    final authorPrefix =
+        postAuthor != null && postAuthor!.isNotEmpty ? ' oleh $postAuthor' : '';
+    final locationSuffix = postLocation != null && postLocation!.trim().isNotEmpty
+        ? ' (${postLocation!.trim()})'
+        : '';
+    return 'Lihat postingan$authorPrefix$locationSuffix di Qcumber: $shareLink';
+  }
+
+  Future<void> _shareViaSystem() async {
+    await Share.share(
+      _shareMessage,
+      subject: 'Bagikan Postingan Qcumber',
+    );
+  }
+
+  Future<void> _openWhatsApp(BuildContext context) async {
+    final waUri = Uri.https('wa.me', '/', {'text': _shareMessage});
+    final launched = await launchUrl(
+      waUri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Tidak dapat membuka WhatsApp',
+            style: GoogleFonts.poppins(fontSize: 13),
+          ),
+          backgroundColor: QcumberColors.primaryGreen,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openExternalBrowser(BuildContext context) async {
+    final targetUrl = postUrl ?? 'https://qcumber.app/post/share-preview';
+    final uri = Uri.parse(targetUrl);
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Tidak dapat membuka browser eksternal',
+            style: GoogleFonts.poppins(fontSize: 13),
+          ),
+          backgroundColor: QcumberColors.primaryGreen,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +216,7 @@ class ShareBottomSheet extends StatelessWidget {
             const Divider(color: Color(0xFFD0DFC9), height: 1),
             const SizedBox(height: 14),
 
-            // 2. Tiga Tombol Aksi Bawah
+            // 2. Tombol Aksi Bawah
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -175,7 +249,7 @@ class ShareBottomSheet extends StatelessWidget {
                   onTap: () {
                     Navigator.pop(context);
                     Clipboard.setData(ClipboardData(
-                      text: postUrl ?? 'https://qcumber.app/post/share-preview',
+                      text: _resolvedShareUrl,
                     ));
                     if (onCopyLink != null) {
                       onCopyLink!();
@@ -197,22 +271,31 @@ class ShareBottomSheet extends StatelessWidget {
                   context: context,
                   icon: Icons.share_outlined,
                   label: 'Bagikan',
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(context);
                     if (onShareExternal != null) {
                       onShareExternal!();
                     } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Membuka opsi bagikan perangkat',
-                            style: GoogleFonts.poppins(fontSize: 13),
-                          ),
-                          duration: const Duration(seconds: 1),
-                          backgroundColor: QcumberColors.primaryGreen,
-                        ),
-                      );
+                      await _shareViaSystem();
                     }
+                  },
+                ),
+                _buildActionButton(
+                  context: context,
+                  icon: Icons.chat_outlined,
+                  label: 'WhatsApp',
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await _openWhatsApp(context);
+                  },
+                ),
+                _buildActionButton(
+                  context: context,
+                  icon: Icons.open_in_browser_rounded,
+                  label: 'Browser',
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await _openExternalBrowser(context);
                   },
                 ),
               ],
@@ -278,6 +361,9 @@ Future<void> showShareBottomSheet(
   BuildContext context, {
   String? postUrl,
   String? postAuthor,
+  String? postLocation,
+  double? latitude,
+  double? longitude,
   VoidCallback? onAddToStory,
   VoidCallback? onCopyLink,
   VoidCallback? onShareExternal,
@@ -289,6 +375,9 @@ Future<void> showShareBottomSheet(
     builder: (context) => ShareBottomSheet(
       postUrl: postUrl,
       postAuthor: postAuthor,
+      postLocation: postLocation,
+      latitude: latitude,
+      longitude: longitude,
       onAddToStory: onAddToStory,
       onCopyLink: onCopyLink,
       onShareExternal: onShareExternal,

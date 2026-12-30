@@ -1,18 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:sosial_media/screens/incoming_call_audio_screen.dart';
 import 'package:sosial_media/screens/incoming_call_video_screen.dart';
+import 'package:sosial_media/widgets/location_picker_page.dart';
 
 /// Model pesan dalam ruang percakapan
 class ChatMessage {
   final String text;
   final bool isMe;
   final String time;
+  final double? latitude;
+  final double? longitude;
+  final String? locationName;
 
   const ChatMessage({
     required this.text,
     required this.isMe,
     required this.time,
+    this.latitude,
+    this.longitude,
+    this.locationName,
   });
+
+  bool get isLocation {
+    final lat = latitude;
+    final lng = longitude;
+    if (lat == null || lng == null) return false;
+    return lat.isFinite &&
+        lng.isFinite &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180;
+  }
 }
 
 class ChatRoomScreen extends StatefulWidget {
@@ -83,6 +102,111 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         );
       }
     });
+  }
+
+  Future<void> _sendLocationMessage() async {
+    final result = await LocationPickerPage.pick(context);
+    if (result == null || !mounted) return;
+
+    final locationName =
+        (result['location_name'] as String?)?.trim().isNotEmpty == true
+            ? (result['location_name'] as String).trim()
+            : 'Lokasi Terpilih';
+    final latitude = (result['latitude'] as num?)?.toDouble();
+    final longitude = (result['longitude'] as num?)?.toDouble();
+    if (latitude == null || longitude == null) return;
+
+    setState(() {
+      _messages.add(
+        ChatMessage(
+          text: locationName,
+          isMe: true,
+          time: TimeOfDay.now().format(context),
+          latitude: latitude,
+          longitude: longitude,
+          locationName: locationName,
+        ),
+      );
+    });
+
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  void _showAttachmentMenu() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE9F1E4),
+                  child: Icon(
+                    Icons.location_on_rounded,
+                    color: Color(0xFF165540),
+                  ),
+                ),
+                title: const Text(
+                  'Kirim Lokasi',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF165540),
+                  ),
+                ),
+                subtitle: const Text(
+                  'Pilih titik di peta atau gunakan GPS saat ini',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF536947)),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _sendLocationMessage();
+                },
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE9F1E4),
+                  child: Icon(
+                    Icons.image_outlined,
+                    color: Color(0xFF165540),
+                  ),
+                ),
+                title: const Text(
+                  'Pilih Foto dari Galeri',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF165540),
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Pilih Foto dari Galeri'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _openAudioCall() {
@@ -302,6 +426,213 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   /// Bubble Pesan Presisi 99% Sesuai Figma
   Widget _buildMessageBubble(ChatMessage msg) {
+    if (msg.isLocation) {
+      final lat = msg.latitude!;
+      final lng = msg.longitude!;
+      final locationTitle =
+          (msg.locationName?.trim().isNotEmpty == true)
+              ? msg.locationName!.trim()
+              : (msg.text.trim().isNotEmpty ? msg.text.trim() : 'Lokasi Terpilih');
+      final coordsText = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+      final bubbleRadius = BorderRadius.only(
+        topLeft: const Radius.circular(18),
+        topRight: const Radius.circular(18),
+        bottomLeft: Radius.circular(msg.isMe ? 18 : 3),
+        bottomRight: Radius.circular(msg.isMe ? 3 : 18),
+      );
+
+      return Align(
+        alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.74,
+          ),
+          decoration: BoxDecoration(
+            color: msg.isMe
+                ? const Color(0xFFB5DA78)
+                : const Color(0xFFD5DBD8),
+            borderRadius: bubbleRadius,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.06),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: bubbleRadius,
+            child: InkWell(
+              borderRadius: bubbleRadius,
+              onTap: () {
+                LocationPickerPage.openViewer(
+                  context,
+                  latitude: lat,
+                  longitude: lng,
+                  locationName: locationTitle,
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Preview Peta Mini OpenStreetMap (non-interaktif agar scroll chat lancar)
+                    QcumberMiniOsmPreview(
+                      latitude: lat,
+                      longitude: lng,
+                      height: 144,
+                      borderRadius: 14,
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Nama Tempat / Alamat & Koordinat di bawah preview peta
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.86),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF165540),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.location_on_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  locationTitle,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF165540),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  coordsText,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF536947),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+
+                    // Pintasan Buka Peta / Navigasi & Waktu
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.map_outlined,
+                                size: 13,
+                                color: Color(0xFF165540),
+                              ),
+                              const SizedBox(width: 4),
+                              const Text(
+                                'Lihat Peta',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF165540),
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              GestureDetector(
+                                onTap: () async {
+                                  final opened =
+                                      await LocationPickerPage.openNavigation(
+                                    latitude: lat,
+                                    longitude: lng,
+                                    locationName: locationTitle,
+                                  );
+                                  if (!opened && mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Tidak dapat membuka aplikasi navigasi',
+                                        ),
+                                        duration: Duration(seconds: 1),
+                                      ),
+                                    );
+                                  }
+                                },
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.directions_outlined,
+                                      size: 13,
+                                      color: Color(0xFF165540),
+                                    ),
+                                    SizedBox(width: 3),
+                                    Text(
+                                      'Navigasi',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF165540),
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            msg.time,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF536947),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Align(
       alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -367,6 +698,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         ),
         child: Row(
           children: [
+            // Tombol Plus (+) Attachment untuk Kirim Lokasi / Media
+            GestureDetector(
+              onTap: _showAttachmentMenu,
+              child: const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: Icon(
+                  Icons.add_circle_outline_rounded,
+                  size: 26,
+                  color: Color(0xFF165540),
+                ),
+              ),
+            ),
+
             // Kolom Teks Input (Langsung 'Ketik Pesan..' di sebelah kiri sesuai Figma)
             Expanded(
               child: TextField(
@@ -422,6 +766,17 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   padding: EdgeInsets.symmetric(horizontal: 6),
                   child: Icon(
                     Icons.mic_none_rounded,
+                    size: 26,
+                    color: Color(0xFF165540),
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: _sendLocationMessage,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(
+                    Icons.location_on_outlined,
                     size: 26,
                     color: Color(0xFF165540),
                   ),

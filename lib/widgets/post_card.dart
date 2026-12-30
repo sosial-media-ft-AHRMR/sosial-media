@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
 import '../theme/qcumber_colors.dart';
+import 'location_picker_page.dart';
 
 /// Clipper presisi 100% sesuai lekukan Figma Feed.png & feed_preview.png
 /// Bagian bawah kiri dipotong dengan lekukan halus S-curve (lebar 168px, tinggi 44px)
@@ -214,17 +215,38 @@ class _PostCardState extends State<PostCard> {
                                 ],
                               ],
                             ),
-                            Text(
-                              post.location,
-                              style: GoogleFonts.poppins(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white.withValues(alpha: 0.95),
-                                shadows: const [
-                                  Shadow(
-                                    offset: Offset(0, 1),
-                                    blurRadius: 3,
-                                    color: Colors.black54,
+                            GestureDetector(
+                              onTap: () {
+                                LocationPickerPage.openViewer(
+                                  context,
+                                  latitude: post.latitude,
+                                  longitude: post.longitude,
+                                  locationName: post.displayLocation,
+                                );
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      post.displayLocation,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w400,
+                                        color: Colors.white.withValues(alpha: 0.95),
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: Colors.white.withValues(alpha: 0.7),
+                                        shadows: const [
+                                          Shadow(
+                                            offset: Offset(0, 1),
+                                            blurRadius: 3,
+                                            color: Colors.black54,
+                                          ),
+                                        ],
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                 ],
                               ),

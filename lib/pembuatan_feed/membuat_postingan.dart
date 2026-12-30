@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/post_item.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/location_picker_page.dart';
 
 /// Halaman Buat Postingan Baru Sesuai 100% dengan Figma Create Post.png
 /// Fitur:
@@ -32,6 +33,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
   final ImagePicker _picker = ImagePicker();
   late List<String> _photos;
   String? _selectedLocation;
+  double? _selectedLatitude;
+  double? _selectedLongitude;
   bool _disableComments = false;
   bool _preventShare = false;
 
@@ -113,6 +116,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
     setState(() {
       _captionController.clear();
       _selectedLocation = null;
+      _selectedLatitude = null;
+      _selectedLongitude = null;
       _disableComments = false;
       _preventShare = false;
       _photos = [widget.imagePath];
@@ -126,6 +131,23 @@ class _CreatePostPageState extends State<CreatePostPage> {
     );
   }
 
+  Future<void> _openLocationPicker() async {
+    final result = await LocationPickerPage.pick(
+      context,
+      initialLatitude: _selectedLatitude,
+      initialLongitude: _selectedLongitude,
+      initialLocationName: _selectedLocation,
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        _selectedLocation = result['location_name'] as String?;
+        _selectedLatitude = (result['latitude'] as num?)?.toDouble();
+        _selectedLongitude = (result['longitude'] as num?)?.toDouble();
+      });
+    }
+  }
+
   void _submitPost() {
     final caption = _captionController.text.trim();
 
@@ -134,6 +156,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
       imagePath: _photos.isNotEmpty ? _photos.first : widget.imagePath,
       caption: caption,
       location: _selectedLocation,
+      latitude: _selectedLatitude,
+      longitude: _selectedLongitude,
     );
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -339,12 +363,69 @@ class _CreatePostPageState extends State<CreatePostPage> {
                             size: 24,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            _selectedLocation ?? 'Tambahkan lokasi',
-                            style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                              color: const Color(0xFF165540),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: _openLocationPicker,
+                              child: Text(
+                                _selectedLocation ?? 'Tambahkan lokasi',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF165540),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          if (_selectedLocation != null)
+                            GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _selectedLocation = null;
+                                  _selectedLatitude = null;
+                                  _selectedLongitude = null;
+                                });
+                              },
+                              child: const Padding(
+                                padding: EdgeInsets.only(right: 8.0),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  color: Color(0xFF536947),
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          GestureDetector(
+                            onTap: _openLocationPicker,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF165540),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.map_outlined,
+                                    color: Colors.white,
+                                    size: 15,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Pilih Lokasi',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -366,6 +447,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
                               onTap: () {
                                 setState(() {
                                   _selectedLocation = isSelected ? null : loc;
+                                  _selectedLatitude = null;
+                                  _selectedLongitude = null;
                                 });
                               },
                               child: Container(

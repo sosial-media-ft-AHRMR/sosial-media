@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/location_picker_page.dart';
+import '../widgets/popups/share_bottom_sheet.dart';
 import '../widgets/post_card.dart';
 
 /// Halaman Rincian Postingan & Komentar
@@ -125,7 +127,98 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Kartu Postingan Utama
-                        PostCard(post: widget.post),
+                        PostCard(
+                          post: widget.post,
+                          onShareTap: () {
+                            showShareBottomSheet(
+                              context,
+                              postAuthor: widget.post.username,
+                              postUrl: widget.post.shareableMapUrl,
+                              postLocation: widget.post.displayLocation,
+                              latitude: widget.post.latitude,
+                              longitude: widget.post.longitude,
+                            );
+                          },
+                        ),
+
+                        // Info Lokasi & Pintasan OpenStreetMap
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20.0,
+                            vertical: 4.0,
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () {
+                              LocationPickerPage.openViewer(
+                                context,
+                                latitude: widget.post.latitude,
+                                longitude: widget.post.longitude,
+                                locationName: widget.post.displayLocation,
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE9F1E4),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.map_outlined,
+                                    color: QcumberColors.primaryGreen,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          widget.post.displayLocation,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: QcumberColors.primaryGreen,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        if (widget.post.hasCoordinates)
+                                          Text(
+                                            'Koordinat: ${widget.post.formattedCoordinates}',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 11,
+                                              color: QcumberColors.sageText,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    'Lihat Peta',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: QcumberColors.primaryGreen,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: QcumberColors.primaryGreen,
+                                    size: 18,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
 
                         const SizedBox(height: 12),
                         const Divider(

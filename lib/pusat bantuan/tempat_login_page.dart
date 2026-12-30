@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/qcumber_colors.dart';
+import '../widgets/location_picker_page.dart';
 
 /// Halaman Bantuan & Pemantauan Tempat Anda Login Qcumber
 /// Konversi presisi 99% dari Desain Figma "Tempat anda login.png" (402 x 874)
@@ -27,6 +28,13 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
       'icon': Icons.phone_iphone_rounded,
     },
   ];
+
+  Future<void> _openLocationInMaps(String locationName) async {
+    await LocationPickerPage.openViewer(
+      context,
+      locationName: locationName,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -170,11 +178,28 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 2),
-                                Text(
-                                  'Jakarta, Indonesia • Sekarang',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 12,
-                                    color: QcumberColors.sageText,
+                                GestureDetector(
+                                  onTap: () =>
+                                      _openLocationInMaps('Jakarta, Indonesia'),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.location_on_outlined,
+                                        size: 14,
+                                        color: QcumberColors.primaryGreen,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          'Jakarta, Indonesia • Sekarang',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 12,
+                                            color: QcumberColors.primaryGreen,
+                                            decoration: TextDecoration.underline,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -226,11 +251,30 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                                       color: QcumberColors.darkGreen,
                                     ),
                                   ),
-                                  Text(
-                                    '${dev['location']} • ${dev['lastActive']}',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      color: QcumberColors.sageText,
+                                  GestureDetector(
+                                    onTap: () => _openLocationInMaps(
+                                      dev['location'] as String,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.location_on_outlined,
+                                          size: 14,
+                                          color: QcumberColors.primaryGreen,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            '${dev['location']} • ${dev['lastActive']}',
+                                            style: GoogleFonts.poppins(
+                                              fontSize: 12,
+                                              color: QcumberColors.primaryGreen,
+                                              decoration:
+                                                  TextDecoration.underline,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
