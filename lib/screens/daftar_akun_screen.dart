@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/daftar_berhasil_screen.dart';
 import 'package:sosial_media/services/api_service.dart';
 import 'package:sosial_media/services/auth_service.dart';
+import 'package:sosial_media/theme/qcumber_colors.dart';
 
 class DaftarAkunScreen extends StatefulWidget {
   const DaftarAkunScreen({super.key});
@@ -124,21 +126,25 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final titleColor = isDark ? Colors.white : const Color(0xFF165540);
     return Scaffold(
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF82A86C), // Hijau mentimun
-              Color(0xFFB3CEC9), // Mint lembut
-              Color(0xFFF8FBFA), // Putih bersih
-            ],
-            stops: [0.0, 0.45, 1.0],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF82A86C), // Hijau mentimun
+                    Color(0xFFB3CEC9), // Mint lembut
+                    Color(0xFFF8FBFA), // Putih bersih
+                  ],
+                  stops: [0.0, 0.45, 1.0],
+                ),
         ),
         child: SafeArea(
           child: Column(
@@ -149,10 +155,10 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
                 child: Padding(
                   padding: const EdgeInsets.only(left: 12.0, top: 4.0),
                   child: IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.chevron_left_rounded,
                       size: 36,
-                      color: Color(0xFF165540),
+                      color: titleColor,
                     ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -172,29 +178,29 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
                         height: 90,
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
+                          return Icon(
                             Icons.eco_rounded,
                             size: 70,
-                            color: Color(0xFF165540),
+                            color: titleColor,
                           );
                         },
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Qcumber',
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF165540),
+                          color: titleColor,
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      Text(
                         'Daftar Akun',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF165540),
+                          color: titleColor,
                         ),
                       ),
 
@@ -293,25 +299,26 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
     bool obscureText = false,
     TextInputType keyboardType = TextInputType.text,
   }) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF1E293B),
+            color: isDark ? Colors.white : const Color(0xFF1E293B),
           ),
         ),
         const SizedBox(height: 6),
         Container(
           height: 48,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isDark ? const Color(0xFF2D3326) : Colors.white,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: const Color(0xFF85A498),
+              color: isDark ? QcumberColors.lightSage : const Color(0xFF85A498),
               width: 1.0,
             ),
           ),
@@ -321,10 +328,16 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
             controller: controller,
             obscureText: obscureText,
             keyboardType: keyboardType,
-            style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
+            style: TextStyle(
+              fontSize: 14,
+              color: isDark ? Colors.white : const Color(0xFF1E293B),
+            ),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
+              hintStyle: TextStyle(
+                fontSize: 14,
+                color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+              ),
               border: InputBorder.none,
               isDense: true,
               contentPadding: EdgeInsets.zero,

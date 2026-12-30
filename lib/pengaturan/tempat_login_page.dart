@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Tempat Anda Login
@@ -10,6 +11,16 @@ class TempatLoginPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final titleColor = isDark ? Colors.white : QcumberColors.primaryGreen;
+    final bodyColor = isDark ? Colors.white70 : const Color(0xFF335C4A);
+    final cardBg = isDark ? const Color(0xFF2D3326) : const Color(0xFFE8EFE5);
+    final cardBorder = isDark ? QcumberColors.lightSage : const Color(0xFF165540);
+    final cardText = isDark ? Colors.white : const Color(0xFF165540);
+    final bannerBg = isDark
+        ? const Color(0xFF394631)
+        : const Color(0xFF7FA38E).withValues(alpha: 0.9);
+    final bannerText = isDark ? Colors.white : const Color(0xFF165540);
     final devices = [
       'iPhone 17',
       'Samsung S25',
@@ -18,21 +29,23 @@ class TempatLoginPage extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.20, 0.50],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFCFDEC7),
+                    Color(0xFFF7FAF5),
+                    Colors.white,
+                  ],
+                  stops: [0.0, 0.20, 0.50],
+                ),
         ),
         child: SafeArea(
           child: Column(
@@ -49,9 +62,9 @@ class TempatLoginPage extends StatelessWidget {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: titleColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -65,7 +78,7 @@ class TempatLoginPage extends StatelessWidget {
                         style: GoogleFonts.poppins(
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
-                          color: QcumberColors.primaryGreen,
+                          color: titleColor,
                         ),
                       ),
                     ),
@@ -81,7 +94,7 @@ class TempatLoginPage extends StatelessWidget {
                   style: GoogleFonts.poppins(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF335C4A),
+                    color: bodyColor,
                     height: 1.35,
                   ),
                 ),
@@ -96,14 +109,14 @@ class TempatLoginPage extends StatelessWidget {
                     vertical: 14.0,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF7FA38E).withValues(alpha: 0.9),
+                    color: bannerBg,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline_rounded,
-                        color: Color(0xFF165540),
+                        color: bannerText,
                         size: 32,
                       ),
                       const SizedBox(width: 14),
@@ -116,7 +129,7 @@ class TempatLoginPage extends StatelessWidget {
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
-                                color: const Color(0xFF165540),
+                                color: bannerText,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -126,7 +139,10 @@ class TempatLoginPage extends StatelessWidget {
                                   SnackBar(
                                     content: Text(
                                       'Membuka peninjauan perangkat asing',
-                                      style: GoogleFonts.poppins(fontSize: 13),
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                     backgroundColor: QcumberColors.primaryGreen,
                                   ),
@@ -137,7 +153,9 @@ class TempatLoginPage extends StatelessWidget {
                                 style: GoogleFonts.poppins(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF2E7D5B),
+                                  color: isDark
+                                      ? QcumberColors.limeGreen
+                                      : const Color(0xFF2E7D5B),
                                   decoration: TextDecoration.underline,
                                 ),
                               ),
@@ -160,7 +178,7 @@ class TempatLoginPage extends StatelessWidget {
                   style: GoogleFonts.poppins(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: QcumberColors.primaryGreen,
+                    color: titleColor,
                   ),
                 ),
               ),
@@ -184,7 +202,10 @@ class TempatLoginPage extends StatelessWidget {
                             SnackBar(
                               content: Text(
                                 'Rincian sesi perangkat $device',
-                                style: GoogleFonts.poppins(fontSize: 13),
+                                style: GoogleFonts.poppins(
+                                  fontSize: 13,
+                                  color: Colors.white,
+                                ),
                               ),
                               backgroundColor: QcumberColors.primaryGreen,
                             ),
@@ -196,18 +217,18 @@ class TempatLoginPage extends StatelessWidget {
                             vertical: 16.0,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8EFE5),
+                            color: cardBg,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color: const Color(0xFF165540),
+                              color: cardBorder,
                               width: 1.2,
                             ),
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.phone_android_rounded,
-                                color: Color(0xFF165540),
+                                color: cardText,
                                 size: 28,
                               ),
                               const SizedBox(width: 16),
@@ -217,14 +238,14 @@ class TempatLoginPage extends StatelessWidget {
                                   style: GoogleFonts.poppins(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF165540),
+                                    color: cardText,
                                   ),
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.arrow_forward_ios_rounded,
                                 size: 18,
-                                color: Color(0xFF165540),
+                                color: cardText,
                               ),
                             ],
                           ),

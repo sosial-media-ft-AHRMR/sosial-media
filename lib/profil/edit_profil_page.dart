@@ -309,19 +309,35 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               ],
                             ),
                             child: ClipOval(
-                              child: Image.asset(
-                                widget.avatarUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    Container(
-                                  color: const Color(0xFFDEEBCE),
-                                  child: const Icon(
-                                    Icons.person,
-                                    size: 54,
-                                    color: Color(0xFF165540),
-                                  ),
-                                ),
-                              ),
+                              child: widget.avatarUrl.startsWith('http')
+                                  ? Image.network(
+                                      widget.avatarUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              Container(
+                                        color: const Color(0xFFDEEBCE),
+                                        child: const Icon(
+                                          Icons.person,
+                                          size: 54,
+                                          color: Color(0xFF165540),
+                                        ),
+                                      ),
+                                    )
+                                  : Image.asset(
+                                      widget.avatarUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              Container(
+                                        color: const Color(0xFFDEEBCE),
+                                        child: const Icon(
+                                          Icons.person,
+                                          size: 54,
+                                          color: Color(0xFF165540),
+                                        ),
+                                      ),
+                                    ),
                             ),
                           ),
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/notification_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
@@ -71,6 +72,12 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
     ApiService.submitReport(
       category: category,
       description: detail,
+    );
+
+    NotificationService.instance.recordActivity(
+      title: 'Laporan Masalah Terkirim',
+      body: '[$category] $detail',
+      type: 'report',
     );
 
     // Tampilkan dialog laporan diproses sesuai Figma Laporan diproses.png

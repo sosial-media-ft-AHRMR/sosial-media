@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../firebase/auth_service.dart';
+import '../../firebase/notification_service.dart';
 import '../../fitur pendukung/disimpan_page.dart';
 import '../../fitur pendukung/notifikasi_page.dart';
 import '../../fitur pendukung/pengaturan_page.dart';
@@ -128,22 +129,29 @@ class MenuBarDrawer extends StatelessWidget {
 
               const SizedBox(height: 40),
 
-              _buildDrawerItem(
-                iconAsset: 'assets/feed/icon_drawer_notifikasi.png',
-                fallbackIcon: Icons.notifications_none_rounded,
-                title: 'Notifikasi',
-                onTap: () {
-                  final navigator = Navigator.of(context);
-                  navigator.pop();
-                  if (onNotificationTap != null) {
-                    onNotificationTap!();
-                  } else {
-                    navigator.push(
-                      MaterialPageRoute(
-                        builder: (context) => const NotifikasiPage(),
-                      ),
-                    );
-                  }
+              ListenableBuilder(
+                listenable: NotificationService.instance,
+                builder: (context, _) {
+                  final unread = NotificationService.instance.unreadCount;
+                  return _buildDrawerItem(
+                    iconAsset: 'assets/feed/icon_drawer_notifikasi.png',
+                    fallbackIcon: Icons.notifications_none_rounded,
+                    title: 'Notifikasi',
+                    badgeCount: unread,
+                    onTap: () {
+                      final navigator = Navigator.of(context);
+                      navigator.pop();
+                      if (onNotificationTap != null) {
+                        onNotificationTap!();
+                      } else {
+                        navigator.push(
+                          MaterialPageRoute(
+                            builder: (context) => const NotifikasiPage(),
+                          ),
+                        );
+                      }
+                    },
+                  );
                 },
               ),
 
@@ -230,6 +238,7 @@ class MenuBarDrawer extends StatelessWidget {
     required IconData fallbackIcon,
     required String title,
     required VoidCallback onTap,
+    int badgeCount = 0,
   }) {
     final color = ThemeController.instance.primaryTextColor;
     return InkWell(
@@ -262,6 +271,22 @@ class MenuBarDrawer extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (badgeCount > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDC2626),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  badgeCount > 99 ? '99+' : '$badgeCount',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

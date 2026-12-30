@@ -4,8 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:sosial_media/screens/daftar_akun_screen.dart';
 import 'package:sosial_media/main_scaffold.dart';
 import 'package:sosial_media/lupa_sandi/lupa_sandi.dart';
+import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/services/api_service.dart';
 import 'package:sosial_media/services/auth_service.dart';
+import 'package:sosial_media/theme/qcumber_colors.dart';
 import 'package:sosial_media/widgets/apk_download_banner.dart';
 import 'package:sosial_media/widgets/google_logo_icon.dart';
 
@@ -180,20 +182,33 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final titleColor = isDark ? Colors.white : const Color(0xFF165540);
+    final labelColor = isDark ? Colors.white : const Color(0xFF1E1E1E);
+    final fieldFill = isDark ? const Color(0xFF2D3326) : Colors.white;
+    final fieldBorder = isDark ? QcumberColors.lightSage : const Color(0xFF85A498);
+    final inputTextColor = isDark ? Colors.white : const Color(0xFF1E293B);
+    final hintColor = isDark ? Colors.white54 : const Color(0xFF94A3B8);
+    final mutedColor = isDark ? Colors.white70 : const Color(0xFF475569);
+    final dividerColor = isDark ? Colors.white38 : const Color(0xFF64748B);
+    final accentLinkColor = isDark ? QcumberColors.limeGreen : const Color(0xFF419213);
+
     final content = Container(
       width: double.infinity,
       height: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF82A86C), // Hijau segar
-            Color(0xFFB3CEC9), // Mint lembut
-            Color(0xFFF8FBFA), // Putih bersih
-          ],
-          stops: [0.0, 0.45, 1.0],
-        ),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? QcumberColors.darkModeGradient
+            : const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFF82A86C), // Hijau segar
+                  Color(0xFFB3CEC9), // Mint lembut
+                  Color(0xFFF8FBFA), // Putih bersih
+                ],
+                stops: [0.0, 0.45, 1.0],
+              ),
       ),
       child: SafeArea(
         child: Center(
@@ -210,19 +225,19 @@ class _LoginScreenState extends State<LoginScreen> {
                   height: 165,
                   fit: BoxFit.contain,
                   errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
+                    return Icon(
                       Icons.eco_rounded,
                       size: 110,
-                      color: Color(0xFF165540),
+                      color: titleColor,
                     );
                   },
                 ),
-                const Text(
+                Text(
                   'Qcumber',
                   style: TextStyle(
                     fontSize: 34,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF165540),
+                    color: titleColor,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -230,14 +245,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 28),
 
                 // 2. Input Email
-                const Align(
+                Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Masukkan Email',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF1E1E1E),
+                      color: labelColor,
                     ),
                   ),
                 ),
@@ -245,10 +260,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 Container(
                   height: 50,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: fieldFill,
                     borderRadius: BorderRadius.circular(15),
                     border: Border.all(
-                      color: const Color(0xFF85A498),
+                      color: fieldBorder,
                       width: 1.0,
                     ),
                   ),
@@ -257,10 +272,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: TextField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
-                    decoration: const InputDecoration(
+                    style: TextStyle(fontSize: 14, color: inputTextColor),
+                    decoration: InputDecoration(
                       hintText: 'Email',
-                      hintStyle: TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
+                      hintStyle: TextStyle(fontSize: 14, color: hintColor),
                       border: InputBorder.none,
                       isDense: true,
                       contentPadding: EdgeInsets.zero,
@@ -271,14 +286,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 16),
 
                 // 3. Input Password
-                const Align(
+                Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Masukkan Password',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF1E1E1E),
+                      color: labelColor,
                     ),
                   ),
                 ),
@@ -286,10 +301,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 Container(
                   height: 50,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: fieldFill,
                     borderRadius: BorderRadius.circular(15),
                     border: Border.all(
-                      color: const Color(0xFF85A498),
+                      color: fieldBorder,
                       width: 1.0,
                     ),
                   ),
@@ -300,10 +315,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: TextField(
                             controller: _passwordController,
                             obscureText: _obscurePassword,
-                            style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
-                            decoration: const InputDecoration(
+                            style: TextStyle(fontSize: 14, color: inputTextColor),
+                            decoration: InputDecoration(
                               hintText: 'Password',
-                              hintStyle: TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
+                              hintStyle: TextStyle(fontSize: 14, color: hintColor),
                               border: InputBorder.none,
                               isDense: true,
                               contentPadding: EdgeInsets.zero,
@@ -313,7 +328,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         IconButton(
                           icon: Icon(
                             _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                            color: const Color(0xFF64748B),
+                            color: mutedColor,
                             size: 20,
                           ),
                           padding: EdgeInsets.zero,
@@ -345,12 +360,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      child: const Text(
+                      child: Text(
                         'Lupa Password',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF419213),
+                          color: accentLinkColor,
                         ),
                       ),
                     ),
@@ -398,22 +413,22 @@ class _LoginScreenState extends State<LoginScreen> {
                   // 6. Pemisah "Atau login dengan"
                   Row(
                     children: [
-                      const Expanded(
-                        child: Divider(color: Color(0xFF64748B), thickness: 1),
+                      Expanded(
+                        child: Divider(color: dividerColor, thickness: 1),
                       ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                        child: const Text(
+                        child: Text(
                           'Atau login dengan',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF475569),
+                            color: mutedColor,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
-                      const Expanded(
-                        child: Divider(color: Color(0xFF64748B), thickness: 1),
+                      Expanded(
+                        child: Divider(color: dividerColor, thickness: 1),
                       ),
                     ],
                   ),
@@ -432,20 +447,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(width: 24),
                       // Apple Icon
                       _socialButton(
-                        child: const Icon(
+                        child: Icon(
                           Icons.apple,
                           size: 36,
-                          color: Colors.black,
+                          color: isDark ? Colors.white : Colors.black,
                         ),
                         onTap: () => _showComingSoon('Apple'),
                       ),
                       const SizedBox(width: 28),
                       // Smartphone Icon
                       _socialButton(
-                        child: const Icon(
+                        child: Icon(
                           Icons.smartphone,
                           size: 32,
-                          color: Colors.black87,
+                          color: isDark ? Colors.white : Colors.black87,
                         ),
                         onTap: () => _showComingSoon('Nomor HP'),
                       ),
@@ -458,21 +473,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         'Belum punya akun? ',
                         style: TextStyle(
                           fontSize: 14,
-                          color: Color(0xFF334155),
+                          color: isDark ? Colors.white70 : const Color(0xFF334155),
                         ),
                       ),
                       GestureDetector(
                         onTap: _handleGoToRegister,
-                        child: const Text(
+                        child: Text(
                           'Daftar',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF419213),
+                            color: accentLinkColor,
                           ),
                         ),
                       ),
@@ -492,7 +507,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (kIsWeb) {
       return Scaffold(
-        backgroundColor: const Color(0xFFE7EEE2),
+        backgroundColor: isDark ? const Color(0xFF1A1D16) : const Color(0xFFE7EEE2),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 430, maxHeight: 880),

@@ -105,22 +105,40 @@ class AuthService {
     if (user != null) {
       try {
         final docRef = _firestore.collection('users').doc(user.uid);
-        final displayName = user.displayName ?? googleUser.displayName ?? 'Pengguna Qcumber';
-        final email = user.email ?? googleUser.email;
-        final photoUrl = user.photoURL ?? googleUser.photoUrl ?? '';
-        final defaultUsername = email.contains('@')
-            ? '@${email.split('@').first}'
-            : '@${displayName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}';
+        final snapshot = await docRef.get();
 
-        await docRef.set({
-          'uid': user.uid,
-          'name': displayName,
-          'username': defaultUsername,
-          'email': email,
-          'photoUrl': photoUrl,
-          'bio': 'Halo! Saya baru bergabung di Qcumber.',
-          'lastLogin': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        if (!snapshot.exists) {
+          final displayName =
+              user.displayName ?? googleUser.displayName ?? 'Pengguna Qcumber';
+          final email = user.email ?? googleUser.email;
+          final photoUrl = user.photoURL ?? googleUser.photoUrl ?? '';
+          final defaultUsername = email.contains('@')
+              ? '@${email.split('@').first}'
+              : '@${displayName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}';
+
+          await docRef.set({
+            'uid': user.uid,
+            'name': displayName,
+            'username': defaultUsername,
+            'email': email,
+            'photoUrl': photoUrl,
+            'bio': 'Halo! Saya baru bergabung di Qcumber.',
+            'followersCount': 0,
+            'followingCount': 0,
+            'createdAt': FieldValue.serverTimestamp(),
+            'lastLogin': FieldValue.serverTimestamp(),
+          });
+        } else {
+          final existingData = snapshot.data();
+          final existingEmail = existingData?['email']?.toString() ?? '';
+          final fallbackEmail = user.email ?? googleUser.email;
+
+          await docRef.set({
+            if (existingEmail.isEmpty && fallbackEmail.isNotEmpty)
+              'email': fallbackEmail,
+            'lastLogin': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
       } catch (_) {
         // Jangan batalkan login jika Firestore belum aktif/offline
       }
@@ -168,6 +186,15 @@ class AuthService {
     if (data.isNotEmpty) {
       try {
         await _firestore.collection('users').doc(uid).set(data, SetOptions(merge: true));
+      } catch (_) {}
+    }
+
+    if (name != null && name.trim().isNotEmpty) {
+      try {
+        final user = _auth.currentUser;
+        if (user != null && user.uid == uid) {
+          await user.updateDisplayName(name.trim());
+        }
       } catch (_) {}
     }
   }

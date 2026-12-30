@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Status Aktivitas
@@ -17,22 +18,28 @@ class _StatusAktivitasPageState extends State<StatusAktivitasPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
+    final titleColor = isDark ? Colors.white : QcumberColors.primaryGreen;
+    final bodyColor = isDark ? Colors.white70 : const Color(0xFF4A6B5D);
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.20, 0.50],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFFCFDEC7),
+                    Color(0xFFF7FAF5),
+                    Colors.white,
+                  ],
+                  stops: [0.0, 0.20, 0.50],
+                ),
         ),
         child: SafeArea(
           child: Column(
@@ -49,9 +56,9 @@ class _StatusAktivitasPageState extends State<StatusAktivitasPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: titleColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -64,7 +71,7 @@ class _StatusAktivitasPageState extends State<StatusAktivitasPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: titleColor,
                       ),
                     ),
                   ],
@@ -88,7 +95,7 @@ class _StatusAktivitasPageState extends State<StatusAktivitasPage> {
                           style: GoogleFonts.poppins(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
-                            color: QcumberColors.primaryGreen,
+                            color: titleColor,
                           ),
                         ),
                         _buildCustomSwitch(
@@ -108,7 +115,7 @@ class _StatusAktivitasPageState extends State<StatusAktivitasPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w400,
-                        color: const Color(0xFF4A6B5D),
+                        color: bodyColor,
                         height: 1.45,
                       ),
                     ),

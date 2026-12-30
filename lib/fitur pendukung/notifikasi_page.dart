@@ -199,13 +199,49 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                   builder: (context, _) {
                     final pushItems =
                         NotificationService.instance.incomingNotifications;
+                    final unreadCount =
+                        NotificationService.instance.unreadCount;
                     return ListView(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18.0, vertical: 8.0),
                       physics: const BouncingScrollPhysics(),
                       children: [
                         if (pushItems.isNotEmpty) ...[
-                          _buildSectionHeader('Push Notifikasi Terbaru (FCM)'),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildSectionHeader(
+                                  unreadCount > 0
+                                      ? 'Notifikasi Terbaru ($unreadCount baru)'
+                                      : 'Notifikasi Terbaru',
+                                ),
+                              ),
+                              if (unreadCount > 0)
+                                TextButton(
+                                  onPressed: () => NotificationService.instance
+                                      .markAllAsRead(),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: Text(
+                                    'Tandai semua dibaca',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: ThemeController.instance.isDarkMode
+                                          ? const Color(0xFFC7E39F)
+                                          : QcumberColors.primaryGreen,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                           ...pushItems.map(_buildPushNotificationTile),
                           const SizedBox(height: 16),
                         ],
@@ -280,51 +316,170 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     );
   }
 
+  IconData _iconForType(String type) {
+    switch (type) {
+      case 'like':
+        return Icons.favorite_rounded;
+      case 'comment':
+        return Icons.chat_bubble_rounded;
+      case 'chat':
+        return Icons.mark_chat_unread_rounded;
+      case 'report':
+        return Icons.report_gmailerrorred_rounded;
+      case 'follow':
+        return Icons.person_add_alt_1_rounded;
+      default:
+        return Icons.notifications_active_rounded;
+    }
+  }
+
+  void _showNotificationOptions(PushNotificationEntry entry) {
+    final isDark = ThemeController.instance.isDarkMode;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF82A86C).withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              if (!entry.isRead)
+                ListTile(
+                  leading: Icon(
+                    Icons.done_all_rounded,
+                    color: ThemeController.instance.primaryTextColor,
+                  ),
+                  title: Text(
+                    'Tandai sudah dibaca',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w500,
+                      color: ThemeController.instance.primaryTextColor,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    NotificationService.instance.markAsRead(entry.id);
+                  },
+                ),
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Colors.redAccent,
+                ),
+                title: Text(
+                  'Hapus notifikasi',
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.w500,
+                    color: Colors.redAccent,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  NotificationService.instance.deleteNotification(entry.id);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Notifikasi dihapus',
+                        style: GoogleFonts.poppins(fontSize: 13),
+                      ),
+                      backgroundColor: QcumberColors.primaryGreen,
+                      duration: const Duration(seconds: 1),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPushNotificationTile(PushNotificationEntry entry) {
+    final isDark = ThemeController.instance.isDarkMode;
     final hh = entry.receivedAt.hour.toString().padLeft(2, '0');
     final mm = entry.receivedAt.minute.toString().padLeft(2, '0');
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: QcumberColors.primaryGreen,
-            ),
-            child: const Icon(
-              Icons.notifications_active_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.title,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: QcumberColors.primaryGreen,
+    final unreadBg = isDark
+        ? const Color(0xFF34422C)
+        : const Color(0xFFE9F4E4);
+
+    return Material(
+      color: entry.isRead ? Colors.transparent : unreadBg,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => NotificationService.instance.markAsRead(entry.id),
+        onLongPress: () => _showNotificationOptions(entry),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 10.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: entry.isRead
+                      ? QcumberColors.cucumberGreen
+                      : QcumberColors.primaryGreen,
+                ),
+                child: Icon(
+                  _iconForType(entry.type),
+                  color: Colors.white,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.title,
+                      style: GoogleFonts.poppins(
+                        fontSize: 13.5,
+                        fontWeight:
+                            entry.isRead ? FontWeight.w500 : FontWeight.w700,
+                        color: ThemeController.instance.primaryTextColor,
+                      ),
+                    ),
+                    Text(
+                      '${entry.body}  •  $hh:$mm',
+                      style: GoogleFonts.poppins(
+                        fontSize: 12.5,
+                        color: isDark ? Colors.white70 : Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!entry.isRead)
+                Container(
+                  width: 9,
+                  height: 9,
+                  margin: const EdgeInsets.only(left: 8),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFF419213),
                   ),
                 ),
-                Text(
-                  '${entry.body}  •  $hh:$mm',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    color: Colors.black87,
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

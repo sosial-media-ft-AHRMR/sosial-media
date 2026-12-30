@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../firebase/auth_service.dart';
+import '../firebase/notification_service.dart';
 import '../models/post_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../services/api_service.dart';
@@ -128,15 +129,24 @@ class _PostDetailPageState extends State<PostDetailPage> {
       commentText: text,
     );
 
+    NotificationService.instance.recordActivity(
+      title: 'Komentar baru terkirim',
+      body: 'Pada postingan ${widget.post.username}: "$text"',
+      type: 'comment',
+    );
+
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           saved
               ? 'Komentar berhasil dikirim ke MySQL!'
-              : 'Komentar tampil lokal (gagal simpan ke server MySQL).',
+              : 'Komentar tampil lokal (server MySQL belum aktif).',
+          style: const TextStyle(color: Colors.white),
         ),
-        backgroundColor: saved ? QcumberColors.primaryGreen : Colors.orange[800],
+        backgroundColor: saved
+            ? QcumberColors.primaryGreen
+            : const Color(0xFFB45309),
         duration: const Duration(seconds: 2),
       ),
     );

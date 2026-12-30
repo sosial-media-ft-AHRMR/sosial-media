@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:sosial_media/firebase/auth_service.dart';
 import 'package:sosial_media/main_scaffold.dart';
+import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/login_screen.dart';
+import 'package:sosial_media/theme/qcumber_colors.dart';
 
 class DaftarBerhasilScreen extends StatelessWidget {
   const DaftarBerhasilScreen({super.key});
@@ -13,21 +15,25 @@ class DaftarBerhasilScreen extends StatelessWidget {
         ? user.displayName!
         : 'Alexumber';
 
+    final isDark = ThemeController.instance.isDarkMode;
+    final accentTextColor = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
     return Scaffold(
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF82A86C), // Hijau segar
-              Color(0xFFB3CEC9), // Mint lembut
-              Color(0xFFF8FBFA), // Putih bersih
-            ],
-            stops: [0.0, 0.45, 1.0],
-          ),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? QcumberColors.darkModeGradient
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF82A86C), // Hijau segar
+                    Color(0xFFB3CEC9), // Mint lembut
+                    Color(0xFFF8FBFA), // Putih bersih
+                  ],
+                  stops: [0.0, 0.45, 1.0],
+                ),
         ),
         child: SafeArea(
           child: Padding(
@@ -84,12 +90,12 @@ class DaftarBerhasilScreen extends StatelessWidget {
                           );
                         },
                       ),
-                      const Text(
+                      Text(
                         'Qcumber',
                         style: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF165540),
+                          color: isDark ? Colors.white : const Color(0xFF165540),
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -119,12 +125,12 @@ class DaftarBerhasilScreen extends StatelessWidget {
                           (route) => false,
                         );
                       },
-                      child: const Text(
+                      child: Text(
                         'Masuk ke Beranda',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF165540),
+                          color: accentTextColor,
                         ),
                       ),
                     ),

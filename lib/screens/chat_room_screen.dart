@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:sosial_media/firebase/notification_service.dart';
+import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/incoming_call_audio_screen.dart';
 import 'package:sosial_media/screens/incoming_call_video_screen.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
@@ -118,6 +120,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       _messageController.clear();
     });
 
+    NotificationService.instance.recordActivity(
+      title: 'Pesan ke ${widget.contactName}',
+      body: text,
+      type: 'chat',
+    );
+
     _scrollToBottom();
   }
 
@@ -200,18 +208,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: ThemeController.instance.isDarkMode
+          ? const Color(0xFF25281E)
+          : Colors.white,
       resizeToAvoidBottomInset: false, // Menghindari dorongan keyboard otomatis
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0.85, -0.65),
-            radius: 1.35,
-            colors: [
-              Color(0xFFA5C895), // Gradient hijau lembut khas Figma Chat Room
-              Color(0xFFFFFFFF), // Memudar ke putih bersih
-            ],
-          ),
+        decoration: BoxDecoration(
+          gradient: ThemeController.instance.isDarkMode
+              ? QcumberColors.darkModeGradient
+              : const RadialGradient(
+                  center: Alignment(0.85, -0.65),
+                  radius: 1.35,
+                  colors: [
+                    Color(0xFFA5C895), // Gradient hijau lembut khas Figma Chat Room
+                    Color(0xFFFFFFFF), // Memudar ke putih bersih
+                  ],
+                ),
         ),
         child: SafeArea(
           bottom: false,
@@ -244,15 +256,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   /// App Bar Atas Chat Room Khas Figma
   Widget _buildAppBar() {
+    final isDark = ThemeController.instance.isDarkMode;
+    final headerColor = isDark ? Colors.white : const Color(0xFF165540);
+    final statusColor = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.chevron_left,
               size: 34,
-              color: Color(0xFF165540),
+              color: headerColor,
             ),
             onPressed: () => Navigator.of(context).pop(),
           ),
@@ -275,10 +291,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   return Container(
-                    color: const Color(0xFFD8E4D5),
-                    child: const Icon(
+                    color: isDark
+                        ? const Color(0xFF394631)
+                        : const Color(0xFFD8E4D5),
+                    child: Icon(
                       Icons.person,
-                      color: Color(0xFF165540),
+                      color: headerColor,
                       size: 28,
                     ),
                   );
@@ -293,10 +311,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               children: [
                 Text(
                   widget.contactName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF165540),
+                    color: headerColor,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -306,17 +324,17 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     Container(
                       width: 8,
                       height: 8,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Color(0xFF165540), // Titik online hijau Figma
+                        color: statusColor, // Titik online hijau Figma
                       ),
                     ),
                     const SizedBox(width: 6),
-                    const Text(
+                    Text(
                       'Online',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Color(0xFF165540),
+                        color: statusColor,
                         fontWeight: FontWeight.w400,
                       ),
                     ),
@@ -355,6 +373,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     required IconData icon,
     required VoidCallback onTap,
   }) {
+    final isDark = ThemeController.instance.isDarkMode;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -362,7 +381,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         height: 38,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: const Color(0xFFE2EBE0),
+          color: isDark ? const Color(0xFF394631) : const Color(0xFFE2EBE0),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.04),
@@ -374,7 +393,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         child: Icon(
           icon,
           size: 20,
-          color: const Color(0xFF165540),
+          color: isDark ? Colors.white : const Color(0xFF165540),
         ),
       ),
     );
@@ -528,6 +547,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   /// Bottom Input Bar Sesuai 100% Figma: Ketik Pesan.. + Mic + Paperclip + Image
   Widget _buildInputBar() {
+    final isDark = ThemeController.instance.isDarkMode;
+    final barBg = isDark ? const Color(0xFF2D3326) : Colors.white;
+    final barBorder = isDark ? QcumberColors.lightSage : const Color(0xFFC4D5C0);
+    final iconColor = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
+    final textColor = isDark ? Colors.white : const Color(0xFF165540);
+    final hintColor = isDark ? Colors.white54 : const Color(0xFF165540);
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -541,7 +567,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: barBg,
           borderRadius: BorderRadius.circular(30),
           boxShadow: [
             BoxShadow(
@@ -551,7 +577,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             ),
           ],
           border: Border.all(
-            color: const Color(0xFFC4D5C0),
+            color: barBorder,
             width: 1.2,
           ),
         ),
@@ -561,12 +587,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             GestureDetector(
               onTap: _showDokumenGambarPopup,
               behavior: HitTestBehavior.opaque,
-              child: const Padding(
-                padding: EdgeInsets.only(left: 2, right: 8),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 2, right: 8),
                 child: Icon(
                   Icons.attach_file_rounded,
                   size: 24,
-                  color: Color(0xFF165540),
+                  color: iconColor,
                 ),
               ),
             ),
@@ -576,16 +602,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               child: TextField(
                 controller: _messageController,
                 onSubmitted: (_) => _sendMessage(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15.5,
-                  color: Color(0xFF165540),
+                  color: textColor,
                   fontWeight: FontWeight.w500,
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'Ketik Pesan..',
                   hintStyle: TextStyle(
                     fontSize: 15.5,
-                    color: Color(0xFF165540),
+                    color: hintColor,
                     fontWeight: FontWeight.w400,
                   ),
                   border: InputBorder.none,
@@ -600,18 +626,21 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Perekam Suara Aktif'),
+                    content: Text(
+                      'Perekam Suara Aktif',
+                      style: TextStyle(color: Colors.white),
+                    ),
                     backgroundColor: QcumberColors.primaryGreen,
                     duration: Duration(seconds: 1),
                   ),
                 );
               },
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 5),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
                 child: Icon(
                   Icons.mic_none_rounded,
                   size: 24,
-                  color: Color(0xFF165540),
+                  color: iconColor,
                 ),
               ),
             ),
@@ -619,12 +648,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             // 4. Icon Image (Juga dapat memicu Pop-up Dokumen/gambar / Galeri)
             GestureDetector(
               onTap: _showDokumenGambarPopup,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 5),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
                 child: Icon(
                   Icons.image_outlined,
                   size: 24,
-                  color: Color(0xFF165540),
+                  color: iconColor,
                 ),
               ),
             ),
