@@ -7,6 +7,7 @@ import '../firebase/social_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../profil/profil.dart';
 import '../screens/chat_room_screen.dart';
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/user_avatar_image.dart';
 
@@ -134,9 +135,20 @@ class _SearchPageState extends State<SearchPage> {
     },
   ];
 
+  static const Set<String> _seedUids = {
+    'uid_thv',
+    'uid_shawn',
+    'uid_your_idol',
+    'uid_peter',
+    'uid_mrshadow',
+    'uid_alexumber',
+  };
+
   List<AppUserProfile> _realUsers = [];
+  List<AppUserProfile> _apiUsers = [];
   Set<String> _followingIds = {};
   final Set<String> _pendingFollowUids = {};
+  String? _firestoreWarning;
 
   StreamSubscription<List<AppUserProfile>>? _usersSub;
   StreamSubscription<Set<String>>? _followingSub;
@@ -146,6 +158,35 @@ class _SearchPageState extends State<SearchPage> {
     super.initState();
     _searchController.addListener(_onSearchChanged);
     _subscribeFirestore();
+    _loadApiUsers();
+  }
+
+  Future<void> _loadApiUsers() async {
+    final rows = await ApiService.fetchUsers();
+    if (!mounted || rows == null) return;
+    final parsed = rows
+        .map((row) => AppUserProfile.fromMap((row['uid'] ?? '').toString(), row))
+        .where((u) => u.uid.isNotEmpty && !_seedUids.contains(u.uid))
+        .toList();
+    setState(() {
+      _apiUsers = parsed;
+    });
+  }
+
+  Future<void> _refreshAllUsers() async {
+    await Future.wait([
+      SocialService.instance.syncAllUsersToApi(),
+      _loadApiUsers(),
+    ]);
+    if (mounted && SocialService.instance.lastFirestoreError != null) {
+      final err = SocialService.instance.lastFirestoreError!;
+      if (err.contains('permission-denied')) {
+        setState(() {
+          _firestoreWarning =
+              'Akses daftar teman Firestore ditolak (permission-denied). Pastikan Rules di Firebase Console sudah memakai isi file firestore.rules.';
+        });
+      }
+    }
   }
 
   void _subscribeFirestore() {
@@ -153,10 +194,22 @@ class _SearchPageState extends State<SearchPage> {
       _usersSub = SocialService.instance.streamAllUsers().listen(
         (users) {
           if (mounted) {
-            setState(() => _realUsers = users);
+            setState(() {
+              _realUsers = users;
+              _firestoreWarning = null;
+            });
           }
         },
-        onError: (_) {},
+        onError: (e) {
+          final msg = e.toString();
+          debugPrint('SearchPage streamAllUsers error: $msg');
+          if (mounted && msg.contains('permission-denied')) {
+            setState(() {
+              _firestoreWarning =
+                  'Akses daftar teman Firestore ditolak (permission-denied). Publikasikan firestore.rules di Firebase Console agar semua akun teman bisa dicari & masuk Web Admin.';
+            });
+          }
+        },
       );
 
       final myUid = SocialService.instance.currentUid;
@@ -171,7 +224,7 @@ class _SearchPageState extends State<SearchPage> {
         );
       }
     } catch (_) {
-      // Firestore belum siap / offline: tetap tampilkan akun contoh
+      // Firestore belum siap / offline: tetap tampilkan akun dari MySQL / contoh
     }
   }
 
@@ -192,7 +245,18 @@ class _SearchPageState extends State<SearchPage> {
     final query = _searchController.text.trim().toLowerCase();
     final myUid = SocialService.instance.currentUid;
 
-    final realMapped = _realUsers
+    final mergedByUid = <String, AppUserProfile>{};
+    for (final u in _apiUsers) {
+      mergedByUid[u.uid] = u;
+    }
+    for (final u in _realUsers) {
+      mergedByUid[u.uid] = u;
+    }
+
+    final mergedList = mergedByUid.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    final realMapped = mergedList
         .where((u) => query.isNotEmpty || u.uid != myUid)
         .map((u) => u.toCreatorMap(isFollowing: _followingIds.contains(u.uid)))
         .toList();
@@ -426,6 +490,35 @@ class _SearchPageState extends State<SearchPage> {
 
             const SizedBox(height: 18),
 
+            if (_firestoreWarning != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF3A2914)
+                        : const Color(0xFFFFF4E5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFFE0A96D)
+                          : const Color(0xFFD97706),
+                    ),
+                  ),
+                  child: Text(
+                    _firestoreWarning!,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: isDark
+                          ? const Color(0xFFFFDFB0)
+                          : const Color(0xFF92400E),
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ),
+
             if (query.isEmpty && results.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -443,27 +536,44 @@ class _SearchPageState extends State<SearchPage> {
 
             // 3. Daftar Hasil Pencarian / Teman Terdaftar
             Expanded(
-              child: results.isEmpty
-                  ? (query.isEmpty
-                      ? const SizedBox.shrink()
-                      : Center(
-                          child: Text(
-                            'Akun "$query" tidak ditemukan',
-                            style: GoogleFonts.poppins(
-                              fontSize: 14,
-                              color: ThemeController.instance.secondaryTextColor,
+              child: RefreshIndicator(
+                color: QcumberColors.primaryGreen,
+                onRefresh: _refreshAllUsers,
+                child: results.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(20, 40, 20, 110),
+                        children: [
+                          Center(
+                            child: Text(
+                              query.isEmpty
+                                  ? 'Belum ada teman terdaftar.\nTarik ke bawah untuk memuat ulang.'
+                                  : 'Akun "$query" tidak ditemukan',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.poppins(
+                                fontSize: 14,
+                                color:
+                                    ThemeController.instance.secondaryTextColor,
+                              ),
                             ),
                           ),
-                        ))
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
-                      itemCount: results.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 16),
-                      itemBuilder: (context, index) {
-                        return _buildCreatorItem(results[index], isDark);
-                      },
-                    ),
+                        ],
+                      )
+                    : ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+                        itemCount: results.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 16),
+                        itemBuilder: (context, index) {
+                          return _buildCreatorItem(results[index], isDark);
+                        },
+                      ),
+              ),
             ),
           ],
         ),
