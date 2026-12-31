@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../mode_gelap_terang/theme_controller.dart';
 import '../../theme/qcumber_colors.dart';
 
 /// Dialog Verifikasi Dua Langkah Berhasil
@@ -21,6 +22,8 @@ class TwoFactorSuccessDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -28,15 +31,15 @@ class TwoFactorSuccessDialog extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 22.0, vertical: 26.0),
         decoration: BoxDecoration(
-          color: const Color(0xFFF8FAF7), // Warna latar presisi Figma Verif 2 langkah berhasil.png
+          color: isDark ? const Color(0xFF181E15) : const Color(0xFFF8FAF7),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: const Color(0xFFB5CBA9),
+            color: isDark ? const Color(0xFF536744) : const Color(0xFFB5CBA9),
             width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.15),
+              color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.15),
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
@@ -52,16 +55,16 @@ class TwoFactorSuccessDialog extends StatelessWidget {
               height: 58,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFDEEBCE),
+                color: theme.softSurfaceColor,
                 border: Border.all(
                   color: QcumberColors.cucumberGreen,
                   width: 2.0,
                 ),
               ),
-              child: const Center(
+              child: Center(
                 child: Icon(
                   Icons.verified_user_rounded,
-                  color: QcumberColors.primaryGreen,
+                  color: theme.primaryTextColor,
                   size: 32,
                 ),
               ),
@@ -75,7 +78,7 @@ class TwoFactorSuccessDialog extends StatelessWidget {
               style: GoogleFonts.poppins(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: QcumberColors.primaryGreen,
+                color: theme.primaryTextColor,
                 height: 1.35,
               ),
               textAlign: TextAlign.center,

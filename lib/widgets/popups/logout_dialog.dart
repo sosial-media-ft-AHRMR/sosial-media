@@ -78,8 +78,10 @@ class LogoutConfirmationDialog extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(
-                          color: QcumberColors.primaryGreen,
+                        side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF82A86C)
+                              : QcumberColors.primaryGreen,
                           width: 1.5,
                         ),
                         shape: RoundedRectangleBorder(
@@ -91,7 +93,7 @@ class LogoutConfirmationDialog extends StatelessWidget {
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: QcumberColors.primaryGreen,
+                          color: primaryText,
                         ),
                       ),
                     ),

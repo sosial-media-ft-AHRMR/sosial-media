@@ -4,17 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 
 /// Halaman Informasi Pribadi Qcumber
-/// Konversi presisi 99% dari Desain Figma "Informasi dan Pribadi.png"
-///
-/// Fitur:
-/// - Bilah atas dengan tombol kembali (<)
-/// - Judul besar dua baris "Informasi\nPribadi" warna hijau tua (#165540)
-/// - Keterangan privasi: "Hanya kamu yang bisa lihat ini. Digunakan untuk keamanan, akses masuk, dan pemulihan profil"
-/// - Daftar info kontak tersimpan dengan garis pembatas atas & bawah (#165540), ikon kontak, dan panah chevron (>)
-/// - Formulir penambahan info kontak baru:
-///   * Field "Tambahkan Email" dengan placeholder "Masukkan Email"
-///   * Field "Tambahkan nomor telepon" dengan placeholder "Masukkan nomor telepon"
-/// - Tombol utama rounded pill (#165540) "Tambah Info Kontak" dengan validasi interaktif
+/// Mendukung Mode Gelap (hijau mint cerah di atas gradasi hijau-hitam) dan Mode Terang
 class InformasiPribadiPage extends StatefulWidget {
   const InformasiPribadiPage({super.key});
 
@@ -26,7 +16,6 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
 
-  // Data kontak saat ini sesuai tampilan awal Figma
   String _currentEmail = 'mber@email.com';
   String _currentPhone = '+62 822 2222 2222';
 
@@ -82,14 +71,20 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+    final Color borderCol = isDark ? const Color(0xFF82A86C) : const Color(0xFF165540);
+    final Color inputBg = isDark ? const Color(0xFF181E15) : Colors.white;
+
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF22261C) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
-          gradient: ThemeController.instance.settingsGradient,
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -113,9 +108,9 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                             width: 36,
                             height: 36,
                             alignment: Alignment.centerLeft,
-                            child: const Icon(
+                            child: Icon(
                               Icons.arrow_back_ios_new_rounded,
-                              color: Color(0xFF165540),
+                              color: fgColor,
                               size: 22,
                             ),
                           ),
@@ -130,7 +125,7 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 32,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF165540),
+                          color: fgColor,
                           height: 1.15,
                           letterSpacing: -0.5,
                         ),
@@ -144,7 +139,7 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w400,
-                          color: const Color(0xFF536947),
+                          color: subColor,
                           height: 1.45,
                         ),
                       ),
@@ -153,36 +148,35 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
 
                       // 4. Daftar Kontak Tersimpan dengan Border Atas & Bawah
                       Container(
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           border: Border.symmetric(
                             horizontal: BorderSide(
-                              color: Color(0xFF165540),
+                              color: borderCol,
                               width: 1.0,
                             ),
                           ),
                         ),
                         child: Column(
                           children: [
-                            // Baris Email
                             _buildContactRow(
                               icon: Icons.mail_outline_rounded,
                               value: _currentEmail,
+                              fgColor: fgColor,
                               onTap: () {
                                 _emailController.text = _currentEmail;
                               },
                             ),
 
-                            // Garis Pembatas Tipis Antar Item
                             Container(
                               height: 0.6,
                               margin: const EdgeInsets.symmetric(horizontal: 8),
-                              color: const Color(0xFF165540).withValues(alpha: 0.25),
+                              color: borderCol.withValues(alpha: 0.35),
                             ),
 
-                            // Baris Nomor Telepon
                             _buildContactRow(
                               icon: Icons.phone_outlined,
                               value: _currentPhone,
+                              fgColor: fgColor,
                               onTap: () {
                                 _phoneController.text = _currentPhone;
                               },
@@ -193,13 +187,13 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
 
                       const SizedBox(height: 36),
 
-                      // 5. Judul Bagian Formulir: "Tambah Info Kontak\nBaru"
+                      // 5. Judul Bagian Formulir
                       Text(
                         'Tambah Info Kontak\nBaru',
                         style: GoogleFonts.poppins(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF165540),
+                          color: fgColor,
                           height: 1.25,
                         ),
                       ),
@@ -212,17 +206,17 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF165540),
+                          color: fgColor,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Container(
                         height: 50,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: inputBg,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: const Color(0xFF165540),
+                            color: borderCol,
                             width: 1.2,
                           ),
                         ),
@@ -233,14 +227,14 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                             keyboardType: TextInputType.emailAddress,
                             style: GoogleFonts.poppins(
                               fontSize: 14,
-                              color: const Color(0xFF165540),
+                              color: fgColor,
                               fontWeight: FontWeight.w500,
                             ),
                             decoration: InputDecoration(
                               hintText: 'Masukkan Email',
                               hintStyle: GoogleFonts.poppins(
                                 fontSize: 14,
-                                color: const Color(0xFF536947).withValues(alpha: 0.65),
+                                color: subColor.withValues(alpha: 0.7),
                                 fontWeight: FontWeight.w400,
                               ),
                               border: InputBorder.none,
@@ -259,17 +253,17 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF165540),
+                          color: fgColor,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Container(
                         height: 50,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: inputBg,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: const Color(0xFF165540),
+                            color: borderCol,
                             width: 1.2,
                           ),
                         ),
@@ -280,14 +274,14 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                             keyboardType: TextInputType.phone,
                             style: GoogleFonts.poppins(
                               fontSize: 14,
-                              color: const Color(0xFF165540),
+                              color: fgColor,
                               fontWeight: FontWeight.w500,
                             ),
                             decoration: InputDecoration(
                               hintText: 'Masukkan nomor telepon',
                               hintStyle: GoogleFonts.poppins(
                                 fontSize: 14,
-                                color: const Color(0xFF536947).withValues(alpha: 0.65),
+                                color: subColor.withValues(alpha: 0.7),
                                 fontWeight: FontWeight.w400,
                               ),
                               border: InputBorder.none,
@@ -300,14 +294,16 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
 
                       const SizedBox(height: 32),
 
-                      // 8. Tombol "Tambah Info Kontak" (#165540)
+                      // 8. Tombol "Tambah Info Kontak"
                       SizedBox(
                         width: double.infinity,
                         height: 52,
                         child: ElevatedButton(
                           onPressed: _saveContactInfo,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF165540),
+                            backgroundColor: isDark
+                                ? const Color(0xFF2B6F56)
+                                : const Color(0xFF165540),
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -341,6 +337,7 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
   Widget _buildContactRow({
     required IconData icon,
     required String value,
+    required Color fgColor,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -349,31 +346,26 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
         padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 8.0),
         child: Row(
           children: [
-            // Ikon Kontak
             Icon(
               icon,
               size: 24,
-              color: const Color(0xFF165540),
+              color: fgColor,
             ),
             const SizedBox(width: 16),
-
-            // Teks Nilai Kontak
             Expanded(
               child: Text(
                 value,
                 style: GoogleFonts.poppins(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF165540),
+                  color: fgColor,
                 ),
               ),
             ),
-
-            // Ikon Panah Chevron Kanan (>)
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               size: 26,
-              color: Color(0xFF165540),
+              color: fgColor,
             ),
           ],
         ),

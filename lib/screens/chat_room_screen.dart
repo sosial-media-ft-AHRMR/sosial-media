@@ -536,8 +536,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   /// App Bar Atas Chat Room Khas Figma
   Widget _buildAppBar() {
-    final isDark = ThemeController.instance.isDarkMode;
-    final headerColor = isDark ? Colors.white : const Color(0xFF165540);
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final headerColor = theme.primaryTextColor;
     final statusColor = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
 
     return Padding(
@@ -663,7 +664,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         child: Icon(
           icon,
           size: 20,
-          color: isDark ? Colors.white : const Color(0xFF165540),
+          color: ThemeController.instance.primaryTextColor,
         ),
       ),
     );
@@ -1037,12 +1038,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   /// Bottom Input Bar Sesuai 100% Figma: Ketik Pesan.. + Mic + Paperclip + Image
   Widget _buildInputBar() {
-    final isDark = ThemeController.instance.isDarkMode;
-    final barBg = isDark ? const Color(0xFF2D3326) : Colors.white;
-    final barBorder = isDark ? QcumberColors.lightSage : const Color(0xFFC4D5C0);
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final barBg = isDark ? const Color(0xFF181E15) : Colors.white;
+    final barBorder = isDark ? const Color(0xFF82A86C) : const Color(0xFFC4D5C0);
     final iconColor = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
-    final textColor = isDark ? Colors.white : const Color(0xFF165540);
-    final hintColor = isDark ? Colors.white54 : const Color(0xFF165540);
+    final textColor = theme.primaryTextColor;
+    final hintColor = isDark
+        ? theme.secondaryTextColor.withValues(alpha: 0.72)
+        : const Color(0xFF165540);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(

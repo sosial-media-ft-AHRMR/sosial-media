@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../mode_gelap_terang/theme_controller.dart';
 import '../../theme/qcumber_colors.dart';
 import 'report_processed_dialog.dart';
 
@@ -22,10 +23,11 @@ class PostOptionsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFD6E2CF), // Latar presisi sesuai Figma Humburger post.png
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1B2218) : const Color(0xFFD6E2CF),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
       child: SafeArea(
@@ -98,6 +100,7 @@ class PostOptionsSheet extends StatelessWidget {
     required String label,
     required VoidCallback onTap,
   }) {
+    final itemColor = ThemeController.instance.primaryTextColor;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -111,7 +114,7 @@ class PostOptionsSheet extends StatelessWidget {
               Icon(
                 icon,
                 size: 22,
-                color: QcumberColors.primaryGreen,
+                color: itemColor,
               ),
               const SizedBox(width: 16),
               Text(
@@ -119,7 +122,7 @@ class PostOptionsSheet extends StatelessWidget {
                 style: GoogleFonts.poppins(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
-                  color: QcumberColors.primaryGreen,
+                  color: itemColor,
                 ),
               ),
             ],

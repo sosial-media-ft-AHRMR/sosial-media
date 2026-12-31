@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../mode_gelap_terang/theme_controller.dart';
-import '../theme/qcumber_colors.dart';
 
 /// Halaman Status Aktivitas
 /// Konversi presisi 99% dari Desain Figma "Status Aktivitas.png" (402 x 874)
@@ -18,28 +17,18 @@ class _StatusAktivitasPageState extends State<StatusAktivitasPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : QcumberColors.primaryGreen;
-    final bodyColor = isDark ? Colors.white70 : const Color(0xFF4A6B5D);
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
+    final bodyColor = theme.secondaryTextColor;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
-          gradient: isDark
-              ? QcumberColors.darkModeGradient
-              : const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFCFDEC7),
-                    Color(0xFFF7FAF5),
-                    Colors.white,
-                  ],
-                  stops: [0.0, 0.20, 0.50],
-                ),
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           child: Column(

@@ -97,16 +97,17 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : _primaryGreen;
-    final fieldFill = isDark ? const Color(0xFF2D3326) : _fieldFillColor;
-    final borderColor = isDark ? QcumberColors.lightSage : _primaryGreen;
-    final inputTextColor = isDark ? Colors.white : Colors.black87;
-    final infoBg = isDark ? const Color(0xFF394631) : _infoBannerColor;
-    final infoText = isDark ? Colors.white : Colors.black87;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
+    final fieldFill = isDark ? const Color(0xFF181E15) : _fieldFillColor;
+    final borderColor = isDark ? const Color(0xFF82A86C) : _primaryGreen;
+    final inputTextColor = isDark ? titleColor : Colors.black87;
+    final infoBg = isDark ? const Color(0xFF232C1F) : _infoBannerColor;
+    final infoText = isDark ? theme.secondaryTextColor : Colors.black87;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,

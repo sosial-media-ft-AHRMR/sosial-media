@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Bantuan & Pengaturan Penggunaan Data Qcumber
@@ -19,19 +20,16 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.22, 0.5],
-          ),
+        decoration: BoxDecoration(
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           bottom: false,
@@ -49,9 +47,9 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -64,7 +62,7 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                       ),
                     ),
                   ],
@@ -88,7 +86,7 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                           style: GoogleFonts.poppins(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: QcumberColors.darkGreen,
+                            color: fgColor,
                           ),
                         ),
                         Switch(
@@ -108,13 +106,13 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                       'Saat Penghemat Data diaktifkan, video tidak akan dimuat terlebih dahulu untuk membantu menghemat kuota data seluler Anda.',
                       style: GoogleFonts.poppins(
                         fontSize: 12,
-                        color: QcumberColors.sageText,
+                        color: subColor,
                         height: 1.5,
                       ),
                     ),
 
                     const SizedBox(height: 20),
-                    const Divider(thickness: 0.8),
+                    Divider(thickness: 0.8, color: theme.dividerColor),
                     const SizedBox(height: 14),
 
                     // 2. Media Resolusi Tinggi
@@ -123,7 +121,7 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: QcumberColors.darkGreen,
+                        color: fgColor,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -133,7 +131,7 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                     _buildRadioOption('Seluler + Wi-Fi'),
 
                     const SizedBox(height: 14),
-                    const Divider(thickness: 0.8),
+                    Divider(thickness: 0.8, color: theme.dividerColor),
                     const SizedBox(height: 14),
 
                     // 3. Kualitas Unggahan Media
@@ -145,7 +143,7 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                           style: GoogleFonts.poppins(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: QcumberColors.darkGreen,
+                            color: fgColor,
                           ),
                         ),
                         Switch(
@@ -165,7 +163,7 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                       'Selalu unggah foto dan video dalam resolusi terbaik, meskipun memerlukan waktu lebih lama dan menggunakan lebih banyak data.',
                       style: GoogleFonts.poppins(
                         fontSize: 12,
-                        color: QcumberColors.sageText,
+                        color: subColor,
                         height: 1.5,
                       ),
                     ),
@@ -181,6 +179,10 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
 
   Widget _buildRadioOption(String value) {
     final bool isSelected = _highResMedia == value;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final activeColor =
+        isDark ? const Color(0xFFC7E39F) : QcumberColors.primaryGreen;
     return InkWell(
       onTap: () {
         setState(() => _highResMedia = value);
@@ -196,8 +198,10 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: isSelected
-                      ? QcumberColors.primaryGreen
-                      : const Color(0xFFBEBEBE),
+                      ? activeColor
+                      : (isDark
+                          ? const Color(0xFF536744)
+                          : const Color(0xFFBEBEBE)),
                   width: 2,
                 ),
               ),
@@ -206,9 +210,9 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                       child: Container(
                         width: 10,
                         height: 10,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: QcumberColors.primaryGreen,
+                          color: activeColor,
                         ),
                       ),
                     )
@@ -221,8 +225,8 @@ class _PenggunaanDataHelpPageState extends State<PenggunaanDataHelpPage> {
                 fontSize: 14,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                 color: isSelected
-                    ? QcumberColors.darkGreen
-                    : QcumberColors.sageText,
+                    ? theme.primaryTextColor
+                    : theme.secondaryTextColor,
               ),
             ),
           ],

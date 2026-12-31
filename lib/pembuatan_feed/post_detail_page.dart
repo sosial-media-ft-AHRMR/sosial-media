@@ -222,14 +222,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                 vertical: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE9F1E4),
+                                color: isDark
+                                    ? const Color(0xFF1A2217)
+                                    : const Color(0xFFE9F1E4),
                                 borderRadius: BorderRadius.circular(14),
+                                border: isDark
+                                    ? Border.all(color: const Color(0xFF3D5234))
+                                    : null,
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.map_outlined,
-                                    color: QcumberColors.primaryGreen,
+                                    color: ThemeController.instance.primaryTextColor,
                                     size: 20,
                                   ),
                                   const SizedBox(width: 10),
@@ -243,7 +248,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                           style: GoogleFonts.poppins(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            color: QcumberColors.primaryGreen,
+                                            color: ThemeController.instance.primaryTextColor,
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -253,7 +258,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                             'Koordinat: ${widget.post.formattedCoordinates}',
                                             style: GoogleFonts.poppins(
                                               fontSize: 11,
-                                              color: QcumberColors.sageText,
+                                              color: ThemeController.instance.secondaryTextColor,
                                             ),
                                           ),
                                       ],
@@ -264,13 +269,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: QcumberColors.primaryGreen,
+                                      color: ThemeController.instance.primaryTextColor,
                                     ),
                                   ),
                                   const SizedBox(width: 2),
-                                  const Icon(
+                                  Icon(
                                     Icons.chevron_right_rounded,
-                                    color: QcumberColors.primaryGreen,
+                                    color: ThemeController.instance.primaryTextColor,
                                     size: 18,
                                   ),
                                 ],
@@ -314,17 +319,27 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   /// Header halaman rincian dengan judul Qcumber dan tombol kembali
   Widget _buildHeader(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(gradient: QcumberColors.headerGradient),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF39522F), Color(0xFF283920)],
+              )
+            : QcumberColors.headerGradient,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.arrow_back_ios_new_rounded,
-              color: QcumberColors.primaryGreen,
+              color: theme.primaryTextColor,
               size: 24,
             ),
             onPressed: () => Navigator.pop(context),
@@ -334,7 +349,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             style: GoogleFonts.poppins(
               fontSize: 34,
               fontWeight: FontWeight.w600,
-              color: QcumberColors.primaryGreen,
+              color: theme.primaryTextColor,
             ),
           ),
           const SizedBox(width: 40),
@@ -466,7 +481,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     style: GoogleFonts.poppins(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Colors.black87,
+                      color: ThemeController.instance.primaryTextColor,
                     ),
                   ),
                   if (item['isVerified'] == true) ...[
@@ -483,7 +498,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     style: GoogleFonts.poppins(
                       fontSize: 12,
                       fontWeight: FontWeight.w400,
-                      color: Colors.grey[500],
+                      color: ThemeController.instance.secondaryTextColor.withValues(alpha: 0.75),
                     ),
                   ),
                 ],
@@ -495,7 +510,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 style: GoogleFonts.poppins(
                   fontSize: 13,
                   fontWeight: FontWeight.w400,
-                  color: QcumberColors.sageText,
+                  color: ThemeController.instance.secondaryTextColor,
                   height: 1.35,
                 ),
               ),
@@ -516,7 +531,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       size: 16,
                       color: isLiked
                           ? Colors.redAccent
-                          : QcumberColors.sageText,
+                          : ThemeController.instance.secondaryTextColor,
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -524,10 +539,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     onTap: () {
                       _commentController.text = '@${item['username']} ';
                     },
-                    child: const Icon(
+                    child: Icon(
                       Icons.mode_comment_outlined,
                       size: 15,
-                      color: QcumberColors.sageText,
+                      color: ThemeController.instance.secondaryTextColor,
                     ),
                   ),
                 ],

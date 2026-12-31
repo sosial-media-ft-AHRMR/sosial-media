@@ -42,11 +42,11 @@ class ThemeController extends ChangeNotifier {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color(0xFF81A66B),
-            Color(0xFF455839),
-            Color(0xFF22261C),
+            Color(0xFF48663C),
+            Color(0xFF283920),
+            Color(0xFF0F140D),
           ],
-          stops: [0.0, 0.35, 0.75],
+          stops: [0.0, 0.35, 0.80],
         )
       : const LinearGradient(
           begin: Alignment.topCenter,
@@ -59,25 +59,33 @@ class ThemeController extends ChangeNotifier {
           stops: [0.0, 0.20, 0.50],
         );
 
-  /// Warna teks utama (Judul, Header)
+  /// Warna teks utama (Judul, Header) - hijau mint cerah saat mode gelap
   Color get primaryTextColor =>
-      _isDarkMode ? Colors.white : QcumberColors.primaryGreen;
+      _isDarkMode ? const Color(0xFFD9F3BC) : QcumberColors.primaryGreen;
 
-  /// Warna teks sekunder / deskripsi
+  /// Warna teks sekunder / deskripsi - hijau lime lembut saat mode gelap
   Color get secondaryTextColor =>
-      _isDarkMode ? const Color(0xFFC7E39F) : const Color(0xFF4A6B5D);
+      _isDarkMode ? const Color(0xFFB5DBA0) : const Color(0xFF4A6B5D);
 
   /// Warna ikon
   Color get iconColor =>
       _isDarkMode ? const Color(0xFFC7E39F) : QcumberColors.primaryGreen;
 
-  /// Warna garis pemisah / divider
+  /// Warna garis pemisah / divider tipis
   Color get dividerColor =>
-      _isDarkMode ? const Color(0xFF3D4C36) : const Color(0xFFD0DFC9);
+      _isDarkMode ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFD0DFC9);
+
+  /// Warna pembatas seksi tebal pada Pengaturan
+  Color get sectionDividerColor =>
+      _isDarkMode ? Colors.black.withValues(alpha: 0.35) : const Color(0xFFE3E7E1);
 
   /// Warna latar card / container
   Color get cardBackgroundColor =>
-      _isDarkMode ? const Color(0xFF1E2319) : Colors.white;
+      _isDarkMode ? const Color(0xFF181E15) : Colors.white;
+
+  /// Warna permukaan chip / tombol sekunder lembut
+  Color get softSurfaceColor =>
+      _isDarkMode ? const Color(0xFF232C1F) : const Color(0xFFDEEBCE);
 
   /// Asset path latar belakang sesuai mode
   String get backgroundAsset => _isDarkMode

@@ -27,10 +27,12 @@ class SwitchAccountSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final textColor = theme.primaryTextColor;
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF25281E) : const Color(0xFFECF2E9),
+        color: isDark ? const Color(0xFF181E15) : const Color(0xFFECF2E9),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 14.0),
@@ -106,7 +108,7 @@ class SwitchAccountSheet extends StatelessWidget {
                           style: GoogleFonts.poppins(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: QcumberColors.primaryGreen,
+                            color: textColor,
                           ),
                         ),
                       ),
@@ -165,16 +167,16 @@ class SwitchAccountSheet extends StatelessWidget {
                         height: 44,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: const Color(0xFFD6E2CF),
+                          color: theme.softSurfaceColor,
                           border: Border.all(
                             color: QcumberColors.cucumberGreen.withValues(alpha: 0.4),
                             width: 1.2,
                           ),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Icon(
                             Icons.add_rounded,
-                            color: QcumberColors.primaryGreen,
+                            color: textColor,
                             size: 26,
                           ),
                         ),
@@ -185,7 +187,7 @@ class SwitchAccountSheet extends StatelessWidget {
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
-                          color: QcumberColors.primaryGreen,
+                          color: textColor,
                         ),
                       ),
                     ],

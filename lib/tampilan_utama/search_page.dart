@@ -361,18 +361,16 @@ class _SearchPageState extends State<SearchPage> {
 
             const SizedBox(height: 18),
 
-            // 2. Kotak Input Pencarian
+            // 2. Kotak Input Pencarian dengan Border Tipis & Ikon Kaca Pembesar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
               child: Container(
                 height: 48,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF2D3326)
-                      : const Color(0xFFF0F5EE),
+                  color: isDark ? const Color(0xFF181E15) : const Color(0xFFF0F5EE),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isDark ? QcumberColors.lightSage : Colors.black,
+                    color: isDark ? const Color(0xFF82A86C) : Colors.black,
                     width: 1.2,
                   ),
                 ),
@@ -385,9 +383,7 @@ class _SearchPageState extends State<SearchPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? Colors.white
-                              : QcumberColors.primaryGreen,
+                          color: ThemeController.instance.primaryTextColor,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Cari nama, @username, atau email...',
@@ -395,7 +391,7 @@ class _SearchPageState extends State<SearchPage> {
                             fontSize: 14,
                             fontWeight: FontWeight.w400,
                             color: isDark
-                                ? Colors.white54
+                                ? const Color(0xFF8FB57A)
                                 : const Color(0xFF7A977A),
                           ),
                           border: InputBorder.none,
@@ -410,18 +406,14 @@ class _SearchPageState extends State<SearchPage> {
                           padding: const EdgeInsets.only(right: 6),
                           child: Icon(
                             Icons.close_rounded,
-                            color: isDark
-                                ? Colors.white70
-                                : QcumberColors.primaryGreen,
+                            color: ThemeController.instance.secondaryTextColor,
                             size: 20,
                           ),
                         ),
                       ),
                     Icon(
                       Icons.search_rounded,
-                      color: isDark
-                          ? QcumberColors.limeGreen
-                          : QcumberColors.primaryGreen,
+                      color: ThemeController.instance.primaryTextColor,
                       size: 26,
                     ),
                   ],
@@ -456,9 +448,7 @@ class _SearchPageState extends State<SearchPage> {
                             'Akun "$query" tidak ditemukan',
                             style: GoogleFonts.poppins(
                               fontSize: 14,
-                              color: isDark
-                                  ? Colors.white60
-                                  : QcumberColors.sageText,
+                              color: ThemeController.instance.secondaryTextColor,
                             ),
                           ),
                         ))
@@ -487,8 +477,7 @@ class _SearchPageState extends State<SearchPage> {
     final bool isFollowing = creator['isFollowing'] == true;
     final bool isPending = _pendingFollowUids.contains(targetUid);
     final bool isReal = creator['isRealUser'] == true;
-    final nameColor = isDark ? Colors.white : QcumberColors.primaryGreen;
-    final subColor = isDark ? Colors.white70 : QcumberColors.sageText;
+    final nameColor = ThemeController.instance.primaryTextColor;
 
     return GestureDetector(
       onTap: () => _openProfile(creator),
@@ -553,7 +542,7 @@ class _SearchPageState extends State<SearchPage> {
                   style: GoogleFonts.poppins(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w400,
-                    color: subColor,
+                    color: ThemeController.instance.secondaryTextColor,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -562,9 +551,7 @@ class _SearchPageState extends State<SearchPage> {
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: isDark
-                        ? QcumberColors.limeGreen
-                        : QcumberColors.primaryGreen,
+                    color: ThemeController.instance.primaryTextColor,
                   ),
                 ),
               ],

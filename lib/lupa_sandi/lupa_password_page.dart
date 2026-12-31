@@ -127,12 +127,13 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
   }
 
   Future<void> _showResetEmailSentDialog(String email) async {
-    final isDark = ThemeController.instance.isDarkMode;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF2D3326) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF181E15) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
@@ -147,7 +148,7 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
                 style: GoogleFonts.poppins(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : _primaryGreen,
+                  color: theme.primaryTextColor,
                 ),
               ),
             ),
@@ -157,7 +158,7 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
           'Tautan reset kata sandi telah dikirim oleh Firebase ke:\n\n$email\n\nSilakan buka inbox (atau folder Spam) lalu klik tautan tersebut untuk membuat kata sandi baru.',
           style: GoogleFonts.poppins(
             fontSize: 13.5,
-            color: isDark ? Colors.white70 : Colors.black87,
+            color: isDark ? theme.secondaryTextColor : Colors.black87,
           ),
         ),
         actions: [
@@ -231,15 +232,18 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : _primaryGreen;
-    final bodyColor = isDark ? Colors.white70 : Colors.black87;
-    final fieldFill = isDark ? const Color(0xFF2D3326) : _fieldFillColor;
-    final borderColor = isDark ? QcumberColors.lightSage : _primaryGreen;
-    final hintColor = isDark ? Colors.white54 : _hintTextColor;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
+    final bodyColor = isDark ? theme.secondaryTextColor : Colors.black87;
+    final fieldFill = isDark ? const Color(0xFF181E15) : _fieldFillColor;
+    final borderColor = isDark ? const Color(0xFF82A86C) : _primaryGreen;
+    final hintColor = isDark
+        ? theme.secondaryTextColor.withValues(alpha: 0.72)
+        : _hintTextColor;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -391,7 +395,7 @@ class _LupaPasswordPageState extends State<LupaPasswordPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
-                          color: isDark ? Colors.white : Colors.black87,
+                          color: isDark ? titleColor : Colors.black87,
                         ),
                         decoration: InputDecoration(
                           hintText: _isPhoneMode

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Bantuan & Pengaturan Akun Privat Qcumber
@@ -17,19 +18,16 @@ class _AkunPrivatHelpPageState extends State<AkunPrivatHelpPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.22, 0.5],
-          ),
+        decoration: BoxDecoration(
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           bottom: false,
@@ -47,9 +45,9 @@ class _AkunPrivatHelpPageState extends State<AkunPrivatHelpPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -62,7 +60,7 @@ class _AkunPrivatHelpPageState extends State<AkunPrivatHelpPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                       ),
                     ),
                   ],
@@ -82,7 +80,7 @@ class _AkunPrivatHelpPageState extends State<AkunPrivatHelpPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: QcumberColors.darkGreen,
+                        color: fgColor,
                       ),
                     ),
                     Switch(
@@ -124,7 +122,7 @@ class _AkunPrivatHelpPageState extends State<AkunPrivatHelpPage> {
                   style: GoogleFonts.poppins(
                     fontSize: 13,
                     fontWeight: FontWeight.w400,
-                    color: QcumberColors.sageText,
+                    color: subColor,
                     height: 1.55,
                   ),
                 ),

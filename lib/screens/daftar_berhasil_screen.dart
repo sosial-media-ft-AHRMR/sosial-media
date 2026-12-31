@@ -15,8 +15,11 @@ class DaftarBerhasilScreen extends StatelessWidget {
         ? user.displayName!
         : 'Alexumber';
 
-    final isDark = ThemeController.instance.isDarkMode;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
     final accentTextColor = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
+    final greetingColor = isDark ? theme.primaryTextColor : Colors.white;
+    final subGreetingColor = isDark ? theme.secondaryTextColor : Colors.white;
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -51,20 +54,20 @@ class DaftarBerhasilScreen extends StatelessWidget {
                       Text(
                         'Welcome to the circle,\n$displayName!',
                         textAlign: TextAlign.left,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: greetingColor,
                           height: 1.25,
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Akunmu udah siap. Yuk intip apa yang lagi seger dan rame hari ini',
                         textAlign: TextAlign.left,
                         style: TextStyle(
                           fontSize: 16,
-                          color: Colors.white,
+                          color: subGreetingColor,
                           height: 1.4,
                         ),
                       ),
@@ -95,7 +98,7 @@ class DaftarBerhasilScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF165540),
+                          color: theme.primaryTextColor,
                           letterSpacing: -0.5,
                         ),
                       ),

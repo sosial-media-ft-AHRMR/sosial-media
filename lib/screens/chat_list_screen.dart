@@ -244,10 +244,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     child: Container(
                       height: 48,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE9F1E4), // Background kehijauan lembut Figma
+                        color: isDark
+                            ? const Color(0xFF181E15)
+                            : const Color(0xFFE9F1E4),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFF165540),
+                          color: isDark
+                              ? const Color(0xFF82A86C)
+                              : const Color(0xFF165540),
                           width: 1.0,
                         ),
                       ),
@@ -257,16 +261,16 @@ class _ChatListScreenState extends State<ChatListScreen> {
                           Expanded(
                             child: TextField(
                               controller: _searchController,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
-                                color: Color(0xFF165540),
+                                color: primaryText,
                                 fontWeight: FontWeight.w500,
                               ),
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 hintText: 'Search...',
                                 hintStyle: TextStyle(
                                   fontSize: 16,
-                                  color: Color(0xFF7E8E85),
+                                  color: ThemeController.instance.secondaryTextColor,
                                   fontWeight: FontWeight.w400,
                                 ),
                                 border: InputBorder.none,
@@ -280,21 +284,21 @@ class _ChatListScreenState extends State<ChatListScreen> {
                               onTap: () {
                                 _searchController.clear();
                               },
-                              child: const Padding(
-                                padding: EdgeInsets.only(right: 8),
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 8),
                                 child: Icon(
                                   Icons.close,
                                   size: 20,
-                                  color: Color(0xFF7E8E85),
+                                  color: ThemeController.instance.secondaryTextColor,
                                 ),
                               ),
                             ),
-                          const Padding(
-                            padding: EdgeInsets.only(right: 14),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 14),
                             child: Icon(
                               Icons.search,
                               size: 26,
-                              color: Color(0xFF165540),
+                              color: primaryText,
                             ),
                           ),
                         ],
@@ -329,14 +333,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
                                 Icon(
                                   Icons.search_off,
                                   size: 48,
-                                  color: const Color(0xFF165540).withValues(alpha: 0.4),
+                                  color: primaryText.withValues(alpha: 0.45),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
                                   'Pesan tidak ditemukan',
                                   style: TextStyle(
                                     fontSize: 16,
-                                    color: const Color(0xFF165540).withValues(alpha: 0.6),
+                                    color: primaryText.withValues(alpha: 0.7),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -443,10 +447,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   children: [
                     Text(
                       chat.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF165540),
+                        color: ThemeController.instance.primaryTextColor,
                         letterSpacing: -0.2,
                       ),
                     ),
@@ -455,9 +459,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       chat.isAktif
                           ? '${chat.lastMessage}  •  Aktif'
                           : chat.lastMessage,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: Color(0xFF4A6B5D),
+                        color: ThemeController.instance.secondaryTextColor,
                         fontWeight: FontWeight.w400,
                       ),
                       maxLines: 1,
@@ -470,9 +474,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
               // Waktu Pesan
               Text(
                 chat.time,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
-                  color: Color(0xFF165540),
+                  color: ThemeController.instance.primaryTextColor,
                   fontWeight: FontWeight.w300,
                 ),
               ),

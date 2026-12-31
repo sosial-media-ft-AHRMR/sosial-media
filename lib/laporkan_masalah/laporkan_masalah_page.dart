@@ -93,18 +93,24 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+    final Color inputBg = isDark ? const Color(0xFF181E15) : const Color(0xFFE9F1E4);
+    final Color borderCol = isDark ? const Color(0xFF82A86C) : QcumberColors.primaryGreen;
+
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF22261C) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         decoration: BoxDecoration(
-          gradient: ThemeController.instance.settingsGradient,
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           child: Column(
             children: [
               // 1. Header Top Bar
-              _buildTopBar(),
+              _buildTopBar(fgColor),
 
               // 2. Isi Formulir Laporan Masalah (Scrollable)
               Expanded(
@@ -124,18 +130,18 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: QcumberColors.primaryGreen,
+                          color: fgColor,
                         ),
                       ),
                       const SizedBox(height: 14),
 
                       // Daftar 4 Kategori Utama dengan Radio Button
                       for (final category in _categories) ...[
-                        _buildCategoryRadioItem(category),
-                        const Divider(
+                        _buildCategoryRadioItem(category, fgColor),
+                        Divider(
                           height: 22,
                           thickness: 1,
-                          color: Color(0xFFC7D5C2),
+                          color: theme.dividerColor,
                         ),
                       ],
 
@@ -152,23 +158,23 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                           style: GoogleFonts.poppins(
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
-                            color: QcumberColors.primaryGreen,
+                            color: fgColor,
                           ),
                         ),
                       ),
                       const SizedBox(height: 8),
 
-                      // Input Box untuk Kategori Lainnya (lebar proporsional sesuai Figma)
+                      // Input Box untuk Kategori Lainnya
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Container(
                           width: 256,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE9F1E4),
+                            color: inputBg,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: QcumberColors.primaryGreen,
+                              color: borderCol,
                               width: 1.2,
                             ),
                           ),
@@ -178,14 +184,14 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                             controller: _lainnyaController,
                             style: GoogleFonts.poppins(
                               fontSize: 13,
-                              color: QcumberColors.primaryGreen,
+                              color: fgColor,
                               fontWeight: FontWeight.w500,
                             ),
                             decoration: InputDecoration(
                               hintText: 'Tulis kendala yang kamu alami..',
                               hintStyle: GoogleFonts.poppins(
                                 fontSize: 12,
-                                color: const Color(0xFF7D9B71),
+                                color: subColor.withValues(alpha: 0.75),
                                 fontWeight: FontWeight.w400,
                               ),
                               border: InputBorder.none,
@@ -218,7 +224,7 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: QcumberColors.primaryGreen,
+                          color: fgColor,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -228,10 +234,10 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                         width: double.infinity,
                         height: 130,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE9F1E4),
+                          color: inputBg,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: QcumberColors.primaryGreen,
+                            color: borderCol,
                             width: 1.2,
                           ),
                         ),
@@ -246,14 +252,14 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                           textAlignVertical: TextAlignVertical.top,
                           style: GoogleFonts.poppins(
                             fontSize: 13.5,
-                            color: QcumberColors.primaryGreen,
+                            color: fgColor,
                             fontWeight: FontWeight.w500,
                           ),
                           decoration: InputDecoration(
                             hintText: 'Ceritakan kendala apa yang kamu alami',
                             hintStyle: GoogleFonts.poppins(
                               fontSize: 13,
-                              color: const Color(0xFF7D9B71),
+                              color: subColor.withValues(alpha: 0.75),
                               fontWeight: FontWeight.w400,
                             ),
                             border: InputBorder.none,
@@ -275,11 +281,14 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE9F1E4),
+                          color: inputBg,
                           borderRadius: BorderRadius.circular(14),
+                          border: isDark
+                              ? Border.all(color: const Color(0xFF3D5234))
+                              : null,
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
+                              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
                               blurRadius: 8,
                               offset: const Offset(0, 3),
                             ),
@@ -296,7 +305,7 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w700,
-                                      color: QcumberColors.primaryGreen,
+                                      color: fgColor,
                                     ),
                                   ),
                                   const SizedBox(height: 3),
@@ -305,7 +314,7 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w400,
-                                      color: const Color(0xFF4A6B53),
+                                      color: subColor,
                                       height: 1.35,
                                     ),
                                   ),
@@ -314,9 +323,12 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                             ),
                             const SizedBox(width: 12),
 
-                            // Custom Pill Switch Sesuai Figma
+                            // Custom Pill Switch
                             _buildCustomSwitch(
                               value: _includeSystemLogs,
+                              activeColor: isDark
+                                  ? const Color(0xFF82A86C)
+                                  : QcumberColors.primaryGreen,
                               onChanged: (val) {
                                 setState(() {
                                   _includeSystemLogs = val;
@@ -341,7 +353,9 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                             child: ElevatedButton(
                               onPressed: _submitReport,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: QcumberColors.primaryGreen,
+                                backgroundColor: isDark
+                                    ? const Color(0xFF2B6F56)
+                                    : QcumberColors.primaryGreen,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: const StadiumBorder(),
@@ -372,16 +386,16 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
   }
 
   /// Top Bar Header dengan Tombol Kembali dan Judul Halaman
-  Widget _buildTopBar() {
+  Widget _buildTopBar(Color fgColor) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(
+            icon: Icon(
               Icons.arrow_back_ios_new_rounded,
-              color: QcumberColors.primaryGreen,
+              color: fgColor,
               size: 22,
             ),
             padding: EdgeInsets.zero,
@@ -393,7 +407,7 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
             style: GoogleFonts.poppins(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: QcumberColors.primaryGreen,
+              color: fgColor,
             ),
           ),
         ],
@@ -401,8 +415,8 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
     );
   }
 
-  /// Item Radio Kategori dengan Lingkaran Custom Hijau #165540
-  Widget _buildCategoryRadioItem(String category) {
+  /// Item Radio Kategori dengan Lingkaran Custom
+  Widget _buildCategoryRadioItem(String category, Color fgColor) {
     final bool isSelected = _selectedCategory == category;
 
     return InkWell(
@@ -421,18 +435,17 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
               style: GoogleFonts.poppins(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: QcumberColors.primaryGreen,
+                color: fgColor,
               ),
             ),
             const Spacer(),
-            // Radio circle border #165540
             Container(
               width: 22,
               height: 22,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: QcumberColors.primaryGreen,
+                  color: fgColor,
                   width: 2.2,
                 ),
               ),
@@ -441,9 +454,9 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
                       child: Container(
                         width: 11,
                         height: 11,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: QcumberColors.primaryGreen,
+                          color: fgColor,
                         ),
                       ),
                     )
@@ -455,9 +468,10 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
     );
   }
 
-  /// Custom Pill Switch Toggle sesuai desain Figma (Track #165540 + Thumb Putih)
+  /// Custom Pill Switch Toggle
   Widget _buildCustomSwitch({
     required bool value,
+    required Color activeColor,
     required ValueChanged<bool> onChanged,
   }) {
     return GestureDetector(
@@ -470,7 +484,7 @@ class _LaporkanMasalahPageState extends State<LaporkanMasalahPage> {
         padding: const EdgeInsets.all(2.5),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          color: value ? QcumberColors.primaryGreen : const Color(0xFFC7D5C2),
+          color: value ? activeColor : const Color(0xFF536744),
         ),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 200),

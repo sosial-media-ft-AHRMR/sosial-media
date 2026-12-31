@@ -182,15 +182,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : const Color(0xFF165540);
-    final labelColor = isDark ? Colors.white : const Color(0xFF1E1E1E);
-    final fieldFill = isDark ? const Color(0xFF2D3326) : Colors.white;
-    final fieldBorder = isDark ? QcumberColors.lightSage : const Color(0xFF85A498);
-    final inputTextColor = isDark ? Colors.white : const Color(0xFF1E293B);
-    final hintColor = isDark ? Colors.white54 : const Color(0xFF94A3B8);
-    final mutedColor = isDark ? Colors.white70 : const Color(0xFF475569);
-    final dividerColor = isDark ? Colors.white38 : const Color(0xFF64748B);
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
+    final labelColor = isDark ? theme.primaryTextColor : const Color(0xFF1E1E1E);
+    final fieldFill = isDark ? const Color(0xFF181E15) : Colors.white;
+    final fieldBorder = isDark ? const Color(0xFF82A86C) : const Color(0xFF85A498);
+    final inputTextColor = isDark ? theme.primaryTextColor : const Color(0xFF1E293B);
+    final hintColor = isDark
+        ? theme.secondaryTextColor.withValues(alpha: 0.72)
+        : const Color(0xFF94A3B8);
+    final mutedColor = isDark ? theme.secondaryTextColor : const Color(0xFF475569);
+    final dividerColor = isDark
+        ? const Color(0xFF82A86C).withValues(alpha: 0.45)
+        : const Color(0xFF64748B);
     final accentLinkColor = isDark ? QcumberColors.limeGreen : const Color(0xFF419213);
 
     final content = Container(
@@ -450,7 +455,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Icon(
                           Icons.apple,
                           size: 36,
-                          color: isDark ? Colors.white : Colors.black,
+                          color: isDark ? titleColor : Colors.black,
                         ),
                         onTap: () => _showComingSoon('Apple'),
                       ),
@@ -460,7 +465,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Icon(
                           Icons.smartphone,
                           size: 32,
-                          color: isDark ? Colors.white : Colors.black87,
+                          color: isDark ? titleColor : Colors.black87,
                         ),
                         onTap: () => _showComingSoon('Nomor HP'),
                       ),
@@ -477,7 +482,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Belum punya akun? ',
                         style: TextStyle(
                           fontSize: 14,
-                          color: isDark ? Colors.white70 : const Color(0xFF334155),
+                          color: isDark ? mutedColor : const Color(0xFF334155),
                         ),
                       ),
                       GestureDetector(

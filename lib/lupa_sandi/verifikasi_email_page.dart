@@ -100,10 +100,11 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : _primaryGreen;
-    final bodyColor = isDark ? Colors.white70 : Colors.black87;
-    final boxFill = isDark ? const Color(0xFF2D3326) : _boxFillColor;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
+    final bodyColor = isDark ? theme.secondaryTextColor : Colors.black87;
+    final boxFill = isDark ? const Color(0xFF181E15) : _boxFillColor;
     final accentLink = isDark ? QcumberColors.limeGreen : _primaryGreen;
     final title = widget.isPhone ? 'Verifikasi nomor hp' : 'Verifikasi email';
     final subtitle = widget.isPhone
@@ -111,7 +112,7 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
         : 'Silahkan masukkan kode 4 digit yang telah dikirimkan ke email anda';
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -250,7 +251,7 @@ class _VerifikasiEmailPageState extends State<VerifikasiEmailPage> {
                               style: GoogleFonts.poppins(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : Colors.black87,
+                                color: isDark ? titleColor : Colors.black87,
                               ),
                               decoration: const InputDecoration(
                                 counterText: '',

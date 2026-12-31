@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../mode_gelap_terang/theme_controller.dart';
+
 /// Pop-up / Bottom Sheet "Dokumen/gambar"
 /// Sesuai 100% dengan Desain Figma Media Sosial Qcumber
 /// Mengembalikan pilihan:
@@ -22,6 +24,7 @@ class DokumenGambarSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,7 +37,7 @@ class DokumenGambarSheet extends StatelessWidget {
             style: GoogleFonts.poppins(
               fontSize: 14,
               fontWeight: FontWeight.w500,
-              color: const Color(0xFF6B8074),
+              color: isDark ? const Color(0xFFC7E39F) : const Color(0xFF6B8074),
             ),
           ),
         ),
@@ -50,15 +53,24 @@ class DokumenGambarSheet extends StatelessWidget {
                 ? MediaQuery.of(context).padding.bottom + 16
                 : 28,
           ),
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                Color(0xFFF9FCF8), // Putih kehijauan sangat lembut di kiri
-                Color(0xFFB8D7B0), // Hijau sage pastel di kanan
-              ],
-            ),
+          decoration: BoxDecoration(
+            gradient: isDark
+                ? const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xFF1A2217),
+                      Color(0xFF33472B),
+                    ],
+                  )
+                : const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0xFFF9FCF8), // Putih kehijauan sangat lembut di kiri
+                      Color(0xFFB8D7B0), // Hijau sage pastel di kanan
+                    ],
+                  ),
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             boxShadow: [
               BoxShadow(
@@ -120,7 +132,7 @@ class DokumenGambarSheet extends StatelessWidget {
               style: GoogleFonts.poppins(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF165540),
+                color: ThemeController.instance.primaryTextColor,
                 letterSpacing: -0.2,
               ),
             ),

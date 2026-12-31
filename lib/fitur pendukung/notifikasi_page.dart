@@ -161,9 +161,9 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: ThemeController.instance.primaryTextColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -176,14 +176,14 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: ThemeController.instance.primaryTextColor,
                       ),
                     ),
                     const Spacer(),
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.notifications_active_outlined,
-                        color: QcumberColors.primaryGreen,
+                        color: ThemeController.instance.primaryTextColor,
                         size: 22,
                       ),
                       tooltip: 'Lihat FCM Token',
@@ -260,7 +260,8 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                                   Icons.notifications_none_rounded,
                                   size: 54,
                                   color: isDark
-                                      ? Colors.white54
+                                      ? ThemeController.instance.secondaryTextColor
+                                          .withValues(alpha: 0.78)
                                       : QcumberColors.sageText,
                                 ),
                                 const SizedBox(height: 12),
@@ -270,7 +271,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 13.5,
                                     color: isDark
-                                        ? Colors.white70
+                                        ? ThemeController.instance.secondaryTextColor
                                         : QcumberColors.sageText,
                                     height: 1.45,
                                   ),
@@ -497,7 +498,9 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                       '${entry.body}  •  $hh:$mm',
                       style: GoogleFonts.poppins(
                         fontSize: 12.5,
-                        color: isDark ? Colors.white70 : Colors.black87,
+                        color: isDark
+                            ? ThemeController.instance.secondaryTextColor
+                            : Colors.black87,
                       ),
                     ),
                   ],
@@ -528,13 +531,14 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
         style: GoogleFonts.poppins(
           fontSize: 15,
           fontWeight: FontWeight.w600,
-          color: QcumberColors.primaryGreen,
+          color: ThemeController.instance.primaryTextColor,
         ),
       ),
     );
   }
 
   Widget _buildNotificationTile(_NotificationItemData item) {
+    final theme = ThemeController.instance;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
       child: Row(
@@ -555,9 +559,9 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
               child: Image.asset(
                 item.avatarUrl,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => const Icon(
+                errorBuilder: (context, error, stackTrace) => Icon(
                   Icons.person,
-                  color: QcumberColors.primaryGreen,
+                  color: theme.primaryTextColor,
                   size: 26,
                 ),
               ),
@@ -575,7 +579,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                   text: TextSpan(
                     style: GoogleFonts.poppins(
                       fontSize: 13,
-                      color: QcumberColors.sageText,
+                      color: theme.secondaryTextColor,
                       height: 1.3,
                     ),
                     children: [
@@ -584,7 +588,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: QcumberColors.primaryGreen,
+                          color: theme.primaryTextColor,
                         ),
                       ),
                       TextSpan(text: ' ${item.actionText}'),
@@ -597,7 +601,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                   style: GoogleFonts.poppins(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w400,
-                    color: QcumberColors.sageText.withValues(alpha: 0.8),
+                    color: theme.secondaryTextColor.withValues(alpha: 0.85),
                   ),
                 ),
               ],

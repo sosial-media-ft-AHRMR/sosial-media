@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Bantuan & Pengelolaan Akun Diblokir Qcumber
@@ -104,19 +105,16 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.22, 0.5],
-          ),
+        decoration: BoxDecoration(
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           bottom: false,
@@ -134,9 +132,9 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -149,7 +147,7 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                       ),
                     ),
                   ],
@@ -176,7 +174,7 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
                               style: GoogleFonts.poppins(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
-                                color: QcumberColors.darkGreen,
+                                color: fgColor,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -184,7 +182,7 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
                               'Akun yang Anda blokir akan muncul di daftar ini.',
                               style: GoogleFonts.poppins(
                                 fontSize: 12,
-                                color: QcumberColors.sageText,
+                                color: subColor,
                               ),
                             ),
                           ],
@@ -197,7 +195,7 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
                         ),
                         itemCount: _blockedUsers.length,
                         separatorBuilder: (context, index) =>
-                            const Divider(height: 24, thickness: 0.8),
+                            Divider(height: 24, thickness: 0.8, color: theme.dividerColor),
                         itemBuilder: (context, index) {
                           final user = _blockedUsers[index];
                           return Row(
@@ -216,14 +214,14 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
                                       style: GoogleFonts.poppins(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
-                                        color: QcumberColors.darkGreen,
+                                        color: fgColor,
                                       ),
                                     ),
                                     Text(
                                       '@${user['username']}',
                                       style: GoogleFonts.poppins(
                                         fontSize: 12,
-                                        color: QcumberColors.sageText,
+                                        color: subColor,
                                       ),
                                     ),
                                   ],
@@ -231,8 +229,10 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
                               ),
                               OutlinedButton(
                                 style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(
-                                    color: QcumberColors.primaryGreen,
+                                  side: BorderSide(
+                                    color: isDark
+                                        ? const Color(0xFF82A86C)
+                                        : QcumberColors.primaryGreen,
                                     width: 1.2,
                                   ),
                                   shape: RoundedRectangleBorder(
@@ -249,7 +249,7 @@ class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: QcumberColors.primaryGreen,
+                                    color: fgColor,
                                   ),
                                 ),
                               ),

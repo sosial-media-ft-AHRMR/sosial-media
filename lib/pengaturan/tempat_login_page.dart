@@ -11,16 +11,17 @@ class TempatLoginPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : QcumberColors.primaryGreen;
-    final bodyColor = isDark ? Colors.white70 : const Color(0xFF335C4A);
-    final cardBg = isDark ? const Color(0xFF2D3326) : const Color(0xFFE8EFE5);
-    final cardBorder = isDark ? QcumberColors.lightSage : const Color(0xFF165540);
-    final cardText = isDark ? Colors.white : const Color(0xFF165540);
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
+    final bodyColor = theme.secondaryTextColor;
+    final cardBg = isDark ? const Color(0xFF181E15) : const Color(0xFFE8EFE5);
+    final cardBorder = isDark ? const Color(0xFF82A86C) : const Color(0xFF165540);
+    final cardText = theme.primaryTextColor;
     final bannerBg = isDark
-        ? const Color(0xFF394631)
+        ? const Color(0xFF232C1F)
         : const Color(0xFF7FA38E).withValues(alpha: 0.9);
-    final bannerText = isDark ? Colors.white : const Color(0xFF165540);
+    final bannerText = theme.primaryTextColor;
     final devices = [
       'iPhone 17',
       'Samsung S25',
@@ -29,23 +30,12 @@ class TempatLoginPage extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
-          gradient: isDark
-              ? QcumberColors.darkModeGradient
-              : const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFCFDEC7),
-                    Color(0xFFF7FAF5),
-                    Colors.white,
-                  ],
-                  stops: [0.0, 0.20, 0.50],
-                ),
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           child: Column(

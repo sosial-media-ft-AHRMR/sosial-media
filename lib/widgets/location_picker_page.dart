@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// User-Agent resmi aplikasi Qcumber untuk permintaan tile OpenStreetMap.
@@ -655,10 +656,18 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+    final Color cardBg = theme.cardBackgroundColor;
+    final Color softBtnBg = theme.softSurfaceColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: QcumberColors.pageBackgroundGradient,
+        decoration: BoxDecoration(
+          gradient: theme.pageGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -677,12 +686,12 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDEEBCE),
+                          color: softBtnBg,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.arrow_back_ios_new_rounded,
-                          color: QcumberColors.primaryGreen,
+                          color: fgColor,
                           size: 18,
                         ),
                       ),
@@ -697,14 +706,14 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                             style: GoogleFonts.poppins(
                               fontSize: 22,
                               fontWeight: FontWeight.w700,
-                              color: QcumberColors.primaryGreen,
+                              color: fgColor,
                             ),
                           ),
                           Text(
                             'Ketuk peta atau geser pin untuk memilih titik',
                             style: GoogleFonts.poppins(
                               fontSize: 11.5,
-                              color: QcumberColors.sageText,
+                              color: subColor,
                             ),
                           ),
                         ],
@@ -785,8 +794,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                 ? null
                                 : _useCurrentLocation,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: QcumberColors.primaryGreen,
+                              backgroundColor: cardBg,
+                              foregroundColor: fgColor,
                               elevation: 4,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -797,12 +806,12 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                               ),
                             ),
                             icon: _isGettingCurrentLocation
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 16,
                                     height: 16,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: QcumberColors.primaryGreen,
+                                      color: fgColor,
                                     ),
                                   )
                                 : const Icon(Icons.my_location_rounded, size: 18),
@@ -827,11 +836,14 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 margin: const EdgeInsets.all(16.0),
                 padding: const EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cardBg,
                   borderRadius: BorderRadius.circular(20),
+                  border: isDark
+                      ? Border.all(color: const Color(0xFF32402C))
+                      : null,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
+                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -843,9 +855,9 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.location_on_rounded,
-                          color: QcumberColors.primaryGreen,
+                          color: fgColor,
                           size: 22,
                         ),
                         const SizedBox(width: 8),
@@ -853,12 +865,12 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                           child: _isResolvingAddress
                               ? Row(
                                   children: [
-                                    const SizedBox(
+                                    SizedBox(
                                       width: 14,
                                       height: 14,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
-                                        color: QcumberColors.primaryGreen,
+                                        color: fgColor,
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -866,7 +878,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                       'Mencari nama lokasi...',
                                       style: GoogleFonts.poppins(
                                         fontSize: 13.5,
-                                        color: QcumberColors.sageText,
+                                        color: subColor,
                                       ),
                                     ),
                                   ],
@@ -878,7 +890,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w600,
-                                    color: QcumberColors.primaryGreen,
+                                    color: fgColor,
                                   ),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
@@ -892,7 +904,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                       '${_selectedLatLng.longitude.toStringAsFixed(5)}',
                       style: GoogleFonts.poppins(
                         fontSize: 12,
-                        color: QcumberColors.sageText,
+                        color: subColor,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -1017,14 +1029,22 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+    final Color cardBg = theme.cardBackgroundColor;
+    final Color softBtnBg = theme.softSurfaceColor;
+
     final displayTitle = (widget.locationName?.trim().isNotEmpty == true)
         ? widget.locationName!.trim()
         : '${_targetLatLng.latitude.toStringAsFixed(5)}, ${_targetLatLng.longitude.toStringAsFixed(5)}';
 
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: QcumberColors.pageBackgroundGradient,
+        decoration: BoxDecoration(
+          gradient: theme.pageGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -1042,12 +1062,12 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDEEBCE),
+                          color: softBtnBg,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.arrow_back_ios_new_rounded,
-                          color: QcumberColors.primaryGreen,
+                          color: fgColor,
                           size: 18,
                         ),
                       ),
@@ -1059,7 +1079,7 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
-                          color: QcumberColors.primaryGreen,
+                          color: fgColor,
                         ),
                       ),
                     ),
@@ -1102,18 +1122,18 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.94),
+                                color: cardBg.withValues(alpha: 0.94),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const SizedBox(
+                                  SizedBox(
                                     width: 14,
                                     height: 14,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: QcumberColors.primaryGreen,
+                                      color: fgColor,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -1121,7 +1141,7 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                                     'Mencari titik lokasi...',
                                     style: GoogleFonts.poppins(
                                       fontSize: 12,
-                                      color: QcumberColors.primaryGreen,
+                                      color: fgColor,
                                     ),
                                   ),
                                 ],
@@ -1139,11 +1159,14 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                 margin: const EdgeInsets.all(16.0),
                 padding: const EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cardBg,
                   borderRadius: BorderRadius.circular(20),
+                  border: isDark
+                      ? Border.all(color: const Color(0xFF32402C))
+                      : null,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
+                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -1155,9 +1178,9 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.location_on_rounded,
-                          color: QcumberColors.primaryGreen,
+                          color: fgColor,
                           size: 22,
                         ),
                         const SizedBox(width: 8),
@@ -1167,7 +1190,7 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                             style: GoogleFonts.poppins(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
-                              color: QcumberColors.primaryGreen,
+                              color: fgColor,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -1182,7 +1205,7 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                           : (_geocodeError ?? 'Menampilkan area perkiraan'),
                       style: GoogleFonts.poppins(
                         fontSize: 12,
-                        color: QcumberColors.sageText,
+                        color: subColor,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -1213,9 +1236,11 @@ class _LocationViewerPageState extends State<LocationViewerPage> {
                           }
                         },
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: QcumberColors.primaryGreen,
-                          side: const BorderSide(
-                            color: QcumberColors.primaryGreen,
+                          foregroundColor: fgColor,
+                          side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFF82A86C)
+                                : QcumberColors.primaryGreen,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
@@ -1469,10 +1494,11 @@ class _MapControlButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white,
+        color: theme.cardBackgroundColor,
         elevation: 3,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
@@ -1483,7 +1509,7 @@ class _MapControlButton extends StatelessWidget {
             height: 38,
             child: Icon(
               icon,
-              color: QcumberColors.primaryGreen,
+              color: theme.primaryTextColor,
               size: 20,
             ),
           ),

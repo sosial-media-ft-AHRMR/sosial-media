@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:sosial_media/screens/chat_list_screen.dart';
+import 'mode_gelap_terang/theme_controller.dart';
 import 'pembuatan_feed/feed_page.dart';
 import 'pembuatan_feed/menambah_cerita.dart';
 import 'profil/my_profile_page.dart';
@@ -25,9 +26,10 @@ class _MainScaffoldState extends State<MainScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: QcumberColors.white,
+      backgroundColor: isDark ? const Color(0xFF10140E) : QcumberColors.white,
       drawer: MenuBarDrawer(
         onProfileTap: () => setState(() => _currentIndex = 4),
       ),
@@ -105,8 +107,12 @@ class _MainScaffoldState extends State<MainScaffold> {
     String? actionButtonText,
     VoidCallback? onActionPressed,
   }) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
     return Container(
-      color: QcumberColors.white,
+      decoration: BoxDecoration(
+        gradient: theme.pageGradient,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Center(
         child: Column(
@@ -116,14 +122,14 @@ class _MainScaffoldState extends State<MainScaffold> {
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
+                color: isDark ? const Color(0xFF1E271B) : const Color(0xFFF0FDF4),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: QcumberColors.cucumberGreen.withValues(alpha: 0.3),
+                  color: QcumberColors.cucumberGreen.withValues(alpha: 0.4),
                   width: 2,
                 ),
               ),
-              child: Icon(icon, size: 40, color: QcumberColors.primaryGreen),
+              child: Icon(icon, size: 40, color: theme.primaryTextColor),
             ),
             const SizedBox(height: 20),
             Text(
@@ -131,7 +137,7 @@ class _MainScaffoldState extends State<MainScaffold> {
               style: GoogleFonts.poppins(
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
-                color: QcumberColors.primaryGreen,
+                color: theme.primaryTextColor,
               ),
             ),
             const SizedBox(height: 8),
@@ -140,7 +146,7 @@ class _MainScaffoldState extends State<MainScaffold> {
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 14,
-                color: QcumberColors.sageText,
+                color: theme.secondaryTextColor,
               ),
             ),
             if (actionButtonText != null && onActionPressed != null) ...[

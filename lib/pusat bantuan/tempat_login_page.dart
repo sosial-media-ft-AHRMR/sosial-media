@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/location_picker_page.dart';
 
@@ -38,19 +39,17 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+    final Color cardBg = theme.cardBackgroundColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.22, 0.5],
-          ),
+        decoration: BoxDecoration(
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           bottom: false,
@@ -68,9 +67,9 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -83,7 +82,7 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                       ),
                     ),
                   ],
@@ -103,7 +102,9 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: isDark
+                            ? const Color(0xFFC7E39F)
+                            : QcumberColors.primaryGreen,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -112,15 +113,17 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: cardBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: const Color(0xFFC7E39F),
+                          color: isDark
+                              ? const Color(0xFF536744)
+                              : const Color(0xFFC7E39F),
                           width: 1.5,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
+                            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -132,12 +135,12 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                             width: 42,
                             height: 42,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF0F6EC),
+                              color: theme.softSurfaceColor,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.phone_android_rounded,
-                              color: QcumberColors.primaryGreen,
+                              color: fgColor,
                               size: 24,
                             ),
                           ),
@@ -153,7 +156,7 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                                       style: GoogleFonts.poppins(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
-                                        color: QcumberColors.darkGreen,
+                                        color: fgColor,
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -183,10 +186,10 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                                       _openLocationInMaps('Jakarta, Indonesia'),
                                   child: Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.location_on_outlined,
                                         size: 14,
-                                        color: QcumberColors.primaryGreen,
+                                        color: subColor,
                                       ),
                                       const SizedBox(width: 4),
                                       Flexible(
@@ -194,7 +197,7 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                                           'Jakarta, Indonesia • Sekarang',
                                           style: GoogleFonts.poppins(
                                             fontSize: 12,
-                                            color: QcumberColors.primaryGreen,
+                                            color: subColor,
                                             decoration: TextDecoration.underline,
                                           ),
                                         ),
@@ -215,7 +218,9 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: isDark
+                            ? const Color(0xFFC7E39F)
+                            : QcumberColors.primaryGreen,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -227,15 +232,19 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: cardBg,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF32402C)
+                                : const Color(0xFFE2E8F0),
+                          ),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               dev['icon'] as IconData,
-                              color: QcumberColors.sageText,
+                              color: subColor,
                               size: 26,
                             ),
                             const SizedBox(width: 14),
@@ -248,7 +257,7 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
-                                      color: QcumberColors.darkGreen,
+                                      color: fgColor,
                                     ),
                                   ),
                                   GestureDetector(
@@ -257,10 +266,10 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.location_on_outlined,
                                           size: 14,
-                                          color: QcumberColors.primaryGreen,
+                                          color: subColor,
                                         ),
                                         const SizedBox(width: 4),
                                         Flexible(
@@ -268,7 +277,7 @@ class _TempatLoginHelpPageState extends State<TempatLoginHelpPage> {
                                             '${dev['location']} • ${dev['lastActive']}',
                                             style: GoogleFonts.poppins(
                                               fontSize: 12,
-                                              color: QcumberColors.primaryGreen,
+                                              color: subColor,
                                               decoration:
                                                   TextDecoration.underline,
                                             ),

@@ -62,15 +62,15 @@ class QcumberColors {
   );
 
   /// Gradien Resmi Mode Gelap (Dark Mode) dari Figma "mode gelap.png"
-  /// Diekstrak presisi: #81A66B (atas) -> #536744 (tengah) -> #25281E (bawah)
+  /// Gradasi hijau gelap (#48663C) ke hitam kehijauan (#0F140D) agar teks hijau cerah terbaca jelas
   static const LinearGradient darkModeGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0.0, 0.45, 1.0],
+    stops: [0.0, 0.42, 1.0],
     colors: [
-      Color(0xFF81A66B),
-      Color(0xFF536744),
-      Color(0xFF25281E),
+      Color(0xFF48663C),
+      Color(0xFF283920),
+      Color(0xFF0F140D),
     ],
   );
 

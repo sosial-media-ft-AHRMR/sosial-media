@@ -69,32 +69,24 @@ class _MasukkanKataSandiDuaLangkahPageState
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : _primaryGreen;
-    final bodyColor = isDark ? Colors.white70 : _subtitleGreen;
-    final fieldFill = isDark ? const Color(0xFF2D3326) : _fieldFillColor;
-    final borderColor = isDark ? QcumberColors.lightSage : _primaryGreen;
-    final hintColor = isDark ? Colors.white54 : _hintTextColor;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
+    final bodyColor = isDark ? theme.secondaryTextColor : _subtitleGreen;
+    final fieldFill = isDark ? const Color(0xFF181E15) : _fieldFillColor;
+    final borderColor = isDark ? const Color(0xFF82A86C) : _primaryGreen;
+    final hintColor = isDark
+        ? theme.secondaryTextColor.withValues(alpha: 0.72)
+        : _hintTextColor;
     final accentLink = isDark ? QcumberColors.limeGreen : _primaryGreen;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
-          gradient: isDark
-              ? QcumberColors.darkModeGradient
-              : const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFCFDEC7),
-                    Color(0xFFF7FAF5),
-                    Colors.white,
-                  ],
-                  stops: [0.0, 0.20, 0.50],
-                ),
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -174,7 +166,7 @@ class _MasukkanKataSandiDuaLangkahPageState
                     style: GoogleFonts.poppins(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white : _primaryGreen,
+                      color: titleColor,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Masukan kata sandi',

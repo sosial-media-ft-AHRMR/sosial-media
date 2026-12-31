@@ -11,34 +11,21 @@ class AturVerifikasiDuaLangkahPage extends StatelessWidget {
   const AturVerifikasiDuaLangkahPage({super.key});
 
   static const Color _primaryGreen = Color(0xFF165540);
-  static const Color _subtitleGreen = Color(0xFF4A6B5D);
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : _primaryGreen;
-    final bodyColor = isDark ? Colors.white70 : _subtitleGreen;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
+    final bodyColor = theme.secondaryTextColor;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
-          gradient: isDark
-              ? QcumberColors.darkModeGradient
-              : const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xFFCFDEC7),
-                      Color(0xFFF7FAF5),
-                      Colors.white,
-                    ],
-                    stops: [0.0, 0.20, 0.50],
-                  ),
-                ).gradient,
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           child: Column(

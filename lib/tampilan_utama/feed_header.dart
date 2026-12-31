@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../firebase/notification_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
-import '../theme/qcumber_colors.dart';
 
 /// Widget Header Qcumber Sesuai 99% dengan Figma feed_preview.png
 /// - Ikon menu drawer: 3 garis horizontal hijau tua (#165540) presisi
@@ -20,8 +19,9 @@ class FeedHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final headerTextColor = isDark ? Colors.white : QcumberColors.primaryGreen;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final headerTextColor = theme.primaryTextColor;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -74,7 +74,7 @@ class FeedHeader extends StatelessWidget {
                           width: 28,
                           height: 28,
                           fit: BoxFit.contain,
-                          color: isDark ? Colors.white : null,
+                          color: isDark ? theme.primaryTextColor : null,
                           errorBuilder: (context, error, stackTrace) => Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,

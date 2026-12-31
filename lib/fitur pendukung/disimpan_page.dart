@@ -24,10 +24,11 @@ class DisimpanPage extends StatefulWidget {
 class _DisimpanPageState extends State<DisimpanPage> {
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : QcumberColors.primaryGreen;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF22261C) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         decoration: BoxDecoration(
           gradient: ThemeController.instance.settingsGradient,
@@ -107,7 +108,7 @@ class _DisimpanPageState extends State<DisimpanPage> {
                           style: GoogleFonts.poppins(
                             fontSize: 14,
                             color: isDark
-                                ? Colors.white70
+                                ? theme.secondaryTextColor
                                 : QcumberColors.sageText,
                           ),
                         ),

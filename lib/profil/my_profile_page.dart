@@ -373,7 +373,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       child: Container(
                         decoration: BoxDecoration(
                           color: isDark
-                              ? const Color(0xFF25281E)
+                              ? const Color(0xFF141B11)
                               : const Color(0xFFE5EFE2),
                           borderRadius: const BorderRadius.only(
                             topLeft: Radius.circular(32),
@@ -433,7 +433,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                             style: GoogleFonts.poppins(
                               fontSize: 26,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF165540),
+                              color: ThemeController.instance.primaryTextColor,
                               height: 1.1,
                             ),
                             maxLines: 1,
@@ -445,7 +445,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.w400,
-                              color: const Color(0xFF165540),
+                              color: ThemeController.instance.secondaryTextColor,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -463,7 +463,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 padding: const EdgeInsets.symmetric(horizontal: 20.0),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF25281E)
+                      ? const Color(0xFF141B11)
                       : const Color(0xFFE5EFE2),
                 ),
                 child: Column(
@@ -477,7 +477,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w400,
-                        color: const Color(0xFF165540),
+                        color: ThemeController.instance.secondaryTextColor,
                         height: 1.4,
                       ),
                     ),
@@ -488,7 +488,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                     RichText(
                       text: TextSpan(
                         style: GoogleFonts.poppins(
-                          color: const Color(0xFF165540),
+                          color: ThemeController.instance.primaryTextColor,
                           fontSize: 14,
                         ),
                         children: [
@@ -533,7 +533,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                 color: Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: const Color(0xFF165540),
+                                  color: ThemeController.instance.primaryTextColor,
                                   width: 1.5,
                                 ),
                               ),
@@ -543,7 +543,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF165540),
+                                    color: ThemeController.instance.primaryTextColor,
                                   ),
                                 ),
                               ),
@@ -563,7 +563,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                 color: Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: const Color(0xFF165540),
+                                  color: ThemeController.instance.primaryTextColor,
                                   width: 1.5,
                                 ),
                               ),
@@ -573,7 +573,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                   style: GoogleFonts.poppins(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF165540),
+                                    color: ThemeController.instance.primaryTextColor,
                                   ),
                                 ),
                               ),
@@ -632,9 +632,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                               textAlign: TextAlign.center,
                               style: GoogleFonts.poppins(
                                 fontSize: 13,
-                                color: isDark
-                                    ? Colors.white70
-                                    : const Color(0xFF536947),
+                                color: ThemeController.instance.secondaryTextColor,
                               ),
                             ),
                           ],

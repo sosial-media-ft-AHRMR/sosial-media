@@ -115,18 +115,21 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF22261C) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: Container(
         decoration: BoxDecoration(
-          gradient: ThemeController.instance.settingsGradient,
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           child: Column(
             children: [
               // 1. Top Bar Header
-              _buildTopBar(),
+              _buildTopBar(fgColor),
 
               // 2. Formulir Scrollable
               Expanded(
@@ -138,8 +141,8 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
                     children: [
                       const SizedBox(height: 16),
 
-                      // Card Banner Informasi Peringatan (Hijau Sage #7E9F88)
-                      _buildInfoBanner(),
+                      // Card Banner Informasi Peringatan
+                      _buildInfoBanner(isDark),
 
                       const SizedBox(height: 28),
 
@@ -180,7 +183,9 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
                             child: ElevatedButton(
                               onPressed: _savePassword,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: QcumberColors.primaryGreen,
+                                backgroundColor: isDark
+                                    ? const Color(0xFF2B6F56)
+                                    : QcumberColors.primaryGreen,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: const StadiumBorder(),
@@ -211,16 +216,16 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
   }
 
   /// Top Bar Header dengan Tombol Kembali '<' dan Judul 'Ubah Kata Sandi'
-  Widget _buildTopBar() {
+  Widget _buildTopBar(Color fgColor) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
       child: Row(
         children: [
           IconButton(
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(
+            icon: Icon(
               Icons.arrow_back_ios_new_rounded,
-              color: QcumberColors.primaryGreen,
+              color: fgColor,
               size: 22,
             ),
             padding: EdgeInsets.zero,
@@ -232,7 +237,7 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
             style: GoogleFonts.poppins(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: QcumberColors.primaryGreen,
+              color: fgColor,
             ),
           ),
         ],
@@ -240,21 +245,22 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
     );
   }
 
-  /// Banner Informasi Peringatan (#7E9F88) Sesuai Figma Ubah sandi-1.png
-  Widget _buildInfoBanner() {
+  /// Banner Informasi Peringatan
+  Widget _buildInfoBanner(bool isDark) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
       decoration: BoxDecoration(
-        color: const Color(0xFF7E9F88),
+        color: isDark ? const Color(0xFF23301E) : const Color(0xFF7E9F88),
         borderRadius: BorderRadius.circular(12),
+        border: isDark ? Border.all(color: const Color(0xFF536744)) : null,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const Icon(
+          Icon(
             Icons.error_outline_rounded,
-            color: Color(0xFF165540),
+            color: isDark ? const Color(0xFFC7E39F) : const Color(0xFF165540),
             size: 24,
           ),
           const SizedBox(width: 12),
@@ -264,7 +270,9 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
               style: GoogleFonts.poppins(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w400,
-                color: const Color(0xFF223428),
+                color: isDark
+                    ? const Color(0xFFD9F3BC)
+                    : const Color(0xFF223428),
                 height: 1.35,
               ),
             ),
@@ -274,12 +282,16 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
     );
   }
 
-  /// Kolom Input Form dengan Latar #E9F1E4 dan Border #165540
+  /// Kolom Input Form
   Widget _buildField({
     required String label,
     required TextEditingController controller,
     String? hintText,
   }) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -288,7 +300,7 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
           style: GoogleFonts.poppins(
             fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: QcumberColors.primaryGreen,
+            color: fgColor,
           ),
         ),
         const SizedBox(height: 8),
@@ -296,10 +308,12 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
           width: double.infinity,
           height: 48,
           decoration: BoxDecoration(
-            color: const Color(0xFFE9F1E4),
+            color: isDark ? const Color(0xFF181E15) : const Color(0xFFE9F1E4),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: QcumberColors.primaryGreen,
+              color: isDark
+                  ? const Color(0xFF82A86C)
+                  : QcumberColors.primaryGreen,
               width: 1.2,
             ),
           ),
@@ -309,14 +323,14 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
             controller: controller,
             style: GoogleFonts.poppins(
               fontSize: 14,
-              color: QcumberColors.primaryGreen,
+              color: fgColor,
               fontWeight: FontWeight.w500,
             ),
             decoration: InputDecoration(
               hintText: hintText,
               hintStyle: GoogleFonts.poppins(
                 fontSize: 13,
-                color: const Color(0xFF7D9B71),
+                color: subColor.withValues(alpha: 0.75),
                 fontWeight: FontWeight.w400,
               ),
               border: InputBorder.none,

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../theme/qcumber_colors.dart';
+import '../mode_gelap_terang/theme_controller.dart';
 import 'membuat_postingan.dart';
 import 'membuat_story.dart';
 
@@ -131,12 +131,18 @@ class _NewSlicePageState extends State<NewSlicePage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color softBtnBg = theme.softSurfaceColor;
+    final Color fgColor = theme.primaryTextColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: QcumberColors.pageBackgroundGradient,
+        decoration: BoxDecoration(
+          gradient: theme.pageGradient,
         ),
         child: SafeArea(
           bottom: false,
@@ -160,12 +166,12 @@ class _NewSlicePageState extends State<NewSlicePage> {
                             width: 42,
                             height: 42,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDEEBCE),
+                              color: softBtnBg,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.close_rounded,
-                              color: Color(0xFF165540),
+                              color: fgColor,
                               size: 22,
                             ),
                           ),
@@ -177,7 +183,7 @@ class _NewSlicePageState extends State<NewSlicePage> {
                           style: GoogleFonts.poppins(
                             fontSize: 24,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF165540),
+                            color: fgColor,
                             shadows: [
                               Shadow(
                                 color: Colors.black.withValues(alpha: 0.12),
@@ -195,12 +201,12 @@ class _NewSlicePageState extends State<NewSlicePage> {
                             width: 42,
                             height: 42,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDEEBCE),
+                              color: softBtnBg,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.arrow_forward_ios_rounded,
-                              color: Color(0xFF165540),
+                              color: fgColor,
                               size: 18,
                             ),
                           ),
@@ -221,10 +227,12 @@ class _NewSlicePageState extends State<NewSlicePage> {
                         width: double.infinity,
                         height: 190,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDEEBCE),
+                          color: softBtnBg,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFFB5D4A2),
+                            color: isDark
+                                ? const Color(0xFF536744)
+                                : const Color(0xFFB5D4A2),
                             width: 1.5,
                           ),
                         ),
@@ -290,9 +298,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
                   Expanded(
                     child: Container(
                       width: double.infinity,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.vertical(
+                      decoration: BoxDecoration(
+                        color: theme.cardBackgroundColor,
+                        borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(24),
                         ),
                       ),
@@ -311,13 +319,13 @@ class _NewSlicePageState extends State<NewSlicePage> {
                                       style: GoogleFonts.poppins(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF165540),
+                                        color: fgColor,
                                       ),
                                     ),
                                     const SizedBox(width: 4),
-                                    const Icon(
+                                    Icon(
                                       Icons.arrow_drop_down_rounded,
-                                      color: Color(0xFF165540),
+                                      color: fgColor,
                                       size: 24,
                                     ),
                                   ],
@@ -332,19 +340,21 @@ class _NewSlicePageState extends State<NewSlicePage> {
                                       vertical: 6,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFDEEBCE),
+                                      color: softBtnBg,
                                       borderRadius: BorderRadius.circular(16),
                                       border: Border.all(
-                                        color: const Color(0xFFB5D4A2),
+                                        color: isDark
+                                            ? const Color(0xFF536744)
+                                            : const Color(0xFFB5D4A2),
                                       ),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.photo_library_outlined,
                                           size: 16,
-                                          color: Color(0xFF165540),
+                                          color: fgColor,
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
@@ -352,7 +362,7 @@ class _NewSlicePageState extends State<NewSlicePage> {
                                           style: GoogleFonts.poppins(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF165540),
+                                            color: fgColor,
                                           ),
                                         ),
                                       ],
@@ -454,11 +464,14 @@ class _NewSlicePageState extends State<NewSlicePage> {
                   child: Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFA5C996).withValues(alpha: 0.95),
+                      color: (isDark
+                              ? const Color(0xFF283322)
+                              : const Color(0xFFA5C996))
+                          .withValues(alpha: 0.95),
                       borderRadius: BorderRadius.circular(30),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.12),
+                          color: Colors.black.withValues(alpha: 0.16),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -480,7 +493,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
                             ),
                             decoration: BoxDecoration(
                               color: _selectedMode == 'cerita'
-                                  ? const Color(0xFFDEEBCE)
+                                  ? (isDark
+                                      ? const Color(0xFF81A66B)
+                                      : const Color(0xFFDEEBCE))
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(24),
                               boxShadow: _selectedMode == 'cerita'
@@ -500,7 +515,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
                                 fontWeight: _selectedMode == 'cerita'
                                     ? FontWeight.w700
                                     : FontWeight.w500,
-                                color: const Color(0xFF165540),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF165540),
                               ),
                             ),
                           ),
@@ -519,7 +536,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
                             ),
                             decoration: BoxDecoration(
                               color: _selectedMode == 'postingan'
-                                  ? const Color(0xFFDEEBCE)
+                                  ? (isDark
+                                      ? const Color(0xFF81A66B)
+                                      : const Color(0xFFDEEBCE))
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(24),
                               boxShadow: _selectedMode == 'postingan'
@@ -539,7 +558,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
                                 fontWeight: _selectedMode == 'postingan'
                                     ? FontWeight.w700
                                     : FontWeight.w500,
-                                color: const Color(0xFF165540),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF165540),
                               ),
                             ),
                           ),

@@ -74,9 +74,9 @@ class FloatingBottomNav extends StatelessWidget {
 
   Widget _buildNavAssetItem({required int index, required String assetPath}) {
     final bool isActive = currentIndex == index;
-    final bool isDark = ThemeController.instance.isDarkMode;
-    final Color activeColor =
-        isDark ? Colors.white : QcumberColors.primaryGreen;
+    final theme = ThemeController.instance;
+    final bool isDark = theme.isDarkMode;
+    final Color activeColor = theme.primaryTextColor;
     final Color inactiveColor =
         isDark ? const Color(0xFF9AB88C) : QcumberColors.lightSage;
 

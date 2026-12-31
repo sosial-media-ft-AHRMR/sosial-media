@@ -214,15 +214,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
       );
     }
 
-    final isDark = ThemeController.instance.isDarkMode;
-    final primaryText = isDark ? Colors.white : const Color(0xFF165540);
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final primaryText = theme.primaryTextColor;
+    final subText = theme.secondaryTextColor;
     final secondaryText =
         isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
     final topPadding = MediaQuery.of(context).padding.top;
     final backBtnTop = topPadding > 0 ? topPadding + 6 : 32.0;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
+      backgroundColor: isDark ? const Color(0xFF0F140D) : Colors.white,
       body: SizedBox(
         width: double.infinity,
         height: double.infinity,
@@ -360,9 +362,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.w400,
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF165540),
+                              color: subText,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -407,7 +407,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       style: GoogleFonts.poppins(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w400,
-                        color: isDark ? Colors.white70 : const Color(0xFF165540),
+                        color: subText,
                         height: 1.35,
                       ),
                     ),
@@ -565,9 +565,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             style: GoogleFonts.poppins(
                               fontSize: 19,
                               fontWeight: FontWeight.w400,
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF165540),
+                              color: subText,
                               letterSpacing: 0.1,
                             ),
                           ),

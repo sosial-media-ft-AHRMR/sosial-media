@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 import 'akun_privat_page.dart';
 import 'diblokir_page.dart';
@@ -16,19 +17,15 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.22, 0.5],
-          ),
+        decoration: BoxDecoration(
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           bottom: false,
@@ -46,9 +43,9 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -61,7 +58,7 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
                       style: GoogleFonts.poppins(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                       ),
                     ),
                   ],
@@ -174,6 +171,7 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
   }
 
   Widget _buildSectionHeader(String title) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Padding(
       padding: const EdgeInsets.only(top: 10.0, bottom: 8.0),
       child: Text(
@@ -181,7 +179,7 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
         style: GoogleFonts.poppins(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: QcumberColors.primaryGreen,
+          color: isDark ? const Color(0xFFC7E39F) : QcumberColors.primaryGreen,
         ),
       ),
     );
@@ -192,6 +190,8 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
     required String title,
     required VoidCallback onTap,
   }) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -202,7 +202,7 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
             Icon(
               icon,
               size: 22,
-              color: QcumberColors.primaryGreen,
+              color: theme.primaryTextColor,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -211,14 +211,16 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
                 style: GoogleFonts.poppins(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: QcumberColors.darkGreen,
+                  color: theme.primaryTextColor,
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.arrow_forward_ios_rounded,
               size: 16,
-              color: QcumberColors.cucumberGreen,
+              color: isDark
+                  ? const Color(0xFFAED09B)
+                  : QcumberColors.cucumberGreen,
             ),
           ],
         ),
@@ -227,7 +229,11 @@ class PrivasiKeamananHelpPage extends StatelessWidget {
   }
 
   Widget _buildDivider() {
-    return const Divider(height: 1, thickness: 0.7, color: Color(0xFFE2E8F0));
+    return Divider(
+      height: 1,
+      thickness: 0.7,
+      color: ThemeController.instance.dividerColor,
+    );
   }
 }
 

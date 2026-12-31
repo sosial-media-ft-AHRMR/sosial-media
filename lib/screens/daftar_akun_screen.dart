@@ -126,8 +126,9 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final titleColor = isDark ? Colors.white : const Color(0xFF165540);
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final titleColor = theme.primaryTextColor;
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -299,7 +300,8 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
     bool obscureText = false,
     TextInputType keyboardType = TextInputType.text,
   }) {
-    final isDark = ThemeController.instance.isDarkMode;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -308,17 +310,17 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: isDark ? Colors.white : const Color(0xFF1E293B),
+            color: isDark ? theme.primaryTextColor : const Color(0xFF1E293B),
           ),
         ),
         const SizedBox(height: 6),
         Container(
           height: 48,
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF2D3326) : Colors.white,
+            color: isDark ? const Color(0xFF181E15) : Colors.white,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isDark ? QcumberColors.lightSage : const Color(0xFF85A498),
+              color: isDark ? const Color(0xFF82A86C) : const Color(0xFF85A498),
               width: 1.0,
             ),
           ),
@@ -330,13 +332,15 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
             keyboardType: keyboardType,
             style: TextStyle(
               fontSize: 14,
-              color: isDark ? Colors.white : const Color(0xFF1E293B),
+              color: isDark ? theme.primaryTextColor : const Color(0xFF1E293B),
             ),
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: TextStyle(
                 fontSize: 14,
-                color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+                color: isDark
+                    ? theme.secondaryTextColor.withValues(alpha: 0.72)
+                    : const Color(0xFF94A3B8),
               ),
               border: InputBorder.none,
               isDense: true,

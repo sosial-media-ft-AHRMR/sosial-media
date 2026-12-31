@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../models/post_item.dart';
-import '../theme/qcumber_colors.dart';
 import '../widgets/location_picker_page.dart';
 
 /// Halaman Buat Postingan Baru Sesuai 100% dengan Figma Create Post.png
@@ -62,9 +62,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
   }
 
   Future<void> _pickAdditionalPhoto() async {
+    final theme = ThemeController.instance;
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: theme.cardBackgroundColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -79,13 +80,19 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 style: GoogleFonts.poppins(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: const Color(0xFF165540),
+                  color: theme.primaryTextColor,
                 ),
               ),
               const SizedBox(height: 16),
               ListTile(
-                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF165540)),
-                title: Text('Kamera', style: GoogleFonts.poppins(fontSize: 14)),
+                leading: Icon(Icons.camera_alt_outlined, color: theme.primaryTextColor),
+                title: Text(
+                  'Kamera',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: theme.primaryTextColor,
+                  ),
+                ),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final photo = await _picker.pickImage(source: ImageSource.camera);
@@ -95,8 +102,14 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF165540)),
-                title: Text('Galeri HP', style: GoogleFonts.poppins(fontSize: 14)),
+                leading: Icon(Icons.photo_library_outlined, color: theme.primaryTextColor),
+                title: Text(
+                  'Galeri HP',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: theme.primaryTextColor,
+                  ),
+                ),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final photo = await _picker.pickImage(source: ImageSource.gallery);
@@ -178,12 +191,19 @@ class _CreatePostPageState extends State<CreatePostPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color softBtnBg = theme.softSurfaceColor;
+    final Color dividerCol = theme.dividerColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: QcumberColors.pageBackgroundGradient,
+        decoration: BoxDecoration(
+          gradient: theme.pageGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -202,12 +222,12 @@ class _CreatePostPageState extends State<CreatePostPage> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDEEBCE),
+                          color: softBtnBg,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.arrow_back_ios_new_rounded,
-                          color: Color(0xFF165540),
+                          color: fgColor,
                           size: 18,
                         ),
                       ),
@@ -218,7 +238,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
-                        color: const Color(0xFF165540),
+                        color: fgColor,
                         letterSpacing: -0.5,
                       ),
                     ),
@@ -250,7 +270,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                                     width: 320,
                                     height: 210,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFDEEBCE),
+                                      color: softBtnBg,
                                       borderRadius: BorderRadius.circular(22),
                                       boxShadow: [
                                         BoxShadow(
@@ -274,19 +294,20 @@ class _CreatePostPageState extends State<CreatePostPage> {
                                 width: 80,
                                 height: 210,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFDEEBCE)
-                                      .withValues(alpha: 0.7),
+                                  color: softBtnBg.withValues(alpha: 0.8),
                                   borderRadius: BorderRadius.circular(22),
                                   border: Border.all(
-                                    color: const Color(0xFFB5D4A2),
+                                    color: isDark
+                                        ? const Color(0xFF536744)
+                                        : const Color(0xFFB5D4A2),
                                     width: 1.5,
                                   ),
                                 ),
-                                child: const Center(
+                                child: Center(
                                   child: Icon(
                                     Icons.add_photo_alternate_outlined,
                                     size: 32,
-                                    color: Color(0xFF165540),
+                                    color: fgColor,
                                   ),
                                 ),
                               ),
@@ -303,14 +324,14 @@ class _CreatePostPageState extends State<CreatePostPage> {
                         maxLines: 3,
                         style: GoogleFonts.poppins(
                           fontSize: 15,
-                          color: const Color(0xFF165540),
+                          color: fgColor,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Tambahkan caption...',
                           hintStyle: GoogleFonts.poppins(
                             fontSize: 14.5,
-                            color: const Color(0xFF536947)
-                                .withValues(alpha: 0.8),
+                            color: theme.secondaryTextColor
+                                .withValues(alpha: 0.85),
                           ),
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.zero,
@@ -351,15 +372,15 @@ class _CreatePostPageState extends State<CreatePostPage> {
                       ),
 
                       const SizedBox(height: 16),
-                      const Divider(color: Color(0xFFCFDFCA), thickness: 1),
+                      Divider(color: dividerCol, thickness: 1),
                       const SizedBox(height: 12),
 
                       // Bagian Pemilihan Lokasi
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.location_on_outlined,
-                            color: Color(0xFF165540),
+                            color: fgColor,
                             size: 24,
                           ),
                           const SizedBox(width: 8),
@@ -371,7 +392,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                                 style: GoogleFonts.poppins(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF165540),
+                                  color: fgColor,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -387,11 +408,11 @@ class _CreatePostPageState extends State<CreatePostPage> {
                                   _selectedLongitude = null;
                                 });
                               },
-                              child: const Padding(
-                                padding: EdgeInsets.only(right: 8.0),
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 8.0),
                                 child: Icon(
                                   Icons.close_rounded,
-                                  color: Color(0xFF536947),
+                                  color: theme.secondaryTextColor,
                                   size: 18,
                                 ),
                               ),
@@ -459,7 +480,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? const Color(0xFF165540)
-                                      : const Color(0xFFDEEBCE),
+                                      : softBtnBg,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Center(
@@ -470,9 +491,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                                       fontWeight: isSelected
                                           ? FontWeight.w600
                                           : FontWeight.w400,
-                                      color: isSelected
-                                          ? Colors.white
-                                          : const Color(0xFF165540),
+                                      color: isSelected ? Colors.white : fgColor,
                                     ),
                                   ),
                                 ),
@@ -483,7 +502,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                       ),
 
                       const SizedBox(height: 16),
-                      const Divider(color: Color(0xFFCFDFCA), thickness: 1),
+                      Divider(color: dividerCol, thickness: 1),
                       const SizedBox(height: 8),
 
                       // Toggle 1: Nonaktifkan komentar
@@ -492,9 +511,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
                         children: [
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.speaker_notes_off_outlined,
-                                color: Color(0xFF165540),
+                                color: fgColor,
                                 size: 22,
                               ),
                               const SizedBox(width: 10),
@@ -503,7 +522,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                                 style: GoogleFonts.poppins(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF165540),
+                                  color: fgColor,
                                 ),
                               ),
                             ],
@@ -527,9 +546,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
                             children: [
                               Transform.rotate(
                                 angle: -0.4,
-                                child: const Icon(
+                                child: Icon(
                                   Icons.send_outlined,
-                                  color: Color(0xFF165540),
+                                  color: fgColor,
                                   size: 22,
                                 ),
                               ),
@@ -539,7 +558,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                                 style: GoogleFonts.poppins(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w500,
-                                  color: const Color(0xFF165540),
+                                  color: fgColor,
                                 ),
                               ),
                             ],
@@ -567,8 +586,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
                               child: ElevatedButton(
                                 onPressed: _resetForm,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFDEEBCE),
-                                  foregroundColor: const Color(0xFF165540),
+                                  backgroundColor: softBtnBg,
+                                  foregroundColor: fgColor,
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(14),
@@ -649,13 +668,14 @@ class _CreatePostPageState extends State<CreatePostPage> {
     required String label,
     required VoidCallback onTap,
   }) {
+    final theme = ThemeController.instance;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 44,
         height: 38,
         decoration: BoxDecoration(
-          color: const Color(0xFFDEEBCE),
+          color: theme.softSurfaceColor,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Center(
@@ -664,7 +684,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
             style: GoogleFonts.poppins(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: const Color(0xFF165540),
+              color: theme.primaryTextColor,
             ),
           ),
         ),

@@ -416,7 +416,7 @@ class _PostCardState extends State<PostCard> {
               fontSize: 13,
               fontWeight: FontWeight.w400,
               color: ThemeController.instance.isDarkMode
-                  ? const Color(0xFFC7E39F)
+                  ? ThemeController.instance.secondaryTextColor
                   : QcumberColors.sageText,
             ),
           ),
@@ -527,7 +527,7 @@ class _PostCardState extends State<PostCard> {
             fontSize: 13,
             fontWeight: FontWeight.w400,
             color: ThemeController.instance.isDarkMode
-                ? const Color(0xFFE5EFE2)
+                ? ThemeController.instance.primaryTextColor
                 : QcumberColors.sageText,
             height: 1.35,
           ),

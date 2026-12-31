@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Bantuan & Form Verifikasi Kata Sandi Qcumber
@@ -54,19 +55,17 @@ class _VerifikasiKataSandiHelpPageState
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+    final Color cardBg = theme.cardBackgroundColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.22, 0.5],
-          ),
+        decoration: BoxDecoration(
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           bottom: false,
@@ -84,9 +83,9 @@ class _VerifikasiKataSandiHelpPageState
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -99,7 +98,7 @@ class _VerifikasiKataSandiHelpPageState
                       style: GoogleFonts.poppins(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                       ),
                     ),
                   ],
@@ -119,7 +118,7 @@ class _VerifikasiKataSandiHelpPageState
                       style: GoogleFonts.poppins(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.darkGreen,
+                        color: fgColor,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -127,7 +126,7 @@ class _VerifikasiKataSandiHelpPageState
                       'Untuk alasan keamanan, masukkan kata sandi akun Qcumber Anda saat ini untuk melanjutkan.',
                       style: GoogleFonts.poppins(
                         fontSize: 13,
-                        color: QcumberColors.sageText,
+                        color: subColor,
                         height: 1.5,
                       ),
                     ),
@@ -137,15 +136,17 @@ class _VerifikasiKataSandiHelpPageState
                     // Input Field Kata Sandi dengan Toggle Open/Closed Eyes
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: cardBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: const Color(0xFFC7E39F),
+                          color: isDark
+                              ? const Color(0xFF536744)
+                              : const Color(0xFFC7E39F),
                           width: 1.5,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.03),
+                            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -156,17 +157,20 @@ class _VerifikasiKataSandiHelpPageState
                         obscureText: _obscureText,
                         style: GoogleFonts.poppins(
                           fontSize: 14,
-                          color: QcumberColors.darkGreen,
+                          color: fgColor,
                         ),
                         decoration: InputDecoration(
                           hintText: 'Kata Sandi',
                           hintStyle: GoogleFonts.poppins(
                             fontSize: 13,
-                            color: const Color(0xFF9E9E9E),
+                            color: isDark
+                                ? ThemeController.instance.secondaryTextColor
+                                    .withValues(alpha: 0.72)
+                                : const Color(0xFF9E9E9E),
                           ),
-                          prefixIcon: const Icon(
+                          prefixIcon: Icon(
                             Icons.lock_rounded,
-                            color: QcumberColors.primaryGreen,
+                            color: fgColor,
                             size: 22,
                           ),
                           suffixIcon: IconButton(
@@ -174,7 +178,7 @@ class _VerifikasiKataSandiHelpPageState
                               _obscureText
                                   ? Icons.visibility_off_rounded
                                   : Icons.visibility_rounded,
-                              color: QcumberColors.primaryGreen,
+                              color: fgColor,
                               size: 22,
                             ),
                             onPressed: () {
@@ -214,7 +218,9 @@ class _VerifikasiKataSandiHelpPageState
                           style: GoogleFonts.poppins(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: QcumberColors.primaryGreen,
+                            color: isDark
+                                ? const Color(0xFFC7E39F)
+                                : QcumberColors.primaryGreen,
                           ),
                         ),
                       ),

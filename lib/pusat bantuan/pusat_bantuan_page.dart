@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 import '../laporkan_masalah/laporkan_masalah_page.dart';
 import 'akun_privat_page.dart';
@@ -32,19 +33,17 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
+    final Color subColor = theme.secondaryTextColor;
+    final Color cardBg = theme.cardBackgroundColor;
+
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFCFDEC7),
-              Color(0xFFF7FAF5),
-              Colors.white,
-            ],
-            stops: [0.0, 0.22, 0.5],
-          ),
+        decoration: BoxDecoration(
+          gradient: theme.settingsGradient,
         ),
         child: SafeArea(
           bottom: false,
@@ -62,9 +61,9 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_ios_new_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                         size: 22,
                       ),
                       onPressed: () => Navigator.pop(context),
@@ -77,7 +76,7 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                       ),
                     ),
                   ],
@@ -93,15 +92,17 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                 child: Container(
                   height: 46,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: cardBg,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: const Color(0xFFC7E39F),
+                      color: isDark
+                          ? const Color(0xFF536744)
+                          : const Color(0xFFC7E39F),
                       width: 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
+                        color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -116,25 +117,25 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                     },
                     style: GoogleFonts.poppins(
                       fontSize: 14,
-                      color: QcumberColors.darkGreen,
+                      color: fgColor,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Cari topik atau bantuan...',
                       hintStyle: GoogleFonts.poppins(
                         fontSize: 13,
-                        color: QcumberColors.sageText.withValues(alpha: 0.7),
+                        color: subColor.withValues(alpha: 0.75),
                       ),
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.search_rounded,
-                        color: QcumberColors.primaryGreen,
+                        color: fgColor,
                         size: 22,
                       ),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.close_rounded,
                                 size: 18,
-                                color: QcumberColors.sageText,
+                                color: subColor,
                               ),
                               onPressed: () {
                                 _searchController.clear();
@@ -325,12 +326,13 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
   }
 
   Widget _buildSectionTitle(String title) {
+    final isDark = ThemeController.instance.isDarkMode;
     return Text(
       title,
       style: GoogleFonts.poppins(
         fontSize: 15,
         fontWeight: FontWeight.w600,
-        color: QcumberColors.primaryGreen,
+        color: isDark ? const Color(0xFFC7E39F) : QcumberColors.primaryGreen,
       ),
     );
   }
@@ -347,10 +349,13 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
       return const SizedBox.shrink();
     }
 
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 10.0),
       child: Material(
-        color: Colors.white,
+        color: theme.cardBackgroundColor,
         borderRadius: BorderRadius.circular(16),
         elevation: 0.5,
         child: InkWell(
@@ -367,12 +372,12 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0F6EC),
+                    color: theme.softSurfaceColor,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     icon,
-                    color: QcumberColors.primaryGreen,
+                    color: theme.primaryTextColor,
                     size: 22,
                   ),
                 ),
@@ -386,7 +391,7 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: QcumberColors.darkGreen,
+                          color: theme.primaryTextColor,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -395,15 +400,17 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w400,
-                          color: QcumberColors.sageText,
+                          color: theme.secondaryTextColor,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_ios_rounded,
-                  color: QcumberColors.cucumberGreen,
+                  color: isDark
+                      ? const Color(0xFFAED09B)
+                      : QcumberColors.cucumberGreen,
                   size: 16,
                 ),
               ],
@@ -421,8 +428,10 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
     required String actionText,
     required VoidCallback onTap,
   }) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
     return Material(
-      color: const Color(0xFFF0F6EC),
+      color: isDark ? const Color(0xFF1E261A) : const Color(0xFFF0F6EC),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -434,7 +443,7 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
             children: [
               Icon(
                 icon,
-                color: QcumberColors.primaryGreen,
+                color: theme.primaryTextColor,
                 size: 28,
               ),
               const SizedBox(width: 14),
@@ -447,7 +456,7 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: QcumberColors.primaryGreen,
+                        color: theme.primaryTextColor,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -455,7 +464,7 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                       subtitle,
                       style: GoogleFonts.poppins(
                         fontSize: 11,
-                        color: QcumberColors.sageText,
+                        color: theme.secondaryTextColor,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -464,7 +473,9 @@ class _PusatBantuanPageState extends State<PusatBantuanPage> {
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: QcumberColors.primaryGreen,
+                        color: isDark
+                            ? const Color(0xFFC7E39F)
+                            : QcumberColors.primaryGreen,
                         decoration: TextDecoration.underline,
                       ),
                     ),

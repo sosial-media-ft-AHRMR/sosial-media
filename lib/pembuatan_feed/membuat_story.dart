@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../mode_gelap_terang/theme_controller.dart';
 import '../models/story_item.dart';
 
 /// Halaman Pratinjau Cerita (Story) Sesuai 100% dengan Figma New Post.png
@@ -21,6 +22,12 @@ class StoryPreviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color barBg = isDark ? const Color(0xFF181E15) : Colors.white;
+    final Color cancelBg = theme.softSurfaceColor;
+    final Color fgColor = theme.primaryTextColor;
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -40,7 +47,7 @@ class StoryPreviewPage extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDEEBCE).withValues(alpha: 0.9),
+                  color: cancelBg.withValues(alpha: 0.92),
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
@@ -50,9 +57,9 @@ class StoryPreviewPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.arrow_back_ios_new_rounded,
-                  color: Color(0xFF165540),
+                  color: fgColor,
                   size: 18,
                 ),
               ),
@@ -71,9 +78,9 @@ class StoryPreviewPage extends StatelessWidget {
                 20,
                 MediaQuery.of(context).padding.bottom + 14,
               ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(
+              decoration: BoxDecoration(
+                color: barBg,
+                borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(24),
                 ),
               ),
@@ -86,8 +93,8 @@ class StoryPreviewPage extends StatelessWidget {
                       child: ElevatedButton(
                         onPressed: () => Navigator.pop(context),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFDEEBCE),
-                          foregroundColor: const Color(0xFF165540),
+                          backgroundColor: cancelBg,
+                          foregroundColor: fgColor,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(22),

@@ -121,9 +121,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   void _showImageSourceSheet({required bool isCover}) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final bgColor = isDark ? const Color(0xFF25281E) : const Color(0xFFE9F1E4);
-    final textColor = isDark ? Colors.white : const Color(0xFF165540);
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final bgColor = isDark ? const Color(0xFF181E15) : const Color(0xFFE9F1E4);
+    final textColor = theme.primaryTextColor;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -240,6 +241,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
     int maxLines = 1,
     TextInputType keyboardType = TextInputType.text,
   }) {
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final Color fgColor = theme.primaryTextColor;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -248,16 +252,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
           style: GoogleFonts.poppins(
             fontSize: 16.5,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF165540),
+            color: fgColor,
           ),
         ),
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFE5EFE2),
+            color: isDark ? const Color(0xFF181E15) : const Color(0xFFE5EFE2),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: const Color(0xFF165540),
+              color: isDark ? const Color(0xFF82A86C) : const Color(0xFF165540),
               width: 1.2,
             ),
           ),
@@ -277,7 +281,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF165540),
+                    color: fgColor,
                   ),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
@@ -288,10 +292,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
               ),
               Padding(
                 padding: EdgeInsets.only(top: maxLines > 1 ? 2.0 : 0),
-                child: const Icon(
+                child: Icon(
                   Icons.edit_outlined,
                   size: 19,
-                  color: Color(0xFF165540),
+                  color: fgColor,
                 ),
               ),
             ],
@@ -496,7 +500,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               // 2. Konten Formulir Edit Profil (Nama, Username, Biografi sesuai Figma)
               Container(
                 width: double.infinity,
-                color: isDark ? const Color(0xFF25281E) : Colors.white,
+                color: isDark ? const Color(0xFF0F140D) : Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,

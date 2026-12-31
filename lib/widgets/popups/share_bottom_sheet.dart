@@ -103,15 +103,16 @@ class ShareBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final bgColor = isDark ? const Color(0xFF25281E) : const Color(0xFFE9F1E4);
-    final primaryText = isDark ? Colors.white : QcumberColors.primaryGreen;
-    final subText = isDark ? Colors.white70 : QcumberColors.sageText;
+    final theme = ThemeController.instance;
+    final isDark = theme.isDarkMode;
+    final bgColor = isDark ? const Color(0xFF181E15) : const Color(0xFFE9F1E4);
+    final primaryText = theme.primaryTextColor;
+    final subText = theme.secondaryTextColor;
     final dividerColor =
-        isDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFD0DFC9);
-    final chipBg = isDark ? const Color(0xFF2D3326) : Colors.white;
+        isDark ? theme.dividerColor : const Color(0xFFD0DFC9);
+    final chipBg = isDark ? const Color(0xFF232C1F) : Colors.white;
     final chipBorder = isDark
-        ? QcumberColors.lightSage.withValues(alpha: 0.35)
+        ? const Color(0xFF82A86C).withValues(alpha: 0.45)
         : const Color(0xFFD0DFC9);
     final effectiveUrl = _resolvedShareUrl;
     final effectiveTitle = title ??
@@ -412,7 +413,7 @@ class ShareBottomSheet extends StatelessWidget {
     required String label,
     required VoidCallback onTap,
   }) {
-    final textColor = isDark ? Colors.white : QcumberColors.primaryGreen;
+    final textColor = ThemeController.instance.primaryTextColor;
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -422,7 +423,7 @@ class ShareBottomSheet extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF2D3326) : Colors.white,
+              color: isDark ? const Color(0xFF232C1F) : Colors.white,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
