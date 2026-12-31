@@ -8,15 +8,17 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Kredensial database sesuai standar proyek Qcumber (XAMPP MySQL)
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'db_qcumber');
+// Kredensial database (mendukung environment variable saat hosting, fallback XAMPP lokal)
+define('DB_HOST', getenv('QCUMBER_DB_HOST') ?: 'localhost');
+define('DB_USER', getenv('QCUMBER_DB_USER') ?: 'root');
+define('DB_PASS', getenv('QCUMBER_DB_PASS') !== false ? getenv('QCUMBER_DB_PASS') : '');
+define('DB_NAME', getenv('QCUMBER_DB_NAME') ?: 'db_qcumber');
 
-// Kredensial default akun Admin Web
-define('ADMIN_USERNAME', 'admin');
-define('ADMIN_PASSWORD', 'admin123');
+// Kredensial akun Admin Web
+// CATATAN KEAMANAN: Fallback 'admin' / 'admin123' hanya untuk demo lokal XAMPP.
+// Saat di-hosting, wajib set environment variable QCUMBER_ADMIN_USER & QCUMBER_ADMIN_PASS.
+define('ADMIN_USERNAME', getenv('QCUMBER_ADMIN_USER') ?: 'admin');
+define('ADMIN_PASSWORD', getenv('QCUMBER_ADMIN_PASS') ?: 'admin123');
 
 // Gunakan error mode terkontrol agar halaman admin tetap menampilkan pesan yang jelas
 // jika service MySQL belum dijalankan atau database db_qcumber belum dibuat.
