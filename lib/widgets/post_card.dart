@@ -512,6 +512,19 @@ class _PostCardState extends State<PostCard> {
   }
 
   Widget _buildAvatarImage(String path) {
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        final bytes = base64Decode(b64);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) =>
+              const Icon(Icons.account_circle, size: 34, color: Colors.white),
+        );
+      } catch (_) {}
+    }
     if (path.startsWith('http')) {
       return Image.network(
         path,

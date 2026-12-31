@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -261,6 +262,19 @@ class _MyProfilePageState extends State<MyProfilePage> {
   Widget _buildProfileImage(String path, {required Widget fallback}) {
     if (path.trim().isEmpty) {
       return fallback;
+    }
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
     }
     if (path.startsWith('http://') || path.startsWith('https://')) {
       return Image.network(

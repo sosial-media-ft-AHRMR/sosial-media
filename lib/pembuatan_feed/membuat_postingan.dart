@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -95,9 +96,20 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 ),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final photo = await _picker.pickImage(source: ImageSource.camera);
+                  final photo = await _picker.pickImage(
+                    source: ImageSource.camera,
+                    maxWidth: 1080,
+                    maxHeight: 1080,
+                    imageQuality: 65,
+                  );
                   if (photo != null) {
-                    setState(() => _photos.add(photo.path));
+                    final bytes = await photo.readAsBytes();
+                    final encoded = bytes.length <= 650 * 1024
+                        ? 'data:image/jpeg;base64,${base64Encode(bytes)}'
+                        : photo.path;
+                    if (mounted) {
+                      setState(() => _photos.add(encoded));
+                    }
                   }
                 },
               ),
@@ -112,9 +124,20 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 ),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final photo = await _picker.pickImage(source: ImageSource.gallery);
+                  final photo = await _picker.pickImage(
+                    source: ImageSource.gallery,
+                    maxWidth: 1080,
+                    maxHeight: 1080,
+                    imageQuality: 65,
+                  );
                   if (photo != null) {
-                    setState(() => _photos.add(photo.path));
+                    final bytes = await photo.readAsBytes();
+                    final encoded = bytes.length <= 650 * 1024
+                        ? 'data:image/jpeg;base64,${base64Encode(bytes)}'
+                        : photo.path;
+                    if (mounted) {
+                      setState(() => _photos.add(encoded));
+                    }
                   }
                 },
               ),
