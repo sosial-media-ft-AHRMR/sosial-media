@@ -376,7 +376,9 @@ class SocialService {
           targetId: targetUid,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[SocialService] Gagal kirim notif/aktivitas follow: $e');
+    }
 
     return isNowFollowing;
   }
@@ -500,11 +502,12 @@ class SocialService {
       }
     }
 
+    final sortedParticipants = [myUid, peerUid]..sort();
     final batch = _db.batch();
     batch.set(
       chatRef,
       {
-        'participants': [myUid, peerUid],
+        'participants': sortedParticipants,
         'participantInfo': {
           myUid: {
             'name': myName,
@@ -540,19 +543,23 @@ class SocialService {
 
     await batch.commit();
 
-    // Kirim notifikasi ke penerima & catat ke Aktivitas Saya
-    await NotificationService.instance.sendNotificationToUser(
-      targetUid: peerUid,
-      title: 'Pesan baru dari $myName',
-      body: previewText,
-      type: 'chat',
-      targetId: peerUid,
-    );
-    await NotificationService.instance.recordActivity(
-      title: 'Pesan ke $peerName',
-      body: previewText,
-      type: 'chat',
-      targetId: peerUid,
-    );
+    // Kirim notifikasi ke penerima & catat ke Aktivitas Saya (terpisah agar pesan tetap terkirim sukses)
+    try {
+      await NotificationService.instance.sendNotificationToUser(
+        targetUid: peerUid,
+        title: 'Pesan baru dari $myName',
+        body: previewText,
+        type: 'chat',
+        targetId: peerUid,
+      );
+      await NotificationService.instance.recordActivity(
+        title: 'Pesan ke $peerName',
+        body: previewText,
+        type: 'chat',
+        targetId: peerUid,
+      );
+    } catch (e) {
+      debugPrint('[SocialService] Gagal kirim notif/aktivitas chat: $e');
+    }
   }
 }

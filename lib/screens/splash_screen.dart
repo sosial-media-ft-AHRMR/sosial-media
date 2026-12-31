@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:sosial_media/firebase/notification_service.dart';
 import 'package:sosial_media/screens/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -31,6 +32,11 @@ class _SplashScreenState extends State<SplashScreen>
     );
 
     _fadeController.forward();
+
+    // Munculkan dialog izin notifikasi sistem HP saat aplikasi baru dibuka di splash screen
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationService.instance.requestNotificationPermission();
+    });
 
     // Otomatis pindah ke Halaman Login setelah 2.2 detik (sesuai prototipe Figma)
     _timer = Timer(const Duration(milliseconds: 2200), () {

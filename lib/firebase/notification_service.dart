@@ -99,10 +99,10 @@ class NotificationService extends ChangeNotifier {
 
   static const AndroidNotificationChannel _androidChannel =
       AndroidNotificationChannel(
-    'qcumber_push_channel',
+    'qcumber_push_channel_v2',
     'Qcumber Notifikasi',
     description: 'Notifikasi pesan, like, komentar, follow, dan panggilan dari Qcumber.',
-    importance: Importance.high,
+    importance: Importance.max,
     playSound: true,
     enableVibration: true,
   );
@@ -132,8 +132,8 @@ class NotificationService extends ChangeNotifier {
   int get unreadActivityCount =>
       _activities.where((item) => !item.isRead).length;
 
-  /// Badge lonceng menghitung gabungan Notifikasi + Aktivitas yang belum dibaca
-  int get unreadCount => unreadNotificationCount + unreadActivityCount;
+  /// Badge merah di ikon lonceng hanya menghitung Notifikasi dari orang lain yang belum dibaca.
+  int get unreadCount => unreadNotificationCount;
 
   /// Inisialisasi FCM, izin notifikasi, local notifications, dan listener Firestore per akun.
   Future<void> initialize() async {
@@ -655,10 +655,11 @@ class NotificationService extends ChangeNotifier {
             _androidChannel.id,
             _androidChannel.name,
             channelDescription: _androidChannel.description,
-            importance: Importance.high,
-            priority: Priority.high,
+            importance: Importance.max,
+            priority: Priority.max,
             playSound: true,
             enableVibration: true,
+            ticker: 'Qcumber',
             icon: '@mipmap/ic_launcher',
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../firebase/auth_service.dart';
@@ -327,8 +328,13 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
                         child: InkWell(
-                          onTap: () => NotificationService.instance
-                              .requestNotificationPermission(),
+                          onTap: () async {
+                            final granted = await NotificationService.instance
+                                .requestNotificationPermission();
+                            if (!granted) {
+                              await Geolocator.openAppSettings();
+                            }
+                          },
                           borderRadius: BorderRadius.circular(10),
                           child: Container(
                             width: double.infinity,
@@ -341,7 +347,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              'Izin notifikasi HP belum aktif. Ketuk di sini untuk mengaktifkan.',
+                              'Izin notifikasi HP belum aktif. Ketuk di sini untuk mengaktifkan / buka pengaturan aplikasi.',
                               style: GoogleFonts.poppins(
                                 fontSize: 12,
                                 color: isDark

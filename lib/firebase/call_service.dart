@@ -43,11 +43,12 @@ class CallService {
     final callRef = _db.collection('calls').doc();
     final roomId = '${chatId}_${DateTime.now().millisecondsSinceEpoch}';
     final roomUrl = buildRoomUrl(roomId: roomId, isVideo: isVideo);
+    final sortedParticipants = [myUid, peerUid]..sort();
 
     await callRef.set({
       'callerUid': myUid,
       'calleeUid': peerUid,
-      'participants': [myUid, peerUid],
+      'participants': sortedParticipants,
       'isVideo': isVideo,
       'roomUrl': roomUrl,
       'status': 'ringing',
@@ -60,29 +61,33 @@ class CallService {
             ? user.displayName!.trim()
             : 'Seseorang';
 
-    await SocialService.instance.sendMessage(
-      peerUid: peerUid,
-      peerName: peerName,
-      peerUsername: peerUsername,
-      peerPhotoUrl: peerPhotoUrl,
-      text: '$label\nGabung panggilan: $roomUrl',
-      type: 'text',
-    );
+    // Kirim tautan ke ruang chat & notifikasi secara non-blocking agar panggilan tetap berjalan
+    try {
+      await SocialService.instance.sendMessage(
+        peerUid: peerUid,
+        peerName: peerName,
+        peerUsername: peerUsername,
+        peerPhotoUrl: peerPhotoUrl,
+        text: '$label\nGabung panggilan: $roomUrl',
+        type: 'text',
+      );
+    } catch (_) {}
 
-    await NotificationService.instance.sendNotificationToUser(
-      targetUid: peerUid,
-      title: '$label dari $callerName',
-      body: 'Ketuk untuk membuka ruang chat dan bergabung ke panggilan.',
-      type: 'call',
-      targetId: myUid,
-    );
-
-    await NotificationService.instance.recordActivity(
-      title: '$label ke $peerName',
-      body: 'Memulai panggilan dengan $peerName.',
-      type: 'call',
-      targetId: peerUid,
-    );
+    try {
+      await NotificationService.instance.sendNotificationToUser(
+        targetUid: peerUid,
+        title: '$label dari $callerName',
+        body: 'Ketuk untuk membuka ruang chat dan bergabung ke panggilan.',
+        type: 'call',
+        targetId: myUid,
+      );
+      await NotificationService.instance.recordActivity(
+        title: '$label ke $peerName',
+        body: 'Memulai panggilan dengan $peerName.',
+        type: 'call',
+        targetId: peerUid,
+      );
+    } catch (_) {}
 
     return roomUrl;
   }

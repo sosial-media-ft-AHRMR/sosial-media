@@ -151,8 +151,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           _messages = mapped;
         });
         _scrollToBottom();
-      }, onError: (_) {});
-    } catch (_) {}
+      }, onError: (Object e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Gagal memuat pesan: $e',
+                style: const TextStyle(color: Colors.white),
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      });
+    } catch (e) {
+      debugPrint('[ChatRoomScreen] Gagal subscribe pesan: $e');
+    }
   }
 
   @override
