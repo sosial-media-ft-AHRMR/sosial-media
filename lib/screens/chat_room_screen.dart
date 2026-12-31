@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:sosial_media/firebase/notification_service.dart';
+import 'package:sosial_media/firebase/social_service.dart';
 import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/incoming_call_audio_screen.dart';
 import 'package:sosial_media/screens/incoming_call_video_screen.dart';
@@ -9,6 +12,7 @@ import 'package:sosial_media/widgets/location_picker_page.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
 import 'package:sosial_media/screens/kirim_gambar.dart';
 import 'package:sosial_media/widgets/popups/dokumen_gambar_sheet.dart';
+import 'package:sosial_media/widgets/user_avatar_image.dart';
 
 /// Model pesan dalam ruang percakapan
 class ChatMessage {
@@ -48,11 +52,15 @@ class ChatMessage {
 class ChatRoomScreen extends StatefulWidget {
   final String contactName;
   final String avatarAsset;
+  final String? peerUid;
+  final String peerUsername;
 
   const ChatRoomScreen({
     super.key,
     this.contactName = 'shawn',
     this.avatarAsset = 'assets/images/Shawn PP.jpg',
+    this.peerUid,
+    this.peerUsername = '',
   });
 
   @override
@@ -63,33 +71,91 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
-  // Daftar pesan percakapan asli sesuai desain Figma
+  // Daftar pesan percakapan
   late List<ChatMessage> _messages;
+  StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
+      _messagesSub;
+
+  bool get _isRealtimeChat {
+    final myUid = SocialService.instance.currentUid;
+    final peer = widget.peerUid;
+    return myUid != null &&
+        myUid.isNotEmpty &&
+        peer != null &&
+        peer.isNotEmpty &&
+        peer != myUid;
+  }
 
   @override
   void initState() {
     super.initState();
-    _messages = [
-      const ChatMessage(
-        text: 'Hai, Alex!',
-        isMe: false,
-        time: '01.00',
-      ),
-      const ChatMessage(
-        text: 'Halo, Shawn!',
-        isMe: true,
-        time: '01.01',
-      ),
-      const ChatMessage(
-        text: 'How are you?',
-        isMe: false,
-        time: '01.02',
-      ),
-    ];
+    if (_isRealtimeChat) {
+      _messages = [];
+      _subscribeMessages();
+    } else {
+      _messages = [
+        const ChatMessage(
+          text: 'Hai, Alex!',
+          isMe: false,
+          time: '01.00',
+        ),
+        const ChatMessage(
+          text: 'Halo, Shawn!',
+          isMe: true,
+          time: '01.01',
+        ),
+        const ChatMessage(
+          text: 'How are you?',
+          isMe: false,
+          time: '01.02',
+        ),
+      ];
+    }
+  }
+
+  void _subscribeMessages() {
+    final myUid = SocialService.instance.currentUid;
+    final peerUid = widget.peerUid;
+    if (myUid == null || peerUid == null) return;
+    final chatId = SocialService.buildChatId(myUid, peerUid);
+
+    try {
+      _messagesSub =
+          SocialService.instance.streamMessages(chatId).listen((docs) {
+        if (!mounted) return;
+        final mapped = docs.map((doc) {
+          final d = doc.data();
+          final senderUid = (d['senderUid'] ?? '').toString();
+          final rawTs = d['createdAt'];
+          String timeStr = '';
+          if (rawTs is Timestamp) {
+            final dt = rawTs.toDate();
+            timeStr =
+                '${dt.hour.toString().padLeft(2, '0')}.${dt.minute.toString().padLeft(2, '0')}';
+          }
+          return ChatMessage(
+            text: (d['text'] ?? '').toString(),
+            isMe: senderUid == myUid,
+            time: timeStr,
+            imageAsset: d['imageAsset']?.toString(),
+            fileName: d['fileName']?.toString(),
+            latitude: (d['latitude'] as num?)?.toDouble(),
+            longitude: (d['longitude'] as num?)?.toDouble(),
+            locationName: d['locationName']?.toString(),
+          );
+        }).toList();
+
+        setState(() {
+          _messages = mapped;
+        });
+        _scrollToBottom();
+      }, onError: (_) {});
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _messagesSub?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -124,20 +190,46 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     }
   }
 
-  void _sendMessage() {
+  Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
 
-    setState(() {
-      _messages.add(
-        ChatMessage(
+    _messageController.clear();
+
+    if (_isRealtimeChat) {
+      try {
+        await SocialService.instance.sendMessage(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
           text: text,
-          isMe: true,
-          time: TimeOfDay.now().format(context),
-        ),
-      );
-      _messageController.clear();
-    });
+          type: 'text',
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Gagal mengirim pesan. Cek koneksi atau aturan Firestore.',
+                style: TextStyle(color: Colors.white),
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } else {
+      setState(() {
+        _messages.add(
+          ChatMessage(
+            text: text,
+            isMe: true,
+            time: TimeOfDay.now().format(context),
+          ),
+        );
+      });
+    }
 
     NotificationService.instance.recordActivity(
       title: 'Pesan ke ${widget.contactName}',
@@ -149,7 +241,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   /// Mengirim foto langsung ke dalam percakapan (muncul gelembung gambar)
-  void _sendImage(String path, {String caption = ''}) {
+  Future<void> _sendImage(String path, {String caption = ''}) async {
+    if (_isRealtimeChat) {
+      try {
+        await SocialService.instance.sendMessage(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
+          text: caption,
+          type: 'image',
+          imageAsset: path,
+        );
+      } catch (_) {}
+      return;
+    }
+
     setState(() {
       _messages.add(
         ChatMessage(
@@ -165,7 +272,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   /// Mengirim file dokumen langsung ke dalam percakapan
-  void _sendFileMessage(String fileName) {
+  Future<void> _sendFileMessage(String fileName) async {
+    if (_isRealtimeChat) {
+      try {
+        await SocialService.instance.sendMessage(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
+          text: 'Mengirim file: $fileName',
+          type: 'file',
+          fileName: fileName,
+        );
+      } catch (_) {}
+      return;
+    }
+
     setState(() {
       _messages.add(
         ChatMessage(
@@ -203,6 +325,23 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final latitude = (result['latitude'] as num?)?.toDouble();
     final longitude = (result['longitude'] as num?)?.toDouble();
     if (latitude == null || longitude == null) return;
+
+    if (_isRealtimeChat) {
+      try {
+        await SocialService.instance.sendMessage(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
+          text: locationName,
+          type: 'location',
+          latitude: latitude,
+          longitude: longitude,
+          locationName: locationName,
+        );
+      } catch (_) {}
+      return;
+    }
 
     setState(() {
       _messages.add(
@@ -408,23 +547,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 ),
               ],
             ),
-            child: ClipOval(
-              child: Image.asset(
-                widget.avatarAsset,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    color: isDark
-                        ? const Color(0xFF394631)
-                        : const Color(0xFFD8E4D5),
-                    child: Icon(
-                      Icons.person,
-                      color: headerColor,
-                      size: 28,
-                    ),
-                  );
-                },
-              ),
+            child: UserAvatarImage(
+              imageUrl: widget.avatarAsset,
+              size: 48,
+              backgroundColor:
+                  isDark ? const Color(0xFF394631) : const Color(0xFFD8E4D5),
+              iconColor: headerColor,
+              iconSize: 28,
             ),
           ),
           const SizedBox(width: 14),

@@ -1,23 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/social_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../models/post_item.dart';
+import '../screens/chat_room_screen.dart';
 import '../theme/qcumber_colors.dart';
 import '../widgets/popups/share_bottom_sheet.dart';
 import '../widgets/post_card.dart';
+import '../widgets/user_avatar_image.dart';
 
-/// Halaman Profil Pengguna Sesuai 99% dengan Desain Figma User Profil.png & Component 7.png
-/// - Cover Banner mentimun khas Qcumber (assets/feed/qcumber_cover.png)
-/// - Tombol kembali (<) di dalam kotak hijau pastel (#9BBA7A / #A5C284) berukuran 44x44 dengan sudut melengkung 12px
-/// - Kartu profil dengan sudut lengkung di kanan & kiri atas (Radius.circular(30)) dan gradasi lembut sage ke putih
-/// - Avatar bulat diameter 130px dengan border putih solid 4px di kiri, bertumpuk di antara cover dan card
-/// - Nama "Qcumber" (bold 32px, #165540) dan Handle "@qcumber" (18px, #165540) di samping avatar
-/// - Bio "Lorem ipsum dolor sit amet, consectetur adipiscing elit." (#165540)
-/// - Statistik "20RB Pengikut  0 Diikuti" (#165540)
-/// - Tombol interaktif "Ikuti" / "Diikuti" sesuai 100% dengan Figma Component 7.png (tinggi 34px, radius 8px)
-/// - Tombol "Bagikan Profil" (outline hijau tua #165540, tinggi 34px, radius 8px)
-/// - Empty state "Tidak ada postingan" (#165540, 19px) tepat di bagian tengah bawah layar
+/// Halaman Profil Pengguna
+/// - Mendukung akun asli Cloud Firestore (Follow/Unfollow atomik real-time, jumlah pengikut live, & tombol Kirim Pesan)
+/// - Tetap mendukung tampilan profil contoh Figma saat tidak memiliki `uid`.
 class UserProfilePage extends StatefulWidget {
   final Map<String, dynamic>? creatorData;
   final bool showBackButton;
@@ -34,35 +31,121 @@ class UserProfilePage extends StatefulWidget {
 
 class _UserProfilePageState extends State<UserProfilePage> {
   late bool _isFollowing;
+  bool _isPendingFollow = false;
+  AppUserProfile? _liveProfile;
+
+  StreamSubscription<AppUserProfile?>? _profileSub;
+  StreamSubscription<bool>? _followSub;
+
+  String get _peerUid => (widget.creatorData?['uid'] ?? '').toString().trim();
+  bool get _isRealUser =>
+      widget.creatorData?['isRealUser'] == true && _peerUid.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     _isFollowing = widget.creatorData?['isFollowing'] ?? false;
+    _subscribeLive();
   }
 
-  void _toggleFollow() {
-    setState(() {
-      _isFollowing = !_isFollowing;
-    });
+  void _subscribeLive() {
+    if (!_isRealUser) return;
+    try {
+      _profileSub =
+          SocialService.instance.streamUserProfile(_peerUid).listen((profile) {
+        if (mounted && profile != null) {
+          setState(() => _liveProfile = profile);
+        }
+      }, onError: (_) {});
 
-    final name = widget.creatorData?['username'] ?? 'Qcumber';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _isFollowing
-              ? 'Sekarang Anda mengikuti $name'
-              : 'Berhenti mengikuti $name',
-          style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+      final myUid = SocialService.instance.currentUid;
+      if (myUid != null && myUid.isNotEmpty && myUid != _peerUid) {
+        _followSub = SocialService.instance
+            .streamIsFollowing(myUid: myUid, targetUid: _peerUid)
+            .listen((following) {
+          if (mounted) {
+            setState(() => _isFollowing = following);
+          }
+        }, onError: (_) {});
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _profileSub?.cancel();
+    _followSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _toggleFollow() async {
+    final name = _liveProfile?.name ?? widget.creatorData?['username'] ?? 'Qcumber';
+
+    if (!_isRealUser) {
+      setState(() => _isFollowing = !_isFollowing);
+      _showSnack(_isFollowing
+          ? 'Sekarang Anda mengikuti $name'
+          : 'Berhenti mengikuti $name');
+      return;
+    }
+
+    final myUid = SocialService.instance.currentUid;
+    if (myUid == null || myUid.isEmpty) {
+      _showSnack('Silakan login terlebih dahulu.', isError: true);
+      return;
+    }
+    if (myUid == _peerUid || _isPendingFollow) return;
+
+    setState(() => _isPendingFollow = true);
+    try {
+      final nowFollowing = await SocialService.instance.toggleFollow(
+        myUid: myUid,
+        targetUid: _peerUid,
+      );
+      if (mounted) {
+        setState(() => _isFollowing = nowFollowing);
+        _showSnack(nowFollowing
+            ? 'Sekarang Anda mengikuti $name'
+            : 'Berhenti mengikuti $name');
+      }
+    } catch (_) {
+      if (mounted) {
+        _showSnack('Gagal memperbarui status follow. Cek koneksi / aturan Firestore.',
+            isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isPendingFollow = false);
+      }
+    }
+  }
+
+  void _openChat() {
+    final data = widget.creatorData ?? {};
+    final username = _liveProfile?.name ?? (data['username'] ?? 'Teman').toString();
+    final handle = _liveProfile?.username ?? (data['handle'] ?? '').toString();
+    final avatarUrl =
+        _liveProfile?.photoUrl ?? (data['avatarUrl'] ?? '').toString();
+    final myUid = SocialService.instance.currentUid;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatRoomScreen(
+          contactName: username,
+          avatarAsset: avatarUrl,
+          peerUid: (_isRealUser && myUid != null && _peerUid != myUid)
+              ? _peerUid
+              : null,
+          peerUsername: handle,
         ),
-        backgroundColor: const Color(0xFF165540),
-        duration: const Duration(seconds: 1),
       ),
     );
   }
 
   void _shareProfile() {
-    final handle = widget.creatorData?['handle'] ?? '@qcumber';
+    final handle =
+        _liveProfile?.username ?? widget.creatorData?['handle'] ?? '@qcumber';
     showShareBottomSheet(
       context,
       title: 'Bagikan profil $handle',
@@ -72,21 +155,46 @@ class _UserProfilePageState extends State<UserProfilePage> {
     );
   }
 
+  void _showSnack(String text, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          text,
+          style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+        ),
+        backgroundColor:
+            isError ? Colors.red.shade700 : const Color(0xFF165540),
+        duration: const Duration(milliseconds: 1400),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.creatorData ?? {};
-    final String username = data['username'] ?? 'Qcumber';
-    final String handle = data['handle'] ?? '@qcumber';
-    final String bio = data['bio'] ??
-        'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
-    final String avatarUrl =
-        data['avatarUrl'] ?? 'assets/feed/avatar_qcumber.jpg';
-    final String coverUrl =
-        data['coverUrl'] ?? 'assets/feed/qcumber_cover.png';
-    final String followers = data['followers'] ?? '20RB';
-    final String following = data['following'] ?? '0';
+    final String username =
+        _liveProfile?.name ?? (data['username'] ?? 'Qcumber').toString();
+    final String handle =
+        _liveProfile?.username ?? (data['handle'] ?? '@qcumber').toString();
+    final String bio = _liveProfile?.bio ??
+        (data['bio'] ??
+                'Lorem ipsum dolor sit amet, consectetur adipiscing elit.')
+            .toString();
+    final String avatarUrl = _liveProfile?.photoUrl ??
+        (data['avatarUrl'] ?? 'assets/feed/avatar_qcumber.jpg').toString();
+    final String coverUrl = (_liveProfile?.coverUrl.isNotEmpty == true)
+        ? _liveProfile!.coverUrl
+        : (data['coverUrl'] ?? 'assets/feed/qcumber_cover.png').toString();
+    final String followers = _liveProfile != null
+        ? '${_liveProfile!.followersCount}'
+        : (data['followers'] ?? '20RB').toString();
+    final String following = _liveProfile != null
+        ? '${_liveProfile!.followingCount}'
+        : (data['following'] ?? '0').toString();
 
-    // Daftar postingan jika akun kreator memiliki feed
+    final myUid = SocialService.instance.currentUid;
+    final bool isSelf = _isRealUser && myUid != null && _peerUid == myUid;
+
     final List<PostItem> posts = [];
     final String? postImageUrl = data['postImageUrl'];
     if (postImageUrl != null && postImageUrl.isNotEmpty) {
@@ -108,7 +216,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
     final isDark = ThemeController.instance.isDarkMode;
     final primaryText = isDark ? Colors.white : const Color(0xFF165540);
-    final secondaryText = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
+    final secondaryText =
+        isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
     final topPadding = MediaQuery.of(context).padding.top;
     final backBtnTop = topPadding > 0 ? topPadding + 6 : 32.0;
 
@@ -122,13 +231,12 @@ class _UserProfilePageState extends State<UserProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Header Banner & Identitas Stack (Sesuai 99% User Profil.png)
+              // 1. Header Banner & Identitas Stack
               SizedBox(
                 height: 275,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    // Gambar Sampul / Banner Kulit Mentimun (Tinggi 184px sesuai frame Figma)
                     Positioned(
                       top: 0,
                       left: 0,
@@ -142,8 +250,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         ),
                       ),
                     ),
-
-                    // Tombol Kembali (<) Sesuai Figma: Kotak hijau pastel 44x44 px (X=20, Y=32)
                     if (widget.showBackButton)
                       Positioned(
                         top: backBtnTop,
@@ -170,8 +276,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
                           ),
                         ),
                       ),
-
-                    // Latar Belakang Kartu Lengkung Mulai di Y = 175
                     Positioned(
                       top: 175,
                       left: 0,
@@ -199,8 +303,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         ),
                       ),
                     ),
-
-                    // Avatar Bulat Berborder Putih Solid 4px (Diameter 130px, X=24, Y=138)
                     Positioned(
                       top: 138,
                       left: 24,
@@ -210,7 +312,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: isDark ? const Color(0xFF2D3326) : Colors.white,
+                            color:
+                                isDark ? const Color(0xFF2D3326) : Colors.white,
                             width: 4,
                           ),
                           boxShadow: [
@@ -221,27 +324,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             ),
                           ],
                         ),
-                        child: ClipOval(
-                          child: Image.asset(
-                            avatarUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                              color: isDark
-                                  ? const Color(0xFF394631)
-                                  : const Color(0xFFDEEBCE),
-                              child: Icon(
-                                Icons.person,
-                                size: 60,
-                                color: primaryText,
-                              ),
-                            ),
-                          ),
+                        child: UserAvatarImage(
+                          imageUrl: avatarUrl,
+                          size: 122,
+                          backgroundColor: isDark
+                              ? const Color(0xFF394631)
+                              : const Color(0xFFDEEBCE),
+                          iconColor: primaryText,
+                          iconSize: 60,
                         ),
                       ),
                     ),
-
-                    // Nama Akun & Handle di Samping Kanan Avatar
                     Positioned(
                       top: 195,
                       left: 172,
@@ -252,7 +345,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                           Text(
                             username,
                             style: GoogleFonts.poppins(
-                              fontSize: 32,
+                              fontSize: 28,
                               fontWeight: FontWeight.w700,
                               color: primaryText,
                               letterSpacing: -0.5,
@@ -265,7 +358,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                           Text(
                             handle,
                             style: GoogleFonts.poppins(
-                              fontSize: 18,
+                              fontSize: 16,
                               fontWeight: FontWeight.w400,
                               color: isDark
                                   ? Colors.white70
@@ -281,7 +374,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                 ),
               ),
 
-              // 2. Konten Profil Lanjutan (menyambung mulus tanpa garis horizontal)
+              // 2. Konten Profil Lanjutan
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
@@ -309,8 +402,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 18),
-
-                    // Bio Profil (Sesuai User Profil.png)
                     Text(
                       bio,
                       style: GoogleFonts.poppins(
@@ -320,15 +411,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         height: 1.35,
                       ),
                     ),
-
                     const SizedBox(height: 12),
-
-                    // Statistik: "20RB Pengikut  0 Diikuti"
                     RichText(
                       text: TextSpan(
-                        style: GoogleFonts.poppins(
-                          color: primaryText,
-                        ),
+                        style: GoogleFonts.poppins(color: primaryText),
                         children: [
                           TextSpan(
                             text: followers,
@@ -361,53 +447,90 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         ],
                       ),
                     ),
-
                     const SizedBox(height: 18),
 
-                    // 3. Tombol Aksi: "Ikuti" (Component 7.png) dan "Bagikan Profil"
+                    // 3. Tombol Aksi: Ikuti / Diikuti, Kirim Pesan, & Bagikan Profil
                     Row(
                       children: [
-                        // Tombol Ikuti / Diikuti (Toggle Interaktif Sesuai Component 7)
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: _toggleFollow,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: _isFollowing
-                                    ? Colors.transparent
-                                    : const Color(0xFF165540),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: secondaryText,
-                                  width: 1.2,
+                        if (!isSelf) ...[
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: _isPendingFollow ? null : _toggleFollow,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: _isFollowing
+                                      ? Colors.transparent
+                                      : const Color(0xFF165540),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: secondaryText,
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: _isPendingFollow
+                                      ? SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: _isFollowing
+                                                ? secondaryText
+                                                : Colors.white,
+                                          ),
+                                        )
+                                      : Text(
+                                          _isFollowing ? 'Diikuti' : 'Ikuti',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: _isFollowing
+                                                ? secondaryText
+                                                : Colors.white,
+                                          ),
+                                        ),
                                 ),
                               ),
-                              child: Center(
-                                child: Text(
-                                  _isFollowing ? 'Diikuti' : 'Ikuti',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: _isFollowing
-                                        ? secondaryText
-                                        : Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: _openChat,
+                              child: Container(
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? const Color(0xFF394631)
+                                      : const Color(0xFFE2EDE0),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: secondaryText,
+                                    width: 1.2,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Pesan',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: secondaryText,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-
-                        const SizedBox(width: 12),
-
-                        // Tombol Bagikan Profil (Outline Hijau Tua / Lime)
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(
                           child: GestureDetector(
                             onTap: _shareProfile,
                             child: Container(
-                              height: 34,
+                              height: 36,
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
@@ -418,9 +541,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
                               ),
                               child: Center(
                                 child: Text(
-                                  'Bagikan Profil',
+                                  'Bagikan',
                                   style: GoogleFonts.poppins(
-                                    fontSize: 14.5,
+                                    fontSize: 13.5,
                                     fontWeight: FontWeight.w500,
                                     color: secondaryText,
                                   ),
@@ -432,7 +555,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       ],
                     ),
 
-                    // 4. Area Feed / Empty State "Tidak ada postingan"
                     if (posts.isEmpty)
                       Container(
                         width: double.infinity,
