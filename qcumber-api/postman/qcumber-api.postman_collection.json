@@ -1,0 +1,178 @@
+{
+  "info": {
+    "_postman_id": "qcumber-api-mysqli-v1",
+    "name": "Qcumber REST API (mysqli)",
+    "description": "Koleksi pengujian seluruh endpoint REST API PHP (mysqli) untuk aplikasi sosial media Qcumber — Anggota 2 (Maulida).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost/qcumber-api", "type": "string" },
+    { "key": "testUid", "value": "uid_maulida_test", "type": "string" },
+    { "key": "postId", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check (index.php)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/index.php", "host": ["{{baseUrl}}"], "path": ["index.php"] }
+      }
+    },
+    {
+      "name": "02. Auth Sync (Simpan/Update User)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"uid\": \"{{testUid}}\",\n  \"name\": \"Maulida\",\n  \"username\": \"maulida\",\n  \"email\": \"maulida@qcumber.app\",\n  \"photo_url\": \"assets/feed/alexumber_avatar.jpg\",\n  \"bio\": \"Backend & Database Engineer Qcumber\",\n  \"fcm_token\": \"sample_fcm_token_123\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/auth_sync.php", "host": ["{{baseUrl}}"], "path": ["auth_sync.php"] }
+      }
+    },
+    {
+      "name": "03. Get User Profile",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/user_get.php?uid={{testUid}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["user_get.php"],
+          "query": [{ "key": "uid", "value": "{{testUid}}" }]
+        }
+      }
+    },
+    {
+      "name": "04. Update User Profile",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"uid\": \"{{testUid}}\",\n  \"name\": \"Maulida Putri\",\n  \"username\": \"maulida.dev\",\n  \"bio\": \"Update bio dari REST API mysqli\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/user_update.php", "host": ["{{baseUrl}}"], "path": ["user_update.php"] }
+      }
+    },
+    {
+      "name": "05. Get Posts (Feed)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/posts_get.php?current_uid={{testUid}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["posts_get.php"],
+          "query": [{ "key": "current_uid", "value": "{{testUid}}" }]
+        }
+      }
+    },
+    {
+      "name": "06. Create Post (JSON + Lokasi Maps)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_uid\": \"{{testUid}}\",\n  \"caption\": \"Postingan uji coba dari Postman!\",\n  \"image_url\": \"assets/feed/post_bali.png\",\n  \"location_name\": \"Jakarta, Indonesia\",\n  \"latitude\": -6.2088,\n  \"longitude\": 106.8456\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/posts_create.php", "host": ["{{baseUrl}}"], "path": ["posts_create.php"] }
+      }
+    },
+    {
+      "name": "07. Create Post (Multipart Upload Gambar)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "user_uid", "value": "{{testUid}}", "type": "text" },
+            { "key": "caption", "value": "Upload foto asli via multipart", "type": "text" },
+            { "key": "location_name", "value": "Bandung, Indonesia", "type": "text" },
+            { "key": "latitude", "value": "-6.9175", "type": "text" },
+            { "key": "longitude", "value": "107.6191", "type": "text" },
+            { "key": "image", "type": "file", "src": "" }
+          ]
+        },
+        "url": { "raw": "{{baseUrl}}/posts_create.php", "host": ["{{baseUrl}}"], "path": ["posts_create.php"] }
+      }
+    },
+    {
+      "name": "08. Toggle Like",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"post_id\": 1,\n  \"user_uid\": \"{{testUid}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/like_toggle.php", "host": ["{{baseUrl}}"], "path": ["like_toggle.php"] }
+      }
+    },
+    {
+      "name": "09. Get Comments",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/comments_get.php?post_id={{postId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["comments_get.php"],
+          "query": [{ "key": "post_id", "value": "{{postId}}" }]
+        }
+      }
+    },
+    {
+      "name": "10. Create Comment",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"post_id\": 1,\n  \"user_uid\": \"{{testUid}}\",\n  \"comment_text\": \"Keren banget postingannya!\"\n}" },
+        "url": { "raw": "{{baseUrl}}/comments_create.php", "host": ["{{baseUrl}}"], "path": ["comments_create.php"] }
+      }
+    },
+    {
+      "name": "11. Get Stories (Slice Aktif)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/stories_get.php", "host": ["{{baseUrl}}"], "path": ["stories_get.php"] }
+      }
+    },
+    {
+      "name": "12. Create Story",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"user_uid\": \"{{testUid}}\",\n  \"image_url\": \"assets/feed/story_snow_bg.png\",\n  \"caption\": \"Slice baru hari ini\"\n}" },
+        "url": { "raw": "{{baseUrl}}/stories_create.php", "host": ["{{baseUrl}}"], "path": ["stories_create.php"] }
+      }
+    },
+    {
+      "name": "13. Create Report (Laporkan Masalah)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"user_uid\": \"{{testUid}}\",\n  \"category\": \"Chat & Notif\",\n  \"description\": \"Uji coba laporan masalah dari Postman.\"\n}" },
+        "url": { "raw": "{{baseUrl}}/report_create.php", "host": ["{{baseUrl}}"], "path": ["report_create.php"] }
+      }
+    },
+    {
+      "name": "14. Get Reports",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/reports_get.php", "host": ["{{baseUrl}}"], "path": ["reports_get.php"] }
+      }
+    },
+    {
+      "name": "15. Delete Post",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"post_id\": 999,\n  \"user_uid\": \"{{testUid}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/posts_delete.php", "host": ["{{baseUrl}}"], "path": ["posts_delete.php"] }
+      }
+    }
+  ]
+}

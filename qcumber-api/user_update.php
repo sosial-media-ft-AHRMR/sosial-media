@@ -1,0 +1,111 @@
+<?php
+/**
+ * POST / PUT /user_update.php
+ * Memperbarui profil pengguna (untuk halaman Edit Profil di Flutter).
+ */
+require_once __DIR__ . '/config/koneksi.php';
+require_once __DIR__ . '/config/helpers.php';
+
+require_method(['POST', 'PUT']);
+
+$input = get_request_data();
+$uid = nullable_string($input['uid'] ?? null);
+
+if ($uid === null) {
+    respond(false, 'Field uid wajib diisi.', null, 400);
+}
+
+$checkStmt = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
+mysqli_stmt_bind_param($checkStmt, 's', $uid);
+mysqli_stmt_execute($checkStmt);
+mysqli_stmt_store_result($checkStmt);
+if (mysqli_stmt_num_rows($checkStmt) === 0) {
+    mysqli_stmt_close($checkStmt);
+    respond(false, 'User tidak ditemukan. Lakukan auth_sync terlebih dahulu.', null, 404);
+}
+mysqli_stmt_close($checkStmt);
+
+$fields = [];
+$types = '';
+$params = [];
+
+if (array_key_exists('name', $input)) {
+    $name = nullable_string($input['name']);
+    if ($name !== null) {
+        $fields[] = 'name = ?';
+        $types .= 's';
+        $params[] = substr($name, 0, 100);
+    }
+}
+
+if (array_key_exists('username', $input)) {
+    $username = nullable_string($input['username']);
+    if ($username !== null) {
+        $fields[] = 'username = ?';
+        $types .= 's';
+        $params[] = substr($username, 0, 50);
+    }
+}
+
+if (array_key_exists('bio', $input)) {
+    $fields[] = 'bio = ?';
+    $types .= 's';
+    $params[] = nullable_string($input['bio']);
+}
+
+if (array_key_exists('fcm_token', $input)) {
+    $fields[] = 'fcm_token = ?';
+    $types .= 's';
+    $params[] = nullable_string($input['fcm_token']);
+}
+
+$upload = handle_image_upload('photo', 'avatar');
+if ($upload !== null) {
+    if (!$upload['ok']) {
+        respond(false, $upload['message'], null, 400);
+    }
+    $fields[] = 'photo_url = ?';
+    $types .= 's';
+    $params[] = $upload['path'];
+} elseif (array_key_exists('photo_url', $input)) {
+    $fields[] = 'photo_url = ?';
+    $types .= 's';
+    $params[] = nullable_string($input['photo_url']);
+}
+
+if (empty($fields)) {
+    respond(false, 'Tidak ada field profil yang diperbarui.', null, 400);
+}
+
+$types .= 's';
+$params[] = $uid;
+
+$sql = 'UPDATE users SET ' . implode(', ', $fields) . ' WHERE uid = ?';
+$stmt = mysqli_prepare($conn, $sql);
+if (!$stmt) {
+    respond(false, 'Gagal menyiapkan query update: ' . mysqli_error($conn), null, 500);
+}
+
+mysqli_stmt_bind_param($stmt, $types, ...$params);
+if (!mysqli_stmt_execute($stmt)) {
+    $err = mysqli_stmt_error($stmt);
+    mysqli_stmt_close($stmt);
+    respond(false, 'Gagal memperbarui profil user: ' . $err, null, 500);
+}
+mysqli_stmt_close($stmt);
+
+$getStmt = mysqli_prepare(
+    $conn,
+    'SELECT uid, name, username, email, photo_url, bio, fcm_token, created_at
+     FROM users WHERE uid = ? LIMIT 1'
+);
+mysqli_stmt_bind_param($getStmt, 's', $uid);
+mysqli_stmt_execute($getStmt);
+$user = mysqli_fetch_assoc(mysqli_stmt_get_result($getStmt));
+mysqli_stmt_close($getStmt);
+
+if ($user) {
+    $user['photo_url'] = resolve_media_url($user['photo_url']);
+}
+
+respond(true, 'Profil user berhasil diperbarui.', $user);

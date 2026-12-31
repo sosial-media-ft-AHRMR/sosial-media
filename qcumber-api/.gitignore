@@ -1,0 +1,12 @@
+# File konfigurasi / kredensial pribadi
+.env
+.env.*
+!.env.example
+
+# File gambar hasil upload lokal
+uploads/*
+!uploads/.gitkeep
+!uploads/.htaccess
+
+# Log lokal
+*.log
