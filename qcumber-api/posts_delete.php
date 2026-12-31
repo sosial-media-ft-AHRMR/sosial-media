@@ -1,7 +1,7 @@
 <?php
 /**
  * POST / DELETE /posts_delete.php
- * Menghapus postingan berdasarkan post_id (opsional validasi pemilik user_uid).
+ * Menghapus postingan berdasarkan post_id (wajib validasi pemilik user_uid).
  */
 require_once __DIR__ . '/config/koneksi.php';
 require_once __DIR__ . '/config/helpers.php';
@@ -16,6 +16,10 @@ if ($postId <= 0) {
     respond(false, 'Field post_id wajib diisi dengan angka valid.', null, 400);
 }
 
+if ($userUid === null) {
+    respond(false, 'Field user_uid wajib diisi untuk memverifikasi pemilik postingan.', null, 400);
+}
+
 $checkStmt = mysqli_prepare($conn, 'SELECT id, user_uid, image_url FROM posts WHERE id = ? LIMIT 1');
 mysqli_stmt_bind_param($checkStmt, 'i', $postId);
 mysqli_stmt_execute($checkStmt);
@@ -26,18 +30,23 @@ if (!$post) {
     respond(false, 'Postingan tidak ditemukan.', null, 404);
 }
 
-if ($userUid !== null && $post['user_uid'] !== $userUid) {
+if (!hash_equals((string)$post['user_uid'], $userUid)) {
     respond(false, 'Anda tidak memiliki izin menghapus postingan ini.', null, 403);
 }
 
-$delStmt = mysqli_prepare($conn, 'DELETE FROM posts WHERE id = ?');
-mysqli_stmt_bind_param($delStmt, 'i', $postId);
+$delStmt = mysqli_prepare($conn, 'DELETE FROM posts WHERE id = ? AND user_uid = ?');
+mysqli_stmt_bind_param($delStmt, 'is', $postId, $userUid);
 if (!mysqli_stmt_execute($delStmt)) {
     $err = mysqli_stmt_error($delStmt);
     mysqli_stmt_close($delStmt);
     respond(false, 'Gagal menghapus postingan: ' . $err, null, 500);
 }
+$affected = mysqli_stmt_affected_rows($delStmt);
 mysqli_stmt_close($delStmt);
+
+if ($affected === 0) {
+    respond(false, 'Postingan tidak dapat dihapus (sudah dihapus atau bukan milik Anda).', null, 403);
+}
 
 $imagePath = $post['image_url'] ?? '';
 if (is_string($imagePath) && str_starts_with($imagePath, 'uploads/')) {

@@ -5,13 +5,63 @@
  */
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
+
+// Catatan Keamanan CORS:
+// - Default '*' hanya ditujukan untuk pengembangan lokal (XAMPP / Emulator / Postman).
+// - Di produksi, batasi origin lewat environment variable ALLOWED_ORIGINS, mis.:
+//   ALLOWED_ORIGINS="https://app.qcumber.id,https://admin.qcumber.id"
+$allowedOriginsEnv = getenv('ALLOWED_ORIGINS');
+if ($allowedOriginsEnv !== false && trim($allowedOriginsEnv) !== '') {
+    $allowedOrigins = array_map('trim', explode(',', $allowedOriginsEnv));
+    $requestOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if ($requestOrigin !== '' && in_array($requestOrigin, $allowedOrigins, true)) {
+        header('Access-Control-Allow-Origin: ' . $requestOrigin);
+        header('Vary: Origin');
+    }
+} else {
+    header('Access-Control-Allow-Origin: *');
+}
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Token, X-Requested-With');
 
 if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
+}
+
+// Catatan Keamanan Validasi Token (Mutasi Data: POST / PUT / DELETE):
+// - Untuk keamanan produksi penuh, verifikasi Firebase ID Token
+//   (Authorization: Bearer <idToken>) di server agar user_uid tidak bisa dipalsukan klien.
+// - Sebagai pengamanan awal berbasis env, set API_TOKEN lalu kirim header
+//   "Authorization: Bearer <API_TOKEN>" atau "X-API-Token: <API_TOKEN>" pada request mutasi.
+//   Jika API_TOKEN belum diset (mode dev lokal), pengecekan ini dilewati agar tidak memutus alur tes.
+$apiToken = getenv('API_TOKEN');
+$requestMethod = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+if ($apiToken !== false && trim($apiToken) !== '' && in_array($requestMethod, ['POST', 'PUT', 'DELETE'], true)) {
+    $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+    if ($authHeader === '' && function_exists('getallheaders')) {
+        foreach (getallheaders() as $headerName => $headerValue) {
+            if (strcasecmp($headerName, 'Authorization') === 0) {
+                $authHeader = $headerValue;
+                break;
+            }
+        }
+    }
+
+    $providedToken = $_SERVER['HTTP_X_API_TOKEN'] ?? '';
+    if ($providedToken === '' && preg_match('/^Bearer\s+(.+)$/i', $authHeader, $matches)) {
+        $providedToken = trim($matches[1]);
+    }
+
+    if ($providedToken === '' || !hash_equals(trim($apiToken), $providedToken)) {
+        http_response_code(401);
+        echo json_encode([
+            'status' => false,
+            'message' => 'Token otorisasi tidak valid atau tidak ditemukan.',
+            'data' => null,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
 }
 
 if (!extension_loaded('mysqli')) {

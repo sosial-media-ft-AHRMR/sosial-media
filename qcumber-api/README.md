@@ -22,7 +22,7 @@ qcumber-api/
 ├── user_update.php        # POST: Edit profil user (name, username, bio, photo/photo_url)
 ├── posts_get.php          # GET : Daftar postingan (?current_uid=&user_uid=&limit=&offset=)
 ├── posts_create.php       # POST: Buat postingan (JSON atau multipart image + lokasi Maps)
-├── posts_delete.php       # POST/DELETE: Hapus postingan (post_id, opsional user_uid)
+├── posts_delete.php       # POST/DELETE: Hapus postingan (post_id, wajib user_uid)
 ├── like_toggle.php        # POST: Toggle like/unlike postingan
 ├── comments_get.php       # GET : Ambil komentar postingan (?post_id=)
 ├── comments_create.php    # POST: Tambah komentar baru
