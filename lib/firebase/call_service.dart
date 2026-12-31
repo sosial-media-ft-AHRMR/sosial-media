@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'notification_service.dart';
 import 'social_service.dart';
 
 /// Service panggilan suara/video real-time berbasis sinyal Cloud Firestore + ruang Jitsi Meet.
@@ -54,6 +55,11 @@ class CallService {
     });
 
     final label = isVideo ? '📹 Panggilan video' : '📞 Panggilan suara';
+    final callerName =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : 'Seseorang';
+
     await SocialService.instance.sendMessage(
       peerUid: peerUid,
       peerName: peerName,
@@ -61,6 +67,21 @@ class CallService {
       peerPhotoUrl: peerPhotoUrl,
       text: '$label\nGabung panggilan: $roomUrl',
       type: 'text',
+    );
+
+    await NotificationService.instance.sendNotificationToUser(
+      targetUid: peerUid,
+      title: '$label dari $callerName',
+      body: 'Ketuk untuk membuka ruang chat dan bergabung ke panggilan.',
+      type: 'call',
+      targetId: myUid,
+    );
+
+    await NotificationService.instance.recordActivity(
+      title: '$label ke $peerName',
+      body: 'Memulai panggilan dengan $peerName.',
+      type: 'call',
+      targetId: peerUid,
     );
 
     return roomUrl;

@@ -1,0 +1,300 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+import '../services/api_service.dart';
+import 'notification_service.dart';
+
+/// Model komentar real-time di Cloud Firestore (`posts/{postId}/comments/{commentId}`).
+class FirestoreComment {
+  final String id;
+  final String userUid;
+  final String username;
+  final String userAvatarUrl;
+  final String commentText;
+  final DateTime createdAt;
+
+  const FirestoreComment({
+    required this.id,
+    required this.userUid,
+    required this.username,
+    required this.userAvatarUrl,
+    required this.commentText,
+    required this.createdAt,
+  });
+
+  factory FirestoreComment.fromFirestore(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    DateTime createdAt = DateTime.now();
+    final raw = data['createdAt'];
+    if (raw is Timestamp) {
+      createdAt = raw.toDate();
+    }
+    return FirestoreComment(
+      id: id,
+      userUid: (data['userUid'] ?? '').toString(),
+      username: (data['username'] ?? 'Pengguna').toString(),
+      userAvatarUrl: (data['userAvatarUrl'] ?? '').toString(),
+      commentText: (data['commentText'] ?? '').toString(),
+      createdAt: createdAt,
+    );
+  }
+}
+
+/// Service Postingan, Like, dan Komentar real-time lintas perangkat via Cloud Firestore.
+/// Juga tetap mengirim salinan non-blocking ke MySQL REST API (`ApiService`) untuk Web Admin.
+class PostService {
+  static final PostService instance = PostService._internal();
+  PostService._internal();
+
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+
+  /// Stream postingan terbaru dari Firestore (`posts`).
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamPosts() {
+    return _db
+        .collection('posts')
+        .orderBy('createdAt', descending: true)
+        .limit(50)
+        .snapshots()
+        .map((snap) => snap.docs);
+  }
+
+  /// Stream ID postingan yang sudah disukai user (untuk menandai status isLiked di feed).
+  Future<Set<String>> fetchLikedPostIds(String uid, List<String> postIds) async {
+    final liked = <String>{};
+    if (uid.isEmpty || postIds.isEmpty) return liked;
+    for (final postId in postIds) {
+      try {
+        final doc = await _db
+            .collection('posts')
+            .doc(postId)
+            .collection('likes')
+            .doc(uid)
+            .get();
+        if (doc.exists) liked.add(postId);
+      } catch (_) {}
+    }
+    return liked;
+  }
+
+  /// Mengubah path gambar lokal menjadi data URI base64 agar tampil di semua perangkat teman
+  /// tanpa memerlukan Firebase Storage berbayar atau localhost laptop masing-masing.
+  Future<String> _prepareShareableImage(String rawPath) async {
+    final trimmed = rawPath.trim();
+    if (trimmed.isEmpty ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('assets/') ||
+        trimmed.startsWith('data:image/')) {
+      return trimmed;
+    }
+
+    if (kIsWeb) return trimmed;
+
+    try {
+      final file = File(trimmed);
+      if (!await file.exists()) return trimmed;
+      final bytes = await file.readAsBytes();
+      // Batas aman dokumen Firestore < 1 MB (sisakan ruang untuk field lain)
+      if (bytes.length > 650 * 1024) {
+        return trimmed;
+      }
+      final lower = trimmed.toLowerCase();
+      final mime = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
+      return 'data:$mime;base64,${base64Encode(bytes)}';
+    } catch (_) {
+      return trimmed;
+    }
+  }
+
+  /// Membuat postingan baru di Cloud Firestore + sinkron opsional ke MySQL.
+  Future<String> createPost({
+    required String imagePath,
+    required String caption,
+    required String location,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError('Silakan login terlebih dahulu untuk membuat postingan.');
+    }
+
+    final shareableImage = await _prepareShareableImage(imagePath);
+    final authorName =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : ApiService.currentUserName;
+    final authorAvatar =
+        (user.photoURL != null && user.photoURL!.trim().isNotEmpty)
+            ? user.photoURL!.trim()
+            : ApiService.currentUserPhotoUrl;
+
+    final docRef = _db.collection('posts').doc();
+    await docRef.set({
+      'ownerUid': user.uid,
+      'username': authorName,
+      'userAvatarUrl': authorAvatar,
+      'caption': caption,
+      'imageUrl': shareableImage,
+      'locationName': location,
+      'latitude': ?latitude,
+      'longitude': ?longitude,
+      'likeCount': 0,
+      'commentCount': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    // Catat ke Aktivitas Saya (bukan Notifikasi)
+    await NotificationService.instance.recordActivity(
+      title: 'Postingan baru dibagikan',
+      body: caption,
+      type: 'post',
+      targetId: docRef.id,
+    );
+
+    // Sinkron non-blocking ke MySQL API (untuk Web Admin)
+    ApiService.createPost(
+      caption: caption,
+      imageUrl: shareableImage.startsWith('data:image/') ? '' : shareableImage,
+      locationName: location,
+      latitude: latitude,
+      longitude: longitude,
+      userUid: user.uid,
+    );
+
+    return docRef.id;
+  }
+
+  /// Menghapus postingan milik sendiri di Firestore.
+  Future<void> deletePost(String postId) async {
+    await _db.collection('posts').doc(postId).delete();
+  }
+
+  /// Toggle like secara atomik di Firestore + kirim notif ke pemilik post (jika bukan diri sendiri).
+  Future<bool> toggleLike({
+    required String postId,
+    required String? ownerUid,
+    required String postCaption,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+
+    final postRef = _db.collection('posts').doc(postId);
+    final likeRef = postRef.collection('likes').doc(user.uid);
+
+    final isNowLiked = await _db.runTransaction<bool>((tx) async {
+      final postSnap = await tx.get(postRef);
+      if (!postSnap.exists) return false;
+
+      final likeSnap = await tx.get(likeRef);
+      final currentLikes =
+          ((postSnap.data()?['likeCount'] as num?) ?? 0).toInt();
+
+      if (likeSnap.exists) {
+        tx.delete(likeRef);
+        tx.update(postRef, {
+          'likeCount': currentLikes > 0 ? currentLikes - 1 : 0,
+        });
+        return false;
+      } else {
+        tx.set(likeRef, {
+          'uid': user.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        tx.update(postRef, {'likeCount': currentLikes + 1});
+        return true;
+      }
+    });
+
+    final actorName =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : 'Seseorang';
+
+    if (isNowLiked) {
+      await NotificationService.instance.recordActivity(
+        title: 'Anda menyukai postingan',
+        body: postCaption,
+        type: 'like',
+        targetId: postId,
+      );
+      await NotificationService.instance.sendNotificationToUser(
+        targetUid: ownerUid,
+        title: '$actorName menyukai postingan Anda',
+        body: postCaption,
+        type: 'like',
+        targetId: postId,
+      );
+    }
+
+    return isNowLiked;
+  }
+
+  /// Stream komentar real-time untuk sebuah postingan Firestore.
+  Stream<List<FirestoreComment>> streamComments(String postId) {
+    return _db
+        .collection('posts')
+        .doc(postId)
+        .collection('comments')
+        .orderBy('createdAt', descending: false)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => FirestoreComment.fromFirestore(d.id, d.data()))
+            .toList());
+  }
+
+  /// Tambah komentar di Firestore + kirim notif ke pemilik post.
+  Future<void> addComment({
+    required String postId,
+    required String? ownerUid,
+    required String commentText,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || commentText.trim().isEmpty) return;
+
+    final actorName =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : ApiService.currentUserName;
+    final actorAvatar =
+        (user.photoURL != null && user.photoURL!.trim().isNotEmpty)
+            ? user.photoURL!.trim()
+            : ApiService.currentUserPhotoUrl;
+
+    final postRef = _db.collection('posts').doc(postId);
+    final commentRef = postRef.collection('comments').doc();
+
+    final batch = _db.batch();
+    batch.set(commentRef, {
+      'userUid': user.uid,
+      'username': actorName,
+      'userAvatarUrl': actorAvatar,
+      'commentText': commentText.trim(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(postRef, {'commentCount': FieldValue.increment(1)});
+    await batch.commit();
+
+    await NotificationService.instance.recordActivity(
+      title: 'Komentar baru terkirim',
+      body: commentText.trim(),
+      type: 'comment',
+      targetId: postId,
+    );
+
+    await NotificationService.instance.sendNotificationToUser(
+      targetUid: ownerUid,
+      title: '$actorName mengomentari postingan Anda',
+      body: commentText.trim(),
+      type: 'comment',
+      targetId: postId,
+    );
+  }
+}

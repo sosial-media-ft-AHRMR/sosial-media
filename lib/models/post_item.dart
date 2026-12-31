@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import '../firebase/post_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 
@@ -70,6 +74,7 @@ class PostItem {
   bool isLiked;
   bool isSaved;
   int likeCount;
+  final bool isFromFirestore;
 
   PostItem({
     required this.id,
@@ -86,6 +91,7 @@ class PostItem {
     this.isLiked = false,
     this.isSaved = false,
     this.likeCount = 128,
+    this.isFromFirestore = false,
   });
 
   bool get hasCoordinates => latitude != null && longitude != null;
@@ -314,13 +320,74 @@ class PostRepository {
   static final ValueNotifier<List<PostItem>> postsNotifier =
       ValueNotifier<List<PostItem>>(PostItem.getMockPosts());
 
-  /// Mengambil data postingan terbaru dari API MySQL.
-  /// Jika API offline / belum dijalankan, tetap mempertahankan data lokal agar UI tidak kosong.
+  static StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
+      _firestoreSub;
+  static List<PostItem> _firestorePosts = [];
+  static List<PostItem> _apiOrMockPosts = PostItem.getMockPosts();
+
+  static void _emitMergedPosts() {
+    postsNotifier.value = [
+      ..._firestorePosts,
+      ..._apiOrMockPosts,
+    ];
+  }
+
+  static String _formatRelativeTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} menit yang lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam yang lalu';
+    return '${diff.inDays} hari yang lalu';
+  }
+
+  /// Mulai mendengarkan postingan real-time dari Cloud Firestore
+  static void startFirestoreListener() {
+    if (_firestoreSub != null) return;
+    try {
+      _firestoreSub = PostService.instance.streamPosts().listen(
+        (docs) async {
+          final uid = AuthService.instance.currentUser?.uid ?? '';
+          final likedIds = await PostService.instance
+              .fetchLikedPostIds(uid, docs.map((d) => d.id).toList());
+
+          _firestorePosts = docs.map((doc) {
+            final d = doc.data();
+            DateTime createdAt = DateTime.now();
+            final rawTime = d['createdAt'];
+            if (rawTime is Timestamp) {
+              createdAt = rawTime.toDate();
+            }
+            return PostItem(
+              id: doc.id,
+              ownerUid: d['ownerUid']?.toString(),
+              username: (d['username'] ?? 'Pengguna').toString(),
+              location: (d['locationName'] ?? 'Indonesia').toString(),
+              latitude: (d['latitude'] as num?)?.toDouble(),
+              longitude: (d['longitude'] as num?)?.toDouble(),
+              userAvatarUrl: (d['userAvatarUrl'] ?? '').toString(),
+              postImageUrl: (d['imageUrl'] ?? '').toString(),
+              timeAgo: _formatRelativeTime(createdAt),
+              caption: (d['caption'] ?? '').toString(),
+              isVerified: true,
+              isLiked: likedIds.contains(doc.id),
+              likeCount: ((d['likeCount'] as num?) ?? 0).toInt(),
+              isFromFirestore: true,
+            );
+          }).toList();
+          _emitMergedPosts();
+        },
+        onError: (_) {},
+      );
+    } catch (_) {}
+  }
+
+  /// Mengambil data postingan terbaru dari API MySQL (fallback ke mock Figma).
   static Future<void> loadFromApi() async {
     final rawPosts = await ApiService.fetchPosts();
     if (rawPosts != null && rawPosts.isNotEmpty) {
-      postsNotifier.value =
+      _apiOrMockPosts =
           rawPosts.map((json) => PostItem.fromJson(json)).toList();
+      _emitMergedPosts();
     }
   }
 
@@ -363,14 +430,15 @@ class PostRepository {
     }
   }
 
-  /// Menambahkan postingan baru langsung ke paling atas feed dan mengirim ke MySQL
-  static void addPost({
+  /// Menambahkan postingan baru ke Cloud Firestore (real-time lintas perangkat)
+  /// dan tetap mengirim salinan opsional ke MySQL.
+  static Future<bool> addPost({
     required String imagePath,
     required String caption,
     String? location,
     double? latitude,
     double? longitude,
-  }) {
+  }) async {
     final trimmedLocation = location?.trim() ?? '';
     final resolvedLocation = trimmedLocation.isNotEmpty
         ? trimmedLocation
@@ -379,42 +447,14 @@ class PostRepository {
             : 'Jakarta, Indonesia';
     final effectiveCaption =
         caption.isEmpty ? 'A fresh slice of life #Qcumber' : caption;
-    final user = AuthService.instance.currentUser;
-    final authorName = (user?.displayName != null &&
-            user!.displayName!.trim().isNotEmpty)
-        ? user.displayName!.trim()
-        : ApiService.currentUserName;
-    final authorAvatar = (user?.photoURL != null &&
-            user!.photoURL!.trim().isNotEmpty)
-        ? user.photoURL!.trim()
-        : ApiService.currentUserPhotoUrl;
 
-    final currentList = List<PostItem>.from(postsNotifier.value);
-
-    final newPost = PostItem(
-      id: 'post_${DateTime.now().millisecondsSinceEpoch}',
-      ownerUid: user?.uid,
-      username: authorName,
+    await PostService.instance.createPost(
+      imagePath: imagePath,
+      caption: effectiveCaption,
       location: resolvedLocation,
       latitude: latitude,
       longitude: longitude,
-      isVerified: true,
-      userAvatarUrl: authorAvatar,
-      postImageUrl: imagePath,
-      timeAgo: 'Baru saja',
-      caption: effectiveCaption,
-      likeCount: 0,
     );
-    currentList.insert(0, newPost);
-    postsNotifier.value = currentList;
-
-    // Kirim ke backend API MySQL
-    ApiService.createPost(
-      caption: effectiveCaption,
-      imageUrl: imagePath,
-      locationName: resolvedLocation,
-      latitude: latitude,
-      longitude: longitude,
-    );
+    return true;
   }
 }

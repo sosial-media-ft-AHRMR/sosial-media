@@ -4,7 +4,12 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../firebase/auth_service.dart';
 import '../firebase/notification_service.dart';
+import '../firebase/social_service.dart';
+import '../models/post_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
+import '../pembuatan_feed/post_detail_page.dart';
+import '../profil/user_profil_page.dart';
+import '../screens/chat_room_screen.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Model item notifikasi internal halaman Notifikasi
@@ -131,178 +136,412 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     ),
   ];
 
+  Future<void> _handleNotificationTap(
+    PushNotificationEntry entry, {
+    required bool isActivity,
+  }) async {
+    if (isActivity) {
+      await NotificationService.instance.markActivityAsRead(entry.id);
+    } else {
+      await NotificationService.instance.markAsRead(entry.id);
+    }
+    if (!mounted) return;
+
+    final targetId = entry.targetId;
+    if (targetId == null || targetId.isEmpty) return;
+
+    if (entry.type == 'like' || entry.type == 'comment' || entry.type == 'post') {
+      final matches = PostRepository.postsNotifier.value
+          .where((p) => p.id == targetId)
+          .toList();
+      if (matches.isNotEmpty) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PostDetailPage(post: matches.first),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (entry.type == 'chat' || entry.type == 'call') {
+      final peerUid = isActivity ? targetId : (entry.actorUid ?? targetId);
+      if (peerUid.isEmpty) return;
+      final profile = await SocialService.instance.fetchUserProfile(peerUid);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatRoomScreen(
+            contactName: profile?.name ?? 'Teman',
+            avatarAsset: profile?.photoUrl ?? '',
+            peerUid: peerUid,
+            peerUsername: profile?.username ?? '',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (entry.type == 'follow') {
+      final peerUid = isActivity ? targetId : (entry.actorUid ?? targetId);
+      if (peerUid.isEmpty) return;
+      final profile = await SocialService.instance.fetchUserProfile(peerUid);
+      if (!mounted || profile == null) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => UserProfilePage(
+            creatorData: profile.toCreatorMap(),
+            showBackButton: true,
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = ThemeController.instance.isDarkMode;
-    return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: isDark
-              ? QcumberColors.darkModeGradient
-              : const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFCFDEC7),
-                    Color(0xFFF7FAF5),
-                    Colors.white,
-                  ],
-                  stops: [0.0, 0.22, 0.5],
-                ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 1. Bilah Header: Tombol Kembali + Judul Notifikasi
-              Padding(
-                padding: const EdgeInsets.only(left: 16.0, right: 20.0, top: 12.0, bottom: 12.0),
-                child: Row(
+    final primaryText = ThemeController.instance.primaryTextColor;
+    final secondaryText = ThemeController.instance.secondaryTextColor;
+    final accentColor = isDark
+        ? const Color(0xFFC7E39F)
+        : QcumberColors.primaryGreen;
+
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        body: Container(
+          decoration: BoxDecoration(
+            gradient: isDark
+                ? QcumberColors.darkModeGradient
+                : const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFFCFDEC7),
+                      Color(0xFFF7FAF5),
+                      Colors.white,
+                    ],
+                    stops: [0.0, 0.22, 0.5],
+                  ),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: ListenableBuilder(
+              listenable: NotificationService.instance,
+              builder: (context, _) {
+                final user = AuthService.instance.currentUser;
+                final isLoggedIn = user != null;
+                final notifItems =
+                    NotificationService.instance.incomingNotifications;
+                final activityItems = NotificationService.instance.activities;
+                final unreadNotif =
+                    NotificationService.instance.unreadNotificationCount;
+                final unreadAct =
+                    NotificationService.instance.unreadActivityCount;
+                final permissionOk =
+                    NotificationService.instance.permissionGranted;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: ThemeController.instance.primaryTextColor,
-                        size: 22,
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                    const SizedBox(width: 14),
-                    Text(
-                      'Notifikasi',
-                      style: GoogleFonts.poppins(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        color: ThemeController.instance.primaryTextColor,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: Icon(
-                        Icons.notifications_active_outlined,
-                        color: ThemeController.instance.primaryTextColor,
-                        size: 22,
-                      ),
-                      tooltip: 'Lihat FCM Token',
-                      onPressed: _showFcmTokenDialog,
-                    ),
-                  ],
-                ),
-              ),
-
-              // 2. Daftar Notifikasi Scrollable (selaras per akun login)
-              Expanded(
-                child: ListenableBuilder(
-                  listenable: NotificationService.instance,
-                  builder: (context, _) {
-                    final user = AuthService.instance.currentUser;
-                    final isLoggedIn = user != null;
-                    final allItems =
-                        NotificationService.instance.incomingNotifications;
-                    final fcmItems =
-                        allItems.where((n) => n.type == 'fcm').toList();
-                    final activityItems =
-                        allItems.where((n) => n.type != 'fcm').toList();
-                    final unreadCount =
-                        NotificationService.instance.unreadCount;
-
-                    return ListView(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18.0, vertical: 8.0),
-                      physics: const BouncingScrollPhysics(),
-                      children: [
-                        if (unreadCount > 0) ...[
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () =>
-                                  NotificationService.instance.markAllAsRead(),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
+                    // 1. Header: Back + Judul + Tes Notif + Token
+                    Padding(
+                      padding: const EdgeInsets.only(
+                          left: 16.0, right: 16.0, top: 12.0, bottom: 8.0),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: primaryText,
+                              size: 22,
+                            ),
+                            onPressed: () => Navigator.pop(context),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                          const SizedBox(width: 14),
+                          Text(
+                            'Notifikasi',
+                            style: GoogleFonts.poppins(
+                              fontSize: 25,
+                              fontWeight: FontWeight.w700,
+                              color: primaryText,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              if (!permissionOk) {
+                                await NotificationService.instance
+                                    .requestNotificationPermission();
+                              }
+                              await NotificationService.instance
+                                  .sendTestPopupNotification();
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Tes notifikasi pop-up dikirim!',
+                                    style: GoogleFonts.poppins(fontSize: 12.5),
+                                  ),
+                                  backgroundColor: QcumberColors.primaryGreen,
+                                  duration: const Duration(seconds: 1),
                                 ),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              );
+                            },
+                            icon: Icon(Icons.notifications_active_rounded,
+                                size: 16, color: accentColor),
+                            label: Text(
+                              'Tes Pop-up',
+                              style: GoogleFonts.poppins(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: accentColor,
                               ),
-                              child: Text(
-                                'Tandai semua dibaca ($unreadCount)',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: ThemeController.instance.isDarkMode
-                                      ? const Color(0xFFC7E39F)
-                                      : QcumberColors.primaryGreen,
-                                ),
+                            ),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                            ),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              Icons.key_rounded,
+                              color: primaryText,
+                              size: 20,
+                            ),
+                            tooltip: 'Lihat FCM Token',
+                            onPressed: _showFcmTokenDialog,
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    if (!permissionOk)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+                        child: InkWell(
+                          onTap: () => NotificationService.instance
+                              .requestNotificationPermission(),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF473A20)
+                                  : const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              'Izin notifikasi HP belum aktif. Ketuk di sini untuk mengaktifkan.',
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFFFFDFB0)
+                                    : const Color(0xFF92400E),
                               ),
                             ),
                           ),
+                        ),
+                      ),
+
+                    // 2. Tab Bar: Notifikasi (dari orang lain) vs Aktivitas (aksi sendiri)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18.0),
+                      child: TabBar(
+                        labelColor: accentColor,
+                        unselectedLabelColor: secondaryText,
+                        indicatorColor: accentColor,
+                        indicatorWeight: 2.5,
+                        labelStyle: GoogleFonts.poppins(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        unselectedLabelStyle: GoogleFonts.poppins(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        tabs: [
+                          Tab(
+                            text: unreadNotif > 0
+                                ? 'Notifikasi ($unreadNotif)'
+                                : 'Notifikasi',
+                          ),
+                          Tab(
+                            text: unreadAct > 0
+                                ? 'Aktivitas ($unreadAct)'
+                                : 'Aktivitas',
+                          ),
                         ],
-                        if (fcmItems.isNotEmpty) ...[
-                          _buildSectionHeader('Push Notifikasi (FCM)'),
-                          ...fcmItems.map(_buildPushNotificationTile),
-                          const SizedBox(height: 16),
-                        ],
-                        if (activityItems.isNotEmpty) ...[
-                          _buildSectionHeader('Aktivitas Terbaru'),
-                          ...activityItems.map(_buildPushNotificationTile),
-                          const SizedBox(height: 16),
-                        ],
-                        if (isLoggedIn && allItems.isEmpty) ...[
-                          const SizedBox(height: 60),
-                          Center(
-                            child: Column(
-                              children: [
-                                Icon(
-                                  Icons.notifications_none_rounded,
-                                  size: 54,
-                                  color: isDark
-                                      ? ThemeController.instance.secondaryTextColor
-                                          .withValues(alpha: 0.78)
-                                      : QcumberColors.sageText,
+                      ),
+                    ),
+
+                    // 3. Isi 2 Tab
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          // TAB 1: NOTIFIKASI (dari orang lain)
+                          ListView(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18.0, vertical: 10.0),
+                            physics: const BouncingScrollPhysics(),
+                            children: [
+                              if (unreadNotif > 0)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () => NotificationService
+                                        .instance
+                                        .markAllAsRead(),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text(
+                                      'Tandai semua dibaca ($unreadNotif)',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: accentColor,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  'Belum ada notifikasi atau aktivitas\nuntuk ${user.displayName?.isNotEmpty == true ? user.displayName! : (user.email ?? 'akun ini')}.',
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13.5,
-                                    color: isDark
-                                        ? ThemeController.instance.secondaryTextColor
-                                        : QcumberColors.sageText,
-                                    height: 1.45,
+                              if (notifItems.isNotEmpty) ...[
+                                _buildSectionHeader('Notifikasi Masuk'),
+                                ...notifItems.map((e) =>
+                                    _buildPushNotificationTile(e,
+                                        isActivity: false)),
+                                const SizedBox(height: 16),
+                              ],
+                              if (isLoggedIn && notifItems.isEmpty) ...[
+                                const SizedBox(height: 60),
+                                Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.notifications_none_rounded,
+                                        size: 54,
+                                        color: secondaryText
+                                            .withValues(alpha: 0.78),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        'Belum ada notifikasi dari teman.\nLike, komentar, follow, pesan & panggilan\nakan muncul di sini.',
+                                        textAlign: TextAlign.center,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 13.5,
+                                          color: secondaryText,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
-                            ),
+                              if (!isLoggedIn) ...[
+                                _buildSectionHeader('Hari ini'),
+                                ..._todayNotifications
+                                    .map(_buildNotificationTile),
+                                const SizedBox(height: 16),
+                                _buildSectionHeader('Kemarin'),
+                                ..._yesterdayNotifications
+                                    .map(_buildNotificationTile),
+                                const SizedBox(height: 16),
+                                _buildSectionHeader('7 hari terakhir'),
+                                ..._last7DaysNotifications
+                                    .map(_buildNotificationTile),
+                                const SizedBox(height: 16),
+                                _buildSectionHeader('30 hari terakhir'),
+                                ..._last30DaysNotifications
+                                    .map(_buildNotificationTile),
+                              ],
+                              const SizedBox(height: 32),
+                            ],
+                          ),
+
+                          // TAB 2: AKTIVITAS (aksi kita sendiri)
+                          ListView(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18.0, vertical: 10.0),
+                            physics: const BouncingScrollPhysics(),
+                            children: [
+                              if (unreadAct > 0)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: () => NotificationService
+                                        .instance
+                                        .markAllActivitiesAsRead(),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text(
+                                      'Tandai semua dibaca ($unreadAct)',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: accentColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (activityItems.isNotEmpty) ...[
+                                _buildSectionHeader('Aktivitas Anda'),
+                                ...activityItems.map((e) =>
+                                    _buildPushNotificationTile(e,
+                                        isActivity: true)),
+                                const SizedBox(height: 16),
+                              ] else ...[
+                                const SizedBox(height: 60),
+                                Center(
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        Icons.history_rounded,
+                                        size: 54,
+                                        color: secondaryText
+                                            .withValues(alpha: 0.78),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        'Belum ada aktivitas.\nLike, komentar, follow, pesan & postingan\nyang Anda buat tercatat di sini.',
+                                        textAlign: TextAlign.center,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 13.5,
+                                          color: secondaryText,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 32),
+                            ],
                           ),
                         ],
-                        if (!isLoggedIn) ...[
-                          _buildSectionHeader('Hari ini'),
-                          ..._todayNotifications.map(_buildNotificationTile),
-                          const SizedBox(height: 16),
-
-                          _buildSectionHeader('Kemarin'),
-                          ..._yesterdayNotifications.map(_buildNotificationTile),
-                          const SizedBox(height: 16),
-
-                          _buildSectionHeader('7 hari terakhir'),
-                          ..._last7DaysNotifications.map(_buildNotificationTile),
-                          const SizedBox(height: 16),
-
-                          _buildSectionHeader('30 hari terakhir'),
-                          ..._last30DaysNotifications.map(_buildNotificationTile),
-                        ],
-                        const SizedBox(height: 32),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -370,7 +609,10 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     }
   }
 
-  void _showNotificationOptions(PushNotificationEntry entry) {
+  void _showNotificationOptions(
+    PushNotificationEntry entry, {
+    required bool isActivity,
+  }) {
     final isDark = ThemeController.instance.isDarkMode;
     showModalBottomSheet<void>(
       context: context,
@@ -408,7 +650,11 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    NotificationService.instance.markAsRead(entry.id);
+                    if (isActivity) {
+                      NotificationService.instance.markActivityAsRead(entry.id);
+                    } else {
+                      NotificationService.instance.markAsRead(entry.id);
+                    }
                   },
                 ),
               ListTile(
@@ -417,7 +663,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                   color: Colors.redAccent,
                 ),
                 title: Text(
-                  'Hapus notifikasi',
+                  isActivity ? 'Hapus aktivitas' : 'Hapus notifikasi',
                   style: GoogleFonts.poppins(
                     fontWeight: FontWeight.w500,
                     color: Colors.redAccent,
@@ -425,11 +671,15 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  NotificationService.instance.deleteNotification(entry.id);
+                  if (isActivity) {
+                    NotificationService.instance.deleteActivity(entry.id);
+                  } else {
+                    NotificationService.instance.deleteNotification(entry.id);
+                  }
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        'Notifikasi dihapus',
+                        isActivity ? 'Aktivitas dihapus' : 'Notifikasi dihapus',
                         style: GoogleFonts.poppins(fontSize: 13),
                       ),
                       backgroundColor: QcumberColors.primaryGreen,
@@ -445,7 +695,10 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     );
   }
 
-  Widget _buildPushNotificationTile(PushNotificationEntry entry) {
+  Widget _buildPushNotificationTile(
+    PushNotificationEntry entry, {
+    required bool isActivity,
+  }) {
     final isDark = ThemeController.instance.isDarkMode;
     final hh = entry.receivedAt.hour.toString().padLeft(2, '0');
     final mm = entry.receivedAt.minute.toString().padLeft(2, '0');
@@ -458,8 +711,9 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => NotificationService.instance.markAsRead(entry.id),
-        onLongPress: () => _showNotificationOptions(entry),
+        onTap: () => _handleNotificationTap(entry, isActivity: isActivity),
+        onLongPress: () =>
+            _showNotificationOptions(entry, isActivity: isActivity),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 10.0),
           child: Row(

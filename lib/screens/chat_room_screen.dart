@@ -118,6 +118,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final myUid = SocialService.instance.currentUid;
     final peerUid = widget.peerUid;
     if (myUid == null || peerUid == null) return;
+    NotificationService.instance.activeChatPeerUid = peerUid;
     final chatId = SocialService.buildChatId(myUid, peerUid);
 
     try {
@@ -156,6 +157,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   @override
   void dispose() {
+    if (NotificationService.instance.activeChatPeerUid == widget.peerUid) {
+      NotificationService.instance.activeChatPeerUid = null;
+    }
     _messagesSub?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
@@ -232,11 +236,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       });
     }
 
-    NotificationService.instance.recordActivity(
-      title: 'Pesan ke ${widget.contactName}',
-      body: text,
-      type: 'chat',
-    );
+    if (!_isRealtimeChat) {
+      NotificationService.instance.recordActivity(
+        title: 'Pesan ke ${widget.contactName}',
+        body: text,
+        type: 'chat',
+      );
+    }
 
     _scrollToBottom();
   }

@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/api_service.dart';
+import 'notification_service.dart';
 
 /// Model ringkas profil pengguna dari Cloud Firestore (`users/{uid}`)
 class AppUserProfile {
@@ -299,7 +300,7 @@ class SocialService {
     final myFollowingRef = myUserRef.collection('following').doc(targetUid);
     final targetFollowerRef = targetUserRef.collection('followers').doc(myUid);
 
-    return _db.runTransaction<bool>((tx) async {
+    final isNowFollowing = await _db.runTransaction<bool>((tx) async {
       final followingSnap = await tx.get(myFollowingRef);
       final myUserSnap = await tx.get(myUserRef);
       final targetUserSnap = await tx.get(targetUserRef);
@@ -349,6 +350,47 @@ class SocialService {
         return true;
       }
     });
+
+    // Kirim notif ke penerima & catat ke Aktivitas Saya
+    try {
+      final mySnap = await myUserRef.get();
+      final myName =
+          (mySnap.data()?['name'] ?? _auth.currentUser?.displayName ?? 'Seseorang')
+              .toString();
+      final targetSnap = await targetUserRef.get();
+      final targetName =
+          (targetSnap.data()?['name'] ?? 'pengguna').toString();
+
+      if (isNowFollowing) {
+        await NotificationService.instance.sendNotificationToUser(
+          targetUid: targetUid,
+          title: '$myName mulai mengikuti Anda',
+          body: 'Ketuk untuk melihat profil $myName.',
+          type: 'follow',
+          targetId: myUid,
+        );
+        await NotificationService.instance.recordActivity(
+          title: 'Mulai mengikuti $targetName',
+          body: 'Anda kini mengikuti $targetName.',
+          type: 'follow',
+          targetId: targetUid,
+        );
+      }
+    } catch (_) {}
+
+    return isNowFollowing;
+  }
+
+  /// Mengambil satu profil pengguna dari Firestore (`users/{uid}`)
+  Future<AppUserProfile?> fetchUserProfile(String uid) async {
+    if (uid.trim().isEmpty) return null;
+    try {
+      final doc = await _db.collection('users').doc(uid).get();
+      if (!doc.exists || doc.data() == null) return null;
+      return AppUserProfile.fromMap(doc.id, doc.data()!);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Stream daftar ruang chat milik [myUid], diurutkan dari pesan terbaru
@@ -497,5 +539,20 @@ class SocialService {
     });
 
     await batch.commit();
+
+    // Kirim notifikasi ke penerima & catat ke Aktivitas Saya
+    await NotificationService.instance.sendNotificationToUser(
+      targetUid: peerUid,
+      title: 'Pesan baru dari $myName',
+      body: previewText,
+      type: 'chat',
+      targetId: peerUid,
+    );
+    await NotificationService.instance.recordActivity(
+      title: 'Pesan ke $peerName',
+      body: previewText,
+      type: 'chat',
+      targetId: peerUid,
+    );
   }
 }

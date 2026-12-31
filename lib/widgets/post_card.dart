@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../firebase/notification_service.dart';
+import '../firebase/post_service.dart';
 import '../models/post_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../services/api_service.dart';
@@ -292,22 +294,31 @@ class _PostCardState extends State<PostCard> {
                     children: [
                       // Like Icon (❤️)
                       GestureDetector(
-                        onTap: () {
+                        onTap: () async {
+                          final nextLiked = !post.isLiked;
                           setState(() {
-                            post.isLiked = !post.isLiked;
-                            if (post.isLiked) {
-                              post.likeCount++;
-                            } else {
-                              post.likeCount--;
-                            }
+                            post.isLiked = nextLiked;
+                            post.likeCount += nextLiked ? 1 : -1;
+                            if (post.likeCount < 0) post.likeCount = 0;
                           });
-                          ApiService.toggleLike(postId: post.id);
-                          if (post.isLiked) {
-                            NotificationService.instance.recordActivity(
-                              title: 'Anda menyukai postingan',
-                              body: 'Menyukai postingan dari ${post.username}.',
-                              type: 'like',
-                            );
+                          if (post.isFromFirestore) {
+                            try {
+                              await PostService.instance.toggleLike(
+                                postId: post.id,
+                                ownerUid: post.ownerUid,
+                                postCaption: post.caption,
+                              );
+                            } catch (_) {}
+                          } else {
+                            ApiService.toggleLike(postId: post.id);
+                            if (nextLiked) {
+                              NotificationService.instance.recordActivity(
+                                title: 'Anda menyukai postingan',
+                                body: 'Menyukai postingan dari ${post.username}.',
+                                type: 'like',
+                                targetId: post.id,
+                              );
+                            }
                           }
                         },
                         child: AnimatedScale(
@@ -431,6 +442,27 @@ class _PostCardState extends State<PostCard> {
   }
 
   Widget _buildPostImage(String path) {
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        final bytes = base64Decode(b64);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => Container(
+            color: const Color(0xFFE2E8F0),
+            child: const Center(
+              child: Icon(
+                Icons.broken_image_rounded,
+                size: 48,
+                color: Colors.grey,
+              ),
+            ),
+          ),
+        );
+      } catch (_) {}
+    }
     if (path.startsWith('http')) {
       return Image.network(
         path,

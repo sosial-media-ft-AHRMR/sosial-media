@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../firebase/auth_service.dart';
 import '../firebase/notification_service.dart';
+import '../firebase/post_service.dart';
 import '../models/post_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../services/api_service.dart';
@@ -122,6 +123,36 @@ class _PostDetailPageState extends State<PostDetailPage> {
     _commentController.clear();
     FocusScope.of(context).unfocus();
 
+    if (widget.post.isFromFirestore) {
+      try {
+        await PostService.instance.addComment(
+          postId: widget.post.id,
+          ownerUid: widget.post.ownerUid,
+          commentText: text,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Komentar berhasil dikirim!',
+              style: TextStyle(color: Colors.white),
+            ),
+            backgroundColor: QcumberColors.primaryGreen,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengirim komentar: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
+
     final saved = await ApiService.createComment(
       postId: widget.post.id,
       commentText: text,
@@ -131,6 +162,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       title: 'Komentar baru terkirim',
       body: 'Pada postingan ${widget.post.username}: "$text"',
       type: 'comment',
+      targetId: widget.post.id,
     );
 
     if (!mounted) return;

@@ -32,6 +32,7 @@ class FeedPageState extends State<FeedPage> {
   @override
   void initState() {
     super.initState();
+    PostRepository.startFirestoreListener();
     PostRepository.loadFromApi();
   }
 

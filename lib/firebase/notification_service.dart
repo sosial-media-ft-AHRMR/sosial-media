@@ -14,12 +14,14 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   debugPrint('[FCM Background] Pesan diterima: ${message.messageId}');
 }
 
-/// Model data riwayat notifikasi (FCM maupun aktivitas in-app) yang tersimpan di Firestore.
+/// Model data riwayat notifikasi masuk maupun aktivitas saya yang tersimpan di Firestore.
 class PushNotificationEntry {
   final String id;
   final String title;
   final String body;
-  final String type; // 'fcm' | 'like' | 'comment' | 'chat' | 'report' | 'follow'
+  final String type; // 'fcm' | 'like' | 'comment' | 'chat' | 'call' | 'report' | 'follow' | 'post' | 'profile'
+  final String? actorUid;
+  final String? targetId;
   final bool isRead;
   final DateTime receivedAt;
 
@@ -28,6 +30,8 @@ class PushNotificationEntry {
     required this.title,
     required this.body,
     this.type = 'fcm',
+    this.actorUid,
+    this.targetId,
     this.isRead = false,
     required this.receivedAt,
   });
@@ -37,6 +41,8 @@ class PushNotificationEntry {
     String? title,
     String? body,
     String? type,
+    String? actorUid,
+    String? targetId,
     bool? isRead,
     DateTime? receivedAt,
   }) {
@@ -45,6 +51,8 @@ class PushNotificationEntry {
       title: title ?? this.title,
       body: body ?? this.body,
       type: type ?? this.type,
+      actorUid: actorUid ?? this.actorUid,
+      targetId: targetId ?? this.targetId,
       isRead: isRead ?? this.isRead,
       receivedAt: receivedAt ?? this.receivedAt,
     );
@@ -67,6 +75,8 @@ class PushNotificationEntry {
       title: (data['title'] ?? 'Notifikasi Qcumber').toString(),
       body: (data['body'] ?? '').toString(),
       type: (data['type'] ?? 'fcm').toString(),
+      actorUid: data['actorUid']?.toString(),
+      targetId: data['targetId']?.toString(),
       isRead: data['isRead'] == true,
       receivedAt: receivedAt,
     );
@@ -74,6 +84,9 @@ class PushNotificationEntry {
 }
 
 /// Layanan Push Notification (FCM + Local Notifications + Cloud Firestore persistence).
+/// Memisahkan:
+/// - `incomingNotifications` (`users/{uid}/notifications`): interaksi dari ORANG LAIN
+/// - `activities` (`users/{uid}/activities`): aksi yang kita lakukan SENDIRI
 class NotificationService extends ChangeNotifier {
   static final NotificationService instance = NotificationService._internal();
   NotificationService._internal();
@@ -88,22 +101,39 @@ class NotificationService extends ChangeNotifier {
       AndroidNotificationChannel(
     'qcumber_push_channel',
     'Qcumber Notifikasi',
-    description: 'Notifikasi aktivitas dan pembaruan dari Qcumber.',
+    description: 'Notifikasi pesan, like, komentar, follow, dan panggilan dari Qcumber.',
     importance: Importance.high,
+    playSound: true,
+    enableVibration: true,
   );
 
   bool _initialized = false;
+  bool _hasLoadedInitialNotifs = false;
   String? _fcmToken;
   String? _boundUid;
+  String? activeChatPeerUid;
+  bool _permissionGranted = true;
+
   StreamSubscription<User?>? _authSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _notifSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _activitySub;
+
   final List<PushNotificationEntry> _incomingNotifications = [];
+  final List<PushNotificationEntry> _activities = [];
 
   String? get fcmToken => _fcmToken;
+  bool get permissionGranted => _permissionGranted;
   List<PushNotificationEntry> get incomingNotifications =>
       List.unmodifiable(_incomingNotifications);
-  int get unreadCount =>
+  List<PushNotificationEntry> get activities => List.unmodifiable(_activities);
+
+  int get unreadNotificationCount =>
       _incomingNotifications.where((item) => !item.isRead).length;
+  int get unreadActivityCount =>
+      _activities.where((item) => !item.isRead).length;
+
+  /// Badge lonceng menghitung gabungan Notifikasi + Aktivitas yang belum dibaca
+  int get unreadCount => unreadNotificationCount + unreadActivityCount;
 
   /// Inisialisasi FCM, izin notifikasi, local notifications, dan listener Firestore per akun.
   Future<void> initialize() async {
@@ -111,11 +141,7 @@ class NotificationService extends ChangeNotifier {
     _initialized = true;
 
     try {
-      await _messaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      await requestNotificationPermission();
 
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
       const initSettings = InitializationSettings(android: androidInit);
@@ -140,16 +166,15 @@ class NotificationService extends ChangeNotifier {
         notifyListeners();
       });
 
-      // Pantau perubahan akun login agar riwayat notif sinkron per UID
       _authSub = _auth.authStateChanges().listen((user) {
-        _bindUserNotifications(user?.uid);
+        _bindUserStreams(user?.uid);
         if (user != null && _fcmToken != null) {
           _saveTokenToFirestore(_fcmToken!);
         }
       });
-      _bindUserNotifications(_auth.currentUser?.uid);
+      _bindUserStreams(_auth.currentUser?.uid);
 
-      // Pesan masuk saat aplikasi sedang dibuka (foreground)
+      // Pesan FCM masuk saat aplikasi sedang dibuka (foreground)
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         _recordFcmMessage(message);
         _showLocalBanner(
@@ -163,12 +188,10 @@ class NotificationService extends ChangeNotifier {
         );
       });
 
-      // Pesan diklik saat aplikasi di background
       FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
         _recordFcmMessage(message);
       });
 
-      // Pesan yang membuka aplikasi dari kondisi terminated
       final initialMessage = await _messaging.getInitialMessage();
       if (initialMessage != null) {
         _recordFcmMessage(initialMessage);
@@ -178,14 +201,43 @@ class NotificationService extends ChangeNotifier {
     }
   }
 
-  void _bindUserNotifications(String? uid) {
+  /// Meminta izin notifikasi (Android 13+ POST_NOTIFICATIONS / Web).
+  Future<bool> requestNotificationPermission() async {
+    try {
+      final settings = await _messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      _permissionGranted =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
+              settings.authorizationStatus == AuthorizationStatus.provisional;
+      if (!kIsWeb) {
+        await _localNotifications
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>()
+            ?.requestNotificationsPermission();
+      }
+      notifyListeners();
+      return _permissionGranted;
+    } catch (e) {
+      debugPrint('[NotificationService] Gagal minta izin notifikasi: $e');
+      return _permissionGranted;
+    }
+  }
+
+  void _bindUserStreams(String? uid) {
     if (_boundUid == uid) return;
     _boundUid = uid;
+    _hasLoadedInitialNotifs = false;
     _notifSub?.cancel();
     _notifSub = null;
+    _activitySub?.cancel();
+    _activitySub = null;
 
     if (uid == null) {
       _incomingNotifications.clear();
+      _activities.clear();
       notifyListeners();
       return;
     }
@@ -200,8 +252,38 @@ class NotificationService extends ChangeNotifier {
           .snapshots()
           .listen(
         (snapshot) {
+          final isInitial = !_hasLoadedInitialNotifs;
+          _hasLoadedInitialNotifs = true;
+
+          // Munculkan pop-up HP real-time hanya untuk notifikasi BARU setelah muatan awal
+          if (!isInitial) {
+            for (final change in snapshot.docChanges) {
+              if (change.type == DocumentChangeType.added) {
+                final data = change.doc.data();
+                if (data == null || data['isRead'] == true) continue;
+
+                final type = (data['type'] ?? '').toString();
+                final actorUid = data['actorUid']?.toString();
+
+                // Redam pop-up pesan bila pengguna sedang membuka ruang chat pengirim tersebut
+                if (type == 'chat' &&
+                    activeChatPeerUid != null &&
+                    actorUid == activeChatPeerUid) {
+                  continue;
+                }
+
+                _showLocalBanner(
+                  id: change.doc.id.hashCode,
+                  title: (data['title'] ?? 'Qcumber').toString(),
+                  body: (data['body'] ?? 'Ada notifikasi baru.').toString(),
+                );
+              }
+            }
+          }
+
           final items = snapshot.docs
-              .map((doc) => PushNotificationEntry.fromFirestore(doc.id, doc.data()))
+              .map((doc) =>
+                  PushNotificationEntry.fromFirestore(doc.id, doc.data()))
               .toList();
           _incomingNotifications
             ..clear()
@@ -209,11 +291,34 @@ class NotificationService extends ChangeNotifier {
           notifyListeners();
         },
         onError: (e) {
-          debugPrint('[NotificationService] Listener Firestore gagal: $e');
+          debugPrint('[NotificationService] Listener notif gagal: $e');
+        },
+      );
+
+      _activitySub = _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('activities')
+          .orderBy('createdAt', descending: true)
+          .limit(50)
+          .snapshots()
+          .listen(
+        (snapshot) {
+          final items = snapshot.docs
+              .map((doc) =>
+                  PushNotificationEntry.fromFirestore(doc.id, doc.data()))
+              .toList();
+          _activities
+            ..clear()
+            ..addAll(items);
+          notifyListeners();
+        },
+        onError: (e) {
+          debugPrint('[NotificationService] Listener aktivitas gagal: $e');
         },
       );
     } catch (e) {
-      debugPrint('[NotificationService] Gagal bind notifikasi: $e');
+      debugPrint('[NotificationService] Gagal bind streams: $e');
     }
   }
 
@@ -245,7 +350,8 @@ class NotificationService extends ChangeNotifier {
   }
 
   Future<void> _recordFcmMessage(RemoteMessage message) async {
-    final id = message.messageId ?? DateTime.now().microsecondsSinceEpoch.toString();
+    final id =
+        message.messageId ?? DateTime.now().microsecondsSinceEpoch.toString();
     final title = message.notification?.title ??
         message.data['title']?.toString() ??
         'Notifikasi Qcumber';
@@ -254,25 +360,111 @@ class NotificationService extends ChangeNotifier {
         'Ada pembaruan baru untuk Anda.';
     final type = message.data['type']?.toString() ?? 'fcm';
 
-    await _storeNotification(id: id, title: title, body: body, type: type);
+    await _storeIncomingNotification(
+      id: id,
+      title: title,
+      body: body,
+      type: type,
+    );
   }
 
-  /// Mencatat notifikasi aktivitas in-app (like, comment, chat, report, follow)
-  /// ke Firestore `users/{uid}/notifications` dan state lokal.
+  /// Mengirim notifikasi ke akun PENERIMA (`users/{targetUid}/notifications`).
+  /// Tidak akan mengirim ke diri sendiri.
+  Future<void> sendNotificationToUser({
+    required String? targetUid,
+    required String title,
+    required String body,
+    required String type,
+    String? targetId,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || targetUid == null || targetUid.trim().isEmpty) return;
+    if (targetUid == user.uid) return; // Jangan kirim notif ke diri sendiri
+
+    final id = '${type}_${DateTime.now().microsecondsSinceEpoch}';
+    try {
+      await _firestore
+          .collection('users')
+          .doc(targetUid)
+          .collection('notifications')
+          .doc(id)
+          .set({
+        'title': title,
+        'body': body,
+        'type': type,
+        'actorUid': user.uid,
+        if (targetId != null && targetId.isNotEmpty) 'targetId': targetId,
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint(
+          '[NotificationService] Gagal kirim notif ke $targetUid: $e');
+    }
+  }
+
+  /// Mencatat aktivitas yang kita lakukan SENDIRI ke `users/{uid}/activities`.
   Future<void> recordActivity({
     required String title,
     required String body,
     required String type,
+    String? targetId,
     bool showBanner = false,
   }) async {
-    final id = '${type}_${DateTime.now().microsecondsSinceEpoch}';
-    await _storeNotification(id: id, title: title, body: body, type: type);
+    final id = 'act_${type}_${DateTime.now().microsecondsSinceEpoch}';
+
+    final alreadyExists = _activities.any((item) => item.id == id);
+    if (!alreadyExists) {
+      _activities.insert(
+        0,
+        PushNotificationEntry(
+          id: id,
+          title: title,
+          body: body,
+          type: type,
+          targetId: targetId,
+          isRead: false,
+          receivedAt: DateTime.now(),
+        ),
+      );
+      notifyListeners();
+    }
+
+    try {
+      final user = _auth.currentUser;
+      if (user != null) {
+        await _firestore
+            .collection('users')
+            .doc(user.uid)
+            .collection('activities')
+            .doc(id)
+            .set({
+          'title': title,
+          'body': body,
+          'type': type,
+          if (targetId != null && targetId.isNotEmpty) 'targetId': targetId,
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+    } catch (e) {
+      debugPrint('[NotificationService] Gagal simpan aktivitas: $e');
+    }
+
     if (showBanner) {
       await _showLocalBanner(id: id.hashCode, title: title, body: body);
     }
   }
 
-  Future<void> _storeNotification({
+  /// Tombol tes notifikasi pop-up HP untuk memudahkan demo presentasi.
+  Future<void> sendTestPopupNotification() async {
+    final id = 'test_${DateTime.now().microsecondsSinceEpoch}';
+    const title = 'Tes Notifikasi Qcumber';
+    const body = 'Notifikasi pop-up HP berfungsi dengan baik!';
+    await _showLocalBanner(id: id.hashCode, title: title, body: body);
+  }
+
+  Future<void> _storeIncomingNotification({
     required String id,
     required String title,
     required String body,
@@ -366,7 +558,7 @@ class NotificationService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Menghapus satu notifikasi dari state lokal dan Firestore.
+  /// Menghapus satu notifikasi.
   Future<void> deleteNotification(String id) async {
     _incomingNotifications.removeWhere((item) => item.id == id);
     notifyListeners();
@@ -378,6 +570,71 @@ class NotificationService extends ChangeNotifier {
           .collection('users')
           .doc(user.uid)
           .collection('notifications')
+          .doc(id)
+          .delete();
+    } catch (_) {}
+  }
+
+  /// Menandai satu aktivitas sebagai sudah dibaca.
+  Future<void> markActivityAsRead(String id) async {
+    final index = _activities.indexWhere((item) => item.id == id);
+    if (index != -1 && !_activities[index].isRead) {
+      _activities[index] = _activities[index].copyWith(isRead: true);
+      notifyListeners();
+    }
+
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return;
+      await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .collection('activities')
+          .doc(id)
+          .update({'isRead': true});
+    } catch (_) {}
+  }
+
+  /// Menandai seluruh aktivitas sebagai sudah dibaca.
+  Future<void> markAllActivitiesAsRead() async {
+    final unreadIds =
+        _activities.where((item) => !item.isRead).map((item) => item.id).toList();
+    if (unreadIds.isEmpty) return;
+
+    for (var i = 0; i < _activities.length; i++) {
+      if (!_activities[i].isRead) {
+        _activities[i] = _activities[i].copyWith(isRead: true);
+      }
+    }
+    notifyListeners();
+
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return;
+      final batch = _firestore.batch();
+      final col = _firestore
+          .collection('users')
+          .doc(user.uid)
+          .collection('activities');
+      for (final id in unreadIds) {
+        batch.update(col.doc(id), {'isRead': true});
+      }
+      await batch.commit();
+    } catch (_) {}
+  }
+
+  /// Menghapus satu aktivitas.
+  Future<void> deleteActivity(String id) async {
+    _activities.removeWhere((item) => item.id == id);
+    notifyListeners();
+
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return;
+      await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .collection('activities')
           .doc(id)
           .delete();
     } catch (_) {}
@@ -400,6 +657,8 @@ class NotificationService extends ChangeNotifier {
             channelDescription: _androidChannel.description,
             importance: Importance.high,
             priority: Priority.high,
+            playSound: true,
+            enableVibration: true,
             icon: '@mipmap/ic_launcher',
           ),
         ),
@@ -411,6 +670,7 @@ class NotificationService extends ChangeNotifier {
   void dispose() {
     _authSub?.cancel();
     _notifSub?.cancel();
+    _activitySub?.cancel();
     super.dispose();
   }
 }

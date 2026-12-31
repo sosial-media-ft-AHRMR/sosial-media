@@ -161,32 +161,42 @@ class _CreatePostPageState extends State<CreatePostPage> {
     }
   }
 
-  void _submitPost() {
+  Future<void> _submitPost() async {
     final caption = _captionController.text.trim();
 
-    // Simpan postingan baru ke PostRepository terpusat agar langsung tampil di feed
-    PostRepository.addPost(
-      imagePath: _photos.isNotEmpty ? _photos.first : widget.imagePath,
-      caption: caption,
-      location: _selectedLocation,
-      latitude: _selectedLatitude,
-      longitude: _selectedLongitude,
-    );
+    try {
+      await PostRepository.addPost(
+        imagePath: _photos.isNotEmpty ? _photos.first : widget.imagePath,
+        caption: caption,
+        location: _selectedLocation,
+        latitude: _selectedLatitude,
+        longitude: _selectedLongitude,
+      );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          caption.isNotEmpty
-              ? 'Postingan "$caption" berhasil diunggah!'
-              : 'Postingan baru berhasil dibagikan!',
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            caption.isNotEmpty
+                ? 'Postingan "$caption" berhasil diunggah!'
+                : 'Postingan baru berhasil dibagikan!',
+          ),
+          backgroundColor: const Color(0xFF165540),
+          duration: const Duration(seconds: 2),
         ),
-        backgroundColor: const Color(0xFF165540),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
 
-    // Kembali ke halaman feed utama
-    Navigator.of(context).popUntil((route) => route.isFirst);
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengunggah postingan: $e'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   @override
