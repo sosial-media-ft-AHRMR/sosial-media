@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../services/api_service.dart';
+
 /// Model ringkas profil pengguna dari Cloud Firestore (`users/{uid}`)
 class AppUserProfile {
   final String uid;
@@ -13,6 +15,7 @@ class AppUserProfile {
   final String bio;
   final int followersCount;
   final int followingCount;
+  final DateTime? createdAt;
 
   const AppUserProfile({
     required this.uid,
@@ -24,6 +27,7 @@ class AppUserProfile {
     this.bio = '',
     this.followersCount = 0,
     this.followingCount = 0,
+    this.createdAt,
   });
 
   factory AppUserProfile.fromMap(String docId, Map<String, dynamic> map) {
@@ -44,6 +48,13 @@ class AppUserProfile {
       return int.tryParse(v?.toString() ?? '') ?? 0;
     }
 
+    DateTime? parseDate(dynamic v) {
+      if (v is Timestamp) return v.toDate();
+      if (v is DateTime) return v;
+      if (v is String && v.trim().isNotEmpty) return DateTime.tryParse(v.trim());
+      return null;
+    }
+
     return AppUserProfile(
       uid: (map['uid'] ?? docId).toString().trim().isNotEmpty
           ? (map['uid'] ?? docId).toString().trim()
@@ -56,7 +67,20 @@ class AppUserProfile {
       bio: (map['bio'] ?? 'Halo! Saya bergabung di Qcumber.').toString().trim(),
       followersCount: parseInt(map['followersCount']),
       followingCount: parseInt(map['followingCount']),
+      createdAt: parseDate(map['createdAt'] ?? map['created_at']),
     );
+  }
+
+  Map<String, dynamic> toApiSyncMap() {
+    return {
+      'uid': uid,
+      'name': name,
+      'username': username,
+      'email': email,
+      if (photoUrl.isNotEmpty) 'photo_url': photoUrl,
+      if (bio.isNotEmpty) 'bio': bio,
+      if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+    };
   }
 
   Map<String, dynamic> toCreatorMap({bool isFollowing = false}) {
@@ -141,12 +165,81 @@ class SocialService {
   }
 
   /// Stream semua pengguna terdaftar di Firestore (untuk pencarian teman)
+  /// Sekaligus otomatis menyinkronkan ke REST API MySQL (`users_sync_batch.php`)
+  /// agar seluruh akun terdaftar langsung terdata di Web Admin.
+  String? _lastSyncedSignature;
+  bool _isSyncingUsers = false;
+
+  Future<void> syncProfilesToApi(List<AppUserProfile> users) async {
+    if (users.isEmpty || _isSyncingUsers) return;
+    final signature = users
+        .map((u) => '${u.uid}|${u.name}|${u.username}|${u.email}')
+        .join(';');
+    if (signature == _lastSyncedSignature) return;
+
+    _isSyncingUsers = true;
+    try {
+      final ok = await ApiService.syncUsersBatch(
+        users.map((u) => u.toApiSyncMap()).toList(),
+      );
+      if (ok) {
+        _lastSyncedSignature = signature;
+      }
+    } finally {
+      _isSyncingUsers = false;
+    }
+  }
+
+  Future<void> syncAllUsersToApi() async {
+    try {
+      final user = _auth.currentUser;
+      if (user != null) {
+        final docRef = _db.collection('users').doc(user.uid);
+        final snap = await docRef.get();
+        if (!snap.exists) {
+          final cleanName =
+              (user.displayName != null && user.displayName!.trim().isNotEmpty)
+                  ? user.displayName!.trim()
+                  : ((user.email ?? '').contains('@')
+                      ? user.email!.split('@').first
+                      : 'Pengguna Qcumber');
+          final cleanEmail = user.email ?? '';
+          final username = cleanEmail.contains('@')
+              ? '@${cleanEmail.split('@').first}'
+              : '@${cleanName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}';
+          await docRef.set({
+            'uid': user.uid,
+            'name': cleanName,
+            'username': username,
+            'email': cleanEmail,
+            'photoUrl': user.photoURL ?? '',
+            'bio': 'Halo! Saya bergabung di Qcumber.',
+            'followersCount': 0,
+            'followingCount': 0,
+            'createdAt': FieldValue.serverTimestamp(),
+            'lastLogin': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      }
+
+      final snapshot = await _db.collection('users').get();
+      final users = snapshot.docs
+          .map((doc) => AppUserProfile.fromMap(doc.id, doc.data()))
+          .toList();
+      _lastSyncedSignature = null;
+      await syncProfilesToApi(users);
+    } catch (e) {
+      debugPrint('SocialService.syncAllUsersToApi error: $e');
+    }
+  }
+
   Stream<List<AppUserProfile>> streamAllUsers() {
     return _db.collection('users').snapshots().map((snapshot) {
       final users = snapshot.docs
           .map((doc) => AppUserProfile.fromMap(doc.id, doc.data()))
           .toList();
       users.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      syncProfilesToApi(users);
       return users;
     }).handleError((e) {
       debugPrint('SocialService.streamAllUsers error: $e');

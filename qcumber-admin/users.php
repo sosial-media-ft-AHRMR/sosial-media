@@ -1,6 +1,9 @@
 <?php
 require_once __DIR__ . '/config/koneksi.php';
 require_admin_login();
+require_once __DIR__ . '/includes/firebase_sync.php';
+
+sync_firebase_users_to_mysql($conn);
 
 $pageTitle = 'Data Users';
 $activePage = 'users';

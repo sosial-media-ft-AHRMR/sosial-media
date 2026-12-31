@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:sosial_media/screens/chat_list_screen.dart';
+import 'firebase/social_service.dart';
 import 'mode_gelap_terang/theme_controller.dart';
 import 'pembuatan_feed/feed_page.dart';
 import 'pembuatan_feed/menambah_cerita.dart';
@@ -23,6 +24,12 @@ class _MainScaffoldState extends State<MainScaffold> {
   int _currentIndex = 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GlobalKey<FeedPageState> _feedPageKey = GlobalKey<FeedPageState>();
+
+  @override
+  void initState() {
+    super.initState();
+    SocialService.instance.syncAllUsersToApi();
+  }
 
   @override
   Widget build(BuildContext context) {

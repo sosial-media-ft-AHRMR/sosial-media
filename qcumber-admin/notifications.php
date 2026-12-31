@@ -1,7 +1,10 @@
 <?php
 require_once __DIR__ . '/config/koneksi.php';
 require_admin_login();
+require_once __DIR__ . '/includes/firebase_sync.php';
 require_once __DIR__ . '/includes/notifications_helper.php';
+
+sync_firebase_users_to_mysql($conn);
 
 $allowedBackPages = ['index.php', 'users.php', 'posts.php', 'reports.php', 'notifications.php'];
 

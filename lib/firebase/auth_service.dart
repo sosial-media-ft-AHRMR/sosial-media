@@ -44,7 +44,9 @@ class AuthService {
       final cleanName = name.trim();
       final defaultUsername = cleanName.replaceAll(RegExp(r'\s+'), '').toLowerCase();
 
+      ApiService.currentUserUid = user.uid;
       ApiService.currentUserName = cleanName;
+      ApiService.currentUsername = '@$defaultUsername';
       ApiService.currentUserEmail = email.trim();
       ApiService.currentUserPhotoUrl = '';
 
@@ -57,6 +59,8 @@ class AuthService {
           'email': email.trim(),
           'photoUrl': '',
           'bio': 'Halo! Saya baru bergabung di Qcumber.',
+          'followersCount': 0,
+          'followingCount': 0,
           'createdAt': FieldValue.serverTimestamp(),
           'lastLogin': FieldValue.serverTimestamp(),
         });
@@ -78,17 +82,41 @@ class AuthService {
 
     final user = userCredential.user;
     if (user != null) {
-      ApiService.currentUserName =
+      final cleanName =
           (user.displayName != null && user.displayName!.trim().isNotEmpty)
               ? user.displayName!.trim()
               : email.split('@').first;
-      ApiService.currentUserEmail = user.email ?? email.trim();
+      final cleanEmail = user.email ?? email.trim();
+      final defaultUsername =
+          '@${cleanName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}';
+
+      ApiService.currentUserUid = user.uid;
+      ApiService.currentUserName = cleanName;
+      ApiService.currentUsername = defaultUsername;
+      ApiService.currentUserEmail = cleanEmail;
       ApiService.currentUserPhotoUrl = user.photoURL ?? '';
       try {
-        // Perbarui waktu login terakhir
-        await _firestore.collection('users').doc(user.uid).set({
-          'lastLogin': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        final docRef = _firestore.collection('users').doc(user.uid);
+        final snapshot = await docRef.get();
+        if (!snapshot.exists) {
+          await docRef.set({
+            'uid': user.uid,
+            'name': cleanName,
+            'username': defaultUsername,
+            'email': cleanEmail,
+            'photoUrl': user.photoURL ?? '',
+            'bio': 'Halo! Saya bergabung di Qcumber.',
+            'followersCount': 0,
+            'followingCount': 0,
+            'createdAt': FieldValue.serverTimestamp(),
+            'lastLogin': FieldValue.serverTimestamp(),
+          });
+        } else {
+          // Perbarui waktu login terakhir
+          await docRef.set({
+            'lastLogin': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
       } catch (_) {}
     }
 
@@ -115,24 +143,30 @@ class AuthService {
     final user = userCredential.user;
 
     if (user != null) {
+      final displayName =
+          user.displayName ?? googleUser.displayName ?? 'Pengguna Qcumber';
+      final userEmail = user.email ?? googleUser.email;
+      final photoUrl = user.photoURL ?? googleUser.photoUrl ?? '';
+      final defaultUsername = userEmail.contains('@')
+          ? '@${userEmail.split('@').first}'
+          : '@${displayName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}';
+
+      ApiService.currentUserUid = user.uid;
+      ApiService.currentUserName = displayName;
+      ApiService.currentUsername = defaultUsername;
+      ApiService.currentUserEmail = userEmail;
+      ApiService.currentUserPhotoUrl = photoUrl;
+
       try {
         final docRef = _firestore.collection('users').doc(user.uid);
         final snapshot = await docRef.get();
 
         if (!snapshot.exists) {
-          final displayName =
-              user.displayName ?? googleUser.displayName ?? 'Pengguna Qcumber';
-          final email = user.email ?? googleUser.email;
-          final photoUrl = user.photoURL ?? googleUser.photoUrl ?? '';
-          final defaultUsername = email.contains('@')
-              ? '@${email.split('@').first}'
-              : '@${displayName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}';
-
           await docRef.set({
             'uid': user.uid,
             'name': displayName,
             'username': defaultUsername,
-            'email': email,
+            'email': userEmail,
             'photoUrl': photoUrl,
             'bio': 'Halo! Saya baru bergabung di Qcumber.',
             'followersCount': 0,
@@ -215,7 +249,9 @@ class AuthService {
 
   /// Keluar / Logout
   Future<void> signOut() async {
+    ApiService.currentUserUid = 'uid_alexumber';
     ApiService.currentUserName = 'Pengguna Qcumber';
+    ApiService.currentUsername = 'Alexumber';
     ApiService.currentUserEmail = '';
     ApiService.currentUserPhotoUrl = '';
     try {

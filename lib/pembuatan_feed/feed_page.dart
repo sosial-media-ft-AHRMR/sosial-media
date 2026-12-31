@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/social_service.dart';
 import '../models/post_item.dart';
 import '../models/story_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
@@ -96,7 +97,10 @@ class FeedPageState extends State<FeedPage> {
               child: RefreshIndicator(
                 color: const Color(0xFF165540),
                 onRefresh: () async {
-                  await PostRepository.loadFromApi();
+                  await Future.wait([
+                    PostRepository.loadFromApi(),
+                    SocialService.instance.syncAllUsersToApi(),
+                  ]);
                   if (mounted) setState(() {});
                 },
                 child: CustomScrollView(

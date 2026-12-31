@@ -119,6 +119,32 @@ class ApiService {
     }
   }
 
+  /// 1b. Sinkronisasi massal daftar user dari Firestore ke MySQL (users_sync_batch.php)
+  static Future<bool> syncUsersBatch(List<Map<String, dynamic>> users) async {
+    if (users.isEmpty) return true;
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/users_sync_batch.php'),
+            headers: {
+              ..._authHeaders(),
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'users': users}),
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        return data is Map && data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.syncUsersBatch fallback (server offline): $e');
+      return false;
+    }
+  }
+
   /// 2. Mengambil daftar postingan feed dari MySQL (posts_get.php)
   static Future<List<Map<String, dynamic>>?> fetchPosts() async {
     try {
