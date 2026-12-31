@@ -206,13 +206,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           text: text,
           type: 'text',
         );
-      } catch (_) {
+      } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Gagal mengirim pesan. Cek koneksi atau aturan Firestore.',
-                style: TextStyle(color: Colors.white),
+                'Gagal mengirim pesan: $e',
+                style: const TextStyle(color: Colors.white),
               ),
               backgroundColor: Colors.red,
             ),

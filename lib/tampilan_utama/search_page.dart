@@ -198,8 +198,11 @@ class _SearchPageState extends State<SearchPage> {
         .toList();
 
     if (query.isEmpty) {
-      // Saat input kosong, tampilkan teman asli yang terdaftar agar mudah dicari & di-follow
-      return realMapped;
+      // Saat input kosong, tampilkan pengguna asli Firestore dan kreator contoh Figma
+      return [
+        ...realMapped,
+        ..._sampleCreators,
+      ];
     }
 
     bool matches(Map<String, dynamic> c) {
