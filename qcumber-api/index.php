@@ -26,6 +26,7 @@ respond(true, 'Qcumber REST API (mysqli) berjalan normal.', [
     'endpoints' => [
         'POST   /auth_sync.php'        => 'Simpan / perbarui user Firebase & fcm_token',
         'POST   /users_sync_batch.php' => 'Sinkronisasi massal daftar user terdaftar ke MySQL',
+        'GET    /users_get.php'        => 'Ambil daftar seluruh user terdaftar (?q=&limit=)',
         'GET    /user_get.php?uid='    => 'Ambil detail profil user',
         'POST   /user_update.php'     => 'Perbarui profil user (nama, username, bio, photo_url)',
         'GET    /posts_get.php'       => 'Ambil daftar postingan (?user_uid=&current_uid=&limit=&offset=)',

@@ -169,6 +169,7 @@ class SocialService {
   /// agar seluruh akun terdaftar langsung terdata di Web Admin.
   String? _lastSyncedSignature;
   bool _isSyncingUsers = false;
+  String? lastFirestoreError;
 
   Future<void> syncProfilesToApi(List<AppUserProfile> users) async {
     if (users.isEmpty || _isSyncingUsers) return;
@@ -192,6 +193,7 @@ class SocialService {
 
   Future<void> syncAllUsersToApi() async {
     try {
+      lastFirestoreError = null;
       final user = _auth.currentUser;
       if (user != null) {
         final docRef = _db.collection('users').doc(user.uid);
@@ -229,20 +231,20 @@ class SocialService {
       _lastSyncedSignature = null;
       await syncProfilesToApi(users);
     } catch (e) {
+      lastFirestoreError = e.toString();
       debugPrint('SocialService.syncAllUsersToApi error: $e');
     }
   }
 
   Stream<List<AppUserProfile>> streamAllUsers() {
     return _db.collection('users').snapshots().map((snapshot) {
+      lastFirestoreError = null;
       final users = snapshot.docs
           .map((doc) => AppUserProfile.fromMap(doc.id, doc.data()))
           .toList();
       users.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       syncProfilesToApi(users);
       return users;
-    }).handleError((e) {
-      debugPrint('SocialService.streamAllUsers error: $e');
     });
   }
 

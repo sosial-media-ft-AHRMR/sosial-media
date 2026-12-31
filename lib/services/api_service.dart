@@ -145,6 +145,31 @@ class ApiService {
     }
   }
 
+  /// 1c. Mengambil daftar semua akun terdaftar dari MySQL (users_get.php)
+  static Future<List<Map<String, dynamic>>?> fetchUsers({
+    String query = '',
+    int limit = 100,
+  }) async {
+    try {
+      final uri = Uri.parse(
+        '$baseUrl/users_get.php?q=${Uri.encodeComponent(query.trim())}&limit=$limit',
+      );
+      final response = await http.get(uri).timeout(_timeout);
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> &&
+            decoded['status'] == true &&
+            decoded['data'] is List) {
+          return List<Map<String, dynamic>>.from(decoded['data']);
+        }
+      }
+      return null;
+    } catch (e) {
+      debugPrint('ApiService.fetchUsers fallback (server offline): $e');
+      return null;
+    }
+  }
+
   /// 2. Mengambil daftar postingan feed dari MySQL (posts_get.php)
   static Future<List<Map<String, dynamic>>?> fetchPosts() async {
     try {
