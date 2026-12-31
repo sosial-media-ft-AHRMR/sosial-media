@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:sosial_media/firebase/social_service.dart';
 import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/chat_room_screen.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
+import 'package:sosial_media/widgets/user_avatar_image.dart';
 
 /// Model data untuk item percakapan di Chat List
 class ChatItemData {
@@ -11,6 +15,8 @@ class ChatItemData {
   final String time;
   final bool isAktif;
   final String avatarAsset;
+  final String? peerUid;
+  final String peerUsername;
 
   const ChatItemData({
     required this.id,
@@ -19,6 +25,8 @@ class ChatItemData {
     required this.time,
     required this.isAktif,
     required this.avatarAsset,
+    this.peerUid,
+    this.peerUsername = '',
   });
 }
 
@@ -91,30 +99,68 @@ class _ChatListScreenState extends State<ChatListScreen> {
     ),
   ];
 
+  List<ChatItemData> _realChats = [];
   List<ChatItemData> _filteredChats = [];
+  StreamSubscription<List<FirestoreChatSummary>>? _chatsSub;
 
   @override
   void initState() {
     super.initState();
     _filteredChats = _allChats;
     _searchController.addListener(_onSearchChanged);
+    _subscribeRealChats();
+  }
+
+  void _subscribeRealChats() {
+    final myUid = SocialService.instance.currentUid;
+    if (myUid == null || myUid.isEmpty) return;
+    try {
+      _chatsSub = SocialService.instance.streamUserChats(myUid).listen(
+        (summaries) {
+          if (!mounted) return;
+          _realChats = summaries
+              .map(
+                (s) => ChatItemData(
+                  id: s.chatId,
+                  name: s.peerName,
+                  lastMessage: s.lastMessage,
+                  time: s.formattedTime,
+                  isAktif: true,
+                  avatarAsset: s.peerPhotoUrl,
+                  peerUid: s.peerUid,
+                  peerUsername: s.peerUsername,
+                ),
+              )
+              .toList();
+          _applyFilter();
+        },
+        onError: (_) {},
+      );
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _chatsSub?.cancel();
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     super.dispose();
   }
 
   void _onSearchChanged() {
+    _applyFilter();
+  }
+
+  void _applyFilter() {
     final query = _searchController.text.trim().toLowerCase();
+    final combined = [..._realChats, ..._allChats];
     setState(() {
       if (query.isEmpty) {
-        _filteredChats = _allChats;
+        _filteredChats = combined;
       } else {
-        _filteredChats = _allChats.where((chat) {
+        _filteredChats = combined.where((chat) {
           return chat.name.toLowerCase().contains(query) ||
+              chat.peerUsername.toLowerCase().contains(query) ||
               chat.lastMessage.toLowerCase().contains(query);
         }).toList();
       }
@@ -124,8 +170,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
   void _openChatRoom(ChatItemData chat) {
     Navigator.of(context).push(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            ChatRoomScreen(contactName: chat.name, avatarAsset: chat.avatarAsset),
+        pageBuilder: (context, animation, secondaryAnimation) => ChatRoomScreen(
+          contactName: chat.name,
+          avatarAsset: chat.avatarAsset,
+          peerUid: chat.peerUid,
+          peerUsername: chat.peerUsername,
+        ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return SlideTransition(
             position: Tween<Offset>(
@@ -353,21 +403,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
                         ),
                       ],
                     ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        chat.avatarAsset,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            color: const Color(0xFFD8E4D5),
-                            child: const Icon(
-                              Icons.person,
-                              color: Color(0xFF165540),
-                              size: 32,
-                            ),
-                          );
-                        },
-                      ),
+                    child: UserAvatarImage(
+                      imageUrl: chat.avatarAsset,
+                      size: 58,
+                      backgroundColor: const Color(0xFFD8E4D5),
+                      iconColor: const Color(0xFF165540),
+                      iconSize: 32,
                     ),
                   ),
 

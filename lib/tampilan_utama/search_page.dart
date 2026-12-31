@@ -1,15 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/social_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../profil/profil.dart';
+import '../screens/chat_room_screen.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/user_avatar_image.dart';
 
-/// Halaman Pencarian Qcumber Sesuai 100% dengan Figma Searching-1.png & Searching.png
-/// - Saat input kosong: history dihilangkan (tampilan bersih seperti Gambar 1)
-/// - Saat mencari: hasil profil muncul (seperti Gambar 2)
-/// - Saat item profil diklik: membuka profil persis sesuai profil yang ditekan (seperti Gambar 1)
-/// - Menggunakan gradasi latar belakang resmi QcumberColors.pageBackgroundGradient
+/// Halaman Pencarian Qcumber
+/// - Terhubung real-time dengan Cloud Firestore (`users`) sehingga bisa mencari teman asli
+///   berdasarkan nama, @username, atau email, saling Follow, dan langsung buka Chat!
+/// - Tetap menampilkan kreator contoh Figma agar hasil pencarian selalu kaya & familiar.
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
 
@@ -20,7 +24,7 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   final TextEditingController _searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> _allCreators = [
+  final List<Map<String, dynamic>> _sampleCreators = [
     {
       'username': 'Qcumber',
       'handle': '@qcumber',
@@ -34,6 +38,7 @@ class _SearchPageState extends State<SearchPage> {
       'postQuote': '',
       'postImageUrl': '',
       'isFollowing': false,
+      'isRealUser': false,
     },
     {
       'username': 'Alexumber',
@@ -48,6 +53,7 @@ class _SearchPageState extends State<SearchPage> {
       'postQuote': 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
       'postImageUrl': 'assets/feed/alexumber_post1.jpg',
       'isFollowing': false,
+      'isRealUser': false,
     },
     {
       'username': 'Your.Idol',
@@ -62,6 +68,7 @@ class _SearchPageState extends State<SearchPage> {
       'postQuote': 'Melodi terbaik tercipta saat hati merasa tenang dan bebas.',
       'postImageUrl': 'assets/feed/post_bali.png',
       'isFollowing': true,
+      'isRealUser': false,
     },
     {
       'username': 'thv',
@@ -73,9 +80,11 @@ class _SearchPageState extends State<SearchPage> {
       'coverUrl': 'assets/feed/alexumber_cover.jpg',
       'bio': 'Seoul vibes. Winter rain & city lights.',
       'joinedDate': 'Bergabung Desember 2022',
-      'postQuote': 'Rainy days in Seoul hit differently when looking outside the car window.',
+      'postQuote':
+          'Rainy days in Seoul hit differently when looking outside the car window.',
       'postImageUrl': 'assets/feed/post_thv.png',
       'isFollowing': false,
+      'isRealUser': false,
     },
     {
       'username': 'Shawn',
@@ -91,6 +100,7 @@ class _SearchPageState extends State<SearchPage> {
           'A cup of dark roast and a good chapter before the day starts.',
       'postImageUrl': 'assets/feed/post_shawn.png',
       'isFollowing': false,
+      'isRealUser': false,
     },
     {
       'username': 'Peter',
@@ -105,6 +115,7 @@ class _SearchPageState extends State<SearchPage> {
       'postQuote': 'Capture the shadows first; light will always find its way.',
       'postImageUrl': 'assets/feed/post_peter.png',
       'isFollowing': false,
+      'isRealUser': false,
     },
     {
       'username': 'MrShadow',
@@ -119,49 +130,102 @@ class _SearchPageState extends State<SearchPage> {
       'postQuote': 'Night walks along Amsterdam canals never get old.',
       'postImageUrl': 'assets/feed/post_amsterdam.png',
       'isFollowing': false,
+      'isRealUser': false,
     },
   ];
 
-  // Awalnya KOSONG agar tidak ada history yang muncul (Sesuai Gambar 1)
-  List<Map<String, dynamic>> _filteredCreators = [];
+  List<AppUserProfile> _realUsers = [];
+  Set<String> _followingIds = {};
+  final Set<String> _pendingFollowUids = {};
+
+  StreamSubscription<List<AppUserProfile>>? _usersSub;
+  StreamSubscription<Set<String>>? _followingSub;
 
   @override
   void initState() {
     super.initState();
-    _filteredCreators = [];
     _searchController.addListener(_onSearchChanged);
+    _subscribeFirestore();
+  }
+
+  void _subscribeFirestore() {
+    try {
+      _usersSub = SocialService.instance.streamAllUsers().listen(
+        (users) {
+          if (mounted) {
+            setState(() => _realUsers = users);
+          }
+        },
+        onError: (_) {},
+      );
+
+      final myUid = SocialService.instance.currentUid;
+      if (myUid != null && myUid.isNotEmpty) {
+        _followingSub = SocialService.instance.streamFollowingIds(myUid).listen(
+          (ids) {
+            if (mounted) {
+              setState(() => _followingIds = ids);
+            }
+          },
+          onError: (_) {},
+        );
+      }
+    } catch (_) {
+      // Firestore belum siap / offline: tetap tampilkan akun contoh
+    }
   }
 
   @override
   void dispose() {
+    _usersSub?.cancel();
+    _followingSub?.cancel();
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     super.dispose();
   }
 
   void _onSearchChanged() {
-    final query = _searchController.text.trim().toLowerCase();
-    setState(() {
-      // Jika input kosong, hilangkan seluruh daftar history (Sesuai Gambar 1)
-      if (query.isEmpty) {
-        _filteredCreators = [];
-      } else {
-        // Tampilkan hanya akun/profil yang cocok saat diketik (Sesuai Gambar 2)
-        _filteredCreators = _allCreators.where((creator) {
-          final username = creator['username'].toString().toLowerCase();
-          final subtitle = creator['subtitle'].toString().toLowerCase();
-          final handle = creator['handle'].toString().toLowerCase();
-          return username.contains(query) ||
-              subtitle.contains(query) ||
-              handle.contains(query);
-        }).toList();
-      }
-    });
+    setState(() {});
   }
 
-  /// Membuka profil persis sesuai profil pencarian yang ditekan (Sesuai Desain Figma Profil)
+  List<Map<String, dynamic>> _buildVisibleResults() {
+    final query = _searchController.text.trim().toLowerCase();
+    final myUid = SocialService.instance.currentUid;
+
+    final realMapped = _realUsers
+        .where((u) => query.isNotEmpty || u.uid != myUid)
+        .map((u) => u.toCreatorMap(isFollowing: _followingIds.contains(u.uid)))
+        .toList();
+
+    if (query.isEmpty) {
+      // Saat input kosong, tampilkan teman asli yang terdaftar agar mudah dicari & di-follow
+      return realMapped;
+    }
+
+    bool matches(Map<String, dynamic> c) {
+      final username = (c['username'] ?? '').toString().toLowerCase();
+      final subtitle = (c['subtitle'] ?? '').toString().toLowerCase();
+      final handle = (c['handle'] ?? '').toString().toLowerCase();
+      final email = (c['email'] ?? '').toString().toLowerCase();
+      return username.contains(query) ||
+          subtitle.contains(query) ||
+          handle.contains(query) ||
+          email.contains(query);
+    }
+
+    return [
+      ...realMapped.where(matches),
+      ..._sampleCreators.where(matches),
+    ];
+  }
+
   void _openProfile(Map<String, dynamic> creator) {
-    if (creator['username'] == 'Alexumber') {
+    final myUid = SocialService.instance.currentUid;
+    final targetUid = (creator['uid'] ?? '').toString();
+    final isReal = creator['isRealUser'] == true;
+
+    if ((isReal && myUid != null && targetUid == myUid) ||
+        (!isReal && creator['username'] == 'Alexumber')) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -179,13 +243,96 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
+  Future<void> _handleToggleFollow(Map<String, dynamic> creator) async {
+    final isReal = creator['isRealUser'] == true;
+    final name = (creator['username'] ?? 'Pengguna').toString();
+
+    if (!isReal) {
+      final prev = creator['isFollowing'] == true;
+      setState(() {
+        creator['isFollowing'] = !prev;
+      });
+      _showSnack(prev
+          ? 'Berhenti mengikuti $name'
+          : 'Sekarang Anda mengikuti $name');
+      return;
+    }
+
+    final myUid = SocialService.instance.currentUid;
+    final targetUid = (creator['uid'] ?? '').toString();
+    if (myUid == null || myUid.isEmpty) {
+      _showSnack('Silakan login dulu untuk mengikuti teman.', isError: true);
+      return;
+    }
+    if (targetUid == myUid || _pendingFollowUids.contains(targetUid)) return;
+
+    setState(() => _pendingFollowUids.add(targetUid));
+    try {
+      final nowFollowing = await SocialService.instance.toggleFollow(
+        myUid: myUid,
+        targetUid: targetUid,
+      );
+      if (mounted) {
+        _showSnack(nowFollowing
+            ? 'Sekarang Anda mengikuti $name'
+            : 'Berhenti mengikuti $name');
+      }
+    } catch (e) {
+      if (mounted) {
+        _showSnack('Gagal memperbarui status follow. Cek koneksi / aturan Firestore.', isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _pendingFollowUids.remove(targetUid));
+      }
+    }
+  }
+
+  void _openChatWith(Map<String, dynamic> creator) {
+    final myUid = SocialService.instance.currentUid;
+    final targetUid = (creator['uid'] ?? '').toString();
+    final isReal = creator['isRealUser'] == true &&
+        myUid != null &&
+        targetUid.isNotEmpty &&
+        targetUid != myUid;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatRoomScreen(
+          contactName: (creator['username'] ?? 'Teman').toString(),
+          avatarAsset: (creator['avatarUrl'] ?? '').toString(),
+          peerUid: isReal ? targetUid : null,
+          peerUsername: (creator['handle'] ?? '').toString(),
+        ),
+      ),
+    );
+  }
+
+  void _showSnack(String msg, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+        ),
+        backgroundColor:
+            isError ? Colors.red.shade700 : QcumberColors.primaryGreen,
+        duration: const Duration(milliseconds: 1400),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = ThemeController.instance.isDarkMode;
+    final primaryText = ThemeController.instance.primaryTextColor;
+    final query = _searchController.text.trim();
+    final results = _buildVisibleResults();
+
     return Container(
       width: double.infinity,
       height: double.infinity,
-      // Gradasi warna latar belakang resmi sesuai Foto Kedua
       decoration: BoxDecoration(
         gradient: isDark
             ? QcumberColors.darkModeGradient
@@ -198,7 +345,7 @@ class _SearchPageState extends State<SearchPage> {
           children: [
             const SizedBox(height: 20),
 
-            // 1. Judul "Pencarian" (Sesuai Figma Searching-1.png & Gambar 1)
+            // 1. Judul "Pencarian"
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
               child: Text(
@@ -206,7 +353,7 @@ class _SearchPageState extends State<SearchPage> {
                 style: GoogleFonts.poppins(
                   fontSize: 34,
                   fontWeight: FontWeight.w700,
-                  color: ThemeController.instance.primaryTextColor,
+                  color: primaryText,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -214,15 +361,20 @@ class _SearchPageState extends State<SearchPage> {
 
             const SizedBox(height: 18),
 
-            // 2. Kotak Input Pencarian dengan Border Tipis & Ikon Kaca Pembesar (Gambar 1 & 2)
+            // 2. Kotak Input Pencarian
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
               child: Container(
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F5EE),
+                  color: isDark
+                      ? const Color(0xFF2D3326)
+                      : const Color(0xFFF0F5EE),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.black, width: 1.2),
+                  border: Border.all(
+                    color: isDark ? QcumberColors.lightSage : Colors.black,
+                    width: 1.2,
+                  ),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -233,23 +385,43 @@ class _SearchPageState extends State<SearchPage> {
                         style: GoogleFonts.poppins(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: QcumberColors.primaryGreen,
+                          color: isDark
+                              ? Colors.white
+                              : QcumberColors.primaryGreen,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Search...',
+                          hintText: 'Cari nama, @username, atau email...',
                           hintStyle: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w400,
-                            color: const Color(0xFF7A977A),
+                            color: isDark
+                                ? Colors.white54
+                                : const Color(0xFF7A977A),
                           ),
                           border: InputBorder.none,
                           isDense: true,
                         ),
                       ),
                     ),
-                    const Icon(
+                    if (query.isNotEmpty)
+                      GestureDetector(
+                        onTap: () => _searchController.clear(),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Icon(
+                            Icons.close_rounded,
+                            color: isDark
+                                ? Colors.white70
+                                : QcumberColors.primaryGreen,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    Icon(
                       Icons.search_rounded,
-                      color: QcumberColors.primaryGreen,
+                      color: isDark
+                          ? QcumberColors.limeGreen
+                          : QcumberColors.primaryGreen,
                       size: 26,
                     ),
                   ],
@@ -257,20 +429,46 @@ class _SearchPageState extends State<SearchPage> {
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
 
-            // 3. Daftar Hasil Pencarian (KOSONG saat belum mencari, MUNCUL saat diketik)
+            if (query.isEmpty && results.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text(
+                  'Teman di Qcumber',
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? QcumberColors.limeGreen
+                        : QcumberColors.sageText,
+                  ),
+                ),
+              ),
+
+            // 3. Daftar Hasil Pencarian / Teman Terdaftar
             Expanded(
-              child: _filteredCreators.isEmpty
-                  ? const SizedBox.shrink()
+              child: results.isEmpty
+                  ? (query.isEmpty
+                      ? const SizedBox.shrink()
+                      : Center(
+                          child: Text(
+                            'Akun "$query" tidak ditemukan',
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              color: isDark
+                                  ? Colors.white60
+                                  : QcumberColors.sageText,
+                            ),
+                          ),
+                        ))
                   : ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                      itemCount: _filteredCreators.length,
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+                      itemCount: results.length,
                       separatorBuilder: (context, index) =>
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 16),
                       itemBuilder: (context, index) {
-                        final creator = _filteredCreators[index];
-                        return _buildCreatorItem(creator);
+                        return _buildCreatorItem(results[index], isDark);
                       },
                     ),
             ),
@@ -280,10 +478,17 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  /// Item profil hasil pencarian sesuai Gambar 2 Figma
-  /// Tapping profil membuka halaman profil dinamis sesuai akun yang ditekan
-  Widget _buildCreatorItem(Map<String, dynamic> creator) {
-    final bool isFollowing = creator['isFollowing'] as bool;
+  Widget _buildCreatorItem(Map<String, dynamic> creator, bool isDark) {
+    final myUid = SocialService.instance.currentUid;
+    final targetUid = (creator['uid'] ?? '').toString();
+    final isSelf = creator['isRealUser'] == true &&
+        myUid != null &&
+        targetUid == myUid;
+    final bool isFollowing = creator['isFollowing'] == true;
+    final bool isPending = _pendingFollowUids.contains(targetUid);
+    final bool isReal = creator['isRealUser'] == true;
+    final nameColor = isDark ? Colors.white : QcumberColors.primaryGreen;
+    final subColor = isDark ? Colors.white70 : QcumberColors.sageText;
 
     return GestureDetector(
       onTap: () => _openProfile(creator),
@@ -291,48 +496,64 @@ class _SearchPageState extends State<SearchPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Avatar Bulat menggunakan Image.asset
-          Container(
-            width: 54,
-            height: 54,
-            decoration: const BoxDecoration(shape: BoxShape.circle),
-            child: ClipOval(
-              child: Image.asset(
-                creator['avatarUrl'],
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  color: const Color(0xFFE2E8F0),
-                  child: const Icon(
-                    Icons.person,
-                    color: QcumberColors.primaryGreen,
-                    size: 30,
-                  ),
-                ),
-              ),
-            ),
+          UserAvatarImage(
+            imageUrl: (creator['avatarUrl'] ?? '').toString(),
+            size: 54,
+            backgroundColor:
+                isDark ? const Color(0xFF394631) : const Color(0xFFE2E8F0),
+            iconColor: nameColor,
           ),
-
           const SizedBox(width: 14),
-
-          // Info Kreator (Nama, Slogan, Pengikut)
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  creator['username'],
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: QcumberColors.primaryGreen,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        (creator['username'] ?? 'Pengguna').toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: nameColor,
+                        ),
+                      ),
+                    ),
+                    if (isReal) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: QcumberColors.primaryGreen
+                              .withValues(alpha: isDark ? 0.45 : 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          isSelf ? 'Kamu' : 'Teman',
+                          style: GoogleFonts.poppins(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? QcumberColors.limeGreen
+                                : QcumberColors.primaryGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 Text(
-                  creator['subtitle'],
+                  (creator['subtitle'] ?? '').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.poppins(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w400,
-                    color: QcumberColors.sageText,
+                    color: subColor,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -341,55 +562,82 @@ class _SearchPageState extends State<SearchPage> {
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: QcumberColors.primaryGreen,
+                    color: isDark
+                        ? QcumberColors.limeGreen
+                        : QcumberColors.primaryGreen,
                   ),
                 ),
               ],
             ),
           ),
-
-          // Tombol "Ikuti" (atau "Mengikuti")
-          GestureDetector(
-            onTap: () {
-              setState(() {
-                creator['isFollowing'] = !isFollowing;
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    isFollowing
-                        ? 'Berhenti mengikuti ${creator['username']}'
-                        : 'Sekarang Anda mengikuti ${creator['username']}',
-                    style: GoogleFonts.poppins(fontSize: 13),
+          if (!isSelf) ...[
+            if (isReal)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: InkWell(
+                  onTap: () => _openChatWith(creator),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF394631)
+                          : const Color(0xFFE2EDE0),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      size: 18,
+                      color: nameColor,
+                    ),
                   ),
-                  backgroundColor: QcumberColors.primaryGreen,
-                  duration: const Duration(seconds: 1),
-                ),
-              );
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              decoration: BoxDecoration(
-                color: isFollowing ? Colors.white : QcumberColors.primaryGreen,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: QcumberColors.primaryGreen,
-                  width: 1.5,
                 ),
               ),
-              child: Text(
-                isFollowing ? 'Mengikuti' : 'Ikuti',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+            GestureDetector(
+              onTap: isPending ? null : () => _handleToggleFollow(creator),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
                   color: isFollowing
-                      ? QcumberColors.primaryGreen
-                      : Colors.white,
+                      ? (isDark ? Colors.transparent : Colors.white)
+                      : QcumberColors.primaryGreen,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isDark
+                        ? QcumberColors.limeGreen
+                        : QcumberColors.primaryGreen,
+                    width: 1.5,
+                  ),
                 ),
+                child: isPending
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: isFollowing
+                              ? QcumberColors.primaryGreen
+                              : Colors.white,
+                        ),
+                      )
+                    : Text(
+                        isFollowing ? 'Mengikuti' : 'Ikuti',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: isFollowing
+                              ? (isDark
+                                  ? QcumberColors.limeGreen
+                                  : QcumberColors.primaryGreen)
+                              : Colors.white,
+                        ),
+                      ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -1,0 +1,402 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+/// Model ringkas profil pengguna dari Cloud Firestore (`users/{uid}`)
+class AppUserProfile {
+  final String uid;
+  final String name;
+  final String username;
+  final String email;
+  final String photoUrl;
+  final String coverUrl;
+  final String bio;
+  final int followersCount;
+  final int followingCount;
+
+  const AppUserProfile({
+    required this.uid,
+    required this.name,
+    required this.username,
+    required this.email,
+    this.photoUrl = '',
+    this.coverUrl = '',
+    this.bio = '',
+    this.followersCount = 0,
+    this.followingCount = 0,
+  });
+
+  factory AppUserProfile.fromMap(String docId, Map<String, dynamic> map) {
+    final rawName = (map['name'] ?? '').toString().trim();
+    final rawEmail = (map['email'] ?? '').toString().trim();
+    final rawUsername = (map['username'] ?? '').toString().trim();
+
+    final name = rawName.isNotEmpty
+        ? rawName
+        : (rawEmail.contains('@') ? rawEmail.split('@').first : 'Pengguna');
+    final username = rawUsername.isNotEmpty
+        ? (rawUsername.startsWith('@') ? rawUsername : '@$rawUsername')
+        : '@${name.replaceAll(RegExp(r'\s+'), '').toLowerCase()}';
+
+    int parseInt(dynamic v) {
+      if (v is int) return v < 0 ? 0 : v;
+      if (v is num) return v.toInt() < 0 ? 0 : v.toInt();
+      return int.tryParse(v?.toString() ?? '') ?? 0;
+    }
+
+    return AppUserProfile(
+      uid: (map['uid'] ?? docId).toString().trim().isNotEmpty
+          ? (map['uid'] ?? docId).toString().trim()
+          : docId,
+      name: name,
+      username: username,
+      email: rawEmail,
+      photoUrl: (map['photoUrl'] ?? map['photo_url'] ?? '').toString().trim(),
+      coverUrl: (map['coverUrl'] ?? map['cover_url'] ?? '').toString().trim(),
+      bio: (map['bio'] ?? 'Halo! Saya bergabung di Qcumber.').toString().trim(),
+      followersCount: parseInt(map['followersCount']),
+      followingCount: parseInt(map['followingCount']),
+    );
+  }
+
+  Map<String, dynamic> toCreatorMap({bool isFollowing = false}) {
+    return {
+      'uid': uid,
+      'isRealUser': true,
+      'username': name,
+      'handle': username,
+      'email': email,
+      'subtitle': email.isNotEmpty ? email : username,
+      'followers': '$followersCount',
+      'following': '$followingCount',
+      'followersCount': followersCount,
+      'followingCount': followingCount,
+      'avatarUrl': photoUrl,
+      'coverUrl': coverUrl.isNotEmpty ? coverUrl : 'assets/feed/qcumber_cover.png',
+      'bio': bio,
+      'isFollowing': isFollowing,
+      'isVerified': false,
+    };
+  }
+}
+
+/// Model percakapan 1-on-1 dari Cloud Firestore (`chats/{chatId}`)
+class FirestoreChatSummary {
+  final String chatId;
+  final String peerUid;
+  final String peerName;
+  final String peerUsername;
+  final String peerPhotoUrl;
+  final String lastMessage;
+  final DateTime? lastMessageTime;
+
+  const FirestoreChatSummary({
+    required this.chatId,
+    required this.peerUid,
+    required this.peerName,
+    required this.peerUsername,
+    required this.peerPhotoUrl,
+    required this.lastMessage,
+    this.lastMessageTime,
+  });
+
+  String get formattedTime {
+    final dt = lastMessageTime;
+    if (dt == null) return '';
+    final now = DateTime.now();
+    if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
+      final hh = dt.hour.toString().padLeft(2, '0');
+      final mm = dt.minute.toString().padLeft(2, '0');
+      return '$hh.$mm';
+    }
+    final dd = dt.day.toString().padLeft(2, '0');
+    final mo = dt.month.toString().padLeft(2, '0');
+    return '$dd/$mo';
+  }
+}
+
+/// Layanan sosial real-time berbasis Cloud Firestore:
+/// - Pencarian akun teman (`users`)
+/// - Saling Follow / Unfollow (`users/{uid}/following` & `followers`)
+/// - Chat 1-on-1 real-time (`chats/{chatId}/messages`)
+class SocialService {
+  static final SocialService instance = SocialService._internal();
+  SocialService._internal();
+
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+
+  String? get currentUid {
+    try {
+      return _auth.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Membuat ID ruang chat deterministik agar 2 user selalu masuk room yang sama
+  static String buildChatId(String uidA, String uidB) {
+    final sorted = [uidA, uidB]..sort();
+    return '${sorted[0]}_${sorted[1]}';
+  }
+
+  /// Stream semua pengguna terdaftar di Firestore (untuk pencarian teman)
+  Stream<List<AppUserProfile>> streamAllUsers() {
+    return _db.collection('users').snapshots().map((snapshot) {
+      final users = snapshot.docs
+          .map((doc) => AppUserProfile.fromMap(doc.id, doc.data()))
+          .toList();
+      users.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      return users;
+    }).handleError((e) {
+      debugPrint('SocialService.streamAllUsers error: $e');
+    });
+  }
+
+  /// Stream profil satu pengguna (untuk counter Pengikut / Diikuti live)
+  Stream<AppUserProfile?> streamUserProfile(String uid) {
+    return _db.collection('users').doc(uid).snapshots().map((doc) {
+      final data = doc.data();
+      if (!doc.exists || data == null) return null;
+      return AppUserProfile.fromMap(doc.id, data);
+    });
+  }
+
+  /// Stream daftar UID yang sedang diikuti oleh [uid]
+  Stream<Set<String>> streamFollowingIds(String uid) {
+    return _db
+        .collection('users')
+        .doc(uid)
+        .collection('following')
+        .snapshots()
+        .map((snap) => snap.docs.map((d) => d.id).toSet())
+        .handleError((e) {
+      debugPrint('SocialService.streamFollowingIds error: $e');
+    });
+  }
+
+  /// Stream status apakah [myUid] sedang mengikuti [targetUid]
+  Stream<bool> streamIsFollowing({
+    required String myUid,
+    required String targetUid,
+  }) {
+    return _db
+        .collection('users')
+        .doc(myUid)
+        .collection('following')
+        .doc(targetUid)
+        .snapshots()
+        .map((doc) => doc.exists);
+  }
+
+  /// Toggle Follow / Unfollow secara atomik menggunakan Firestore Transaction
+  /// Mengembalikan `true` jika setelah aksi statusnya menjadi **Mengikuti**
+  Future<bool> toggleFollow({
+    required String myUid,
+    required String targetUid,
+  }) async {
+    if (myUid.isEmpty || targetUid.isEmpty || myUid == targetUid) {
+      return false;
+    }
+
+    final myUserRef = _db.collection('users').doc(myUid);
+    final targetUserRef = _db.collection('users').doc(targetUid);
+    final myFollowingRef = myUserRef.collection('following').doc(targetUid);
+    final targetFollowerRef = targetUserRef.collection('followers').doc(myUid);
+
+    return _db.runTransaction<bool>((tx) async {
+      final followingSnap = await tx.get(myFollowingRef);
+      final myUserSnap = await tx.get(myUserRef);
+      final targetUserSnap = await tx.get(targetUserRef);
+
+      final myFollowingCount =
+          ((myUserSnap.data()?['followingCount'] as num?) ?? 0).toInt();
+      final targetFollowersCount =
+          ((targetUserSnap.data()?['followersCount'] as num?) ?? 0).toInt();
+
+      if (followingSnap.exists) {
+        tx.delete(myFollowingRef);
+        tx.delete(targetFollowerRef);
+        tx.set(
+          myUserRef,
+          {
+            'followingCount': myFollowingCount > 0 ? myFollowingCount - 1 : 0,
+          },
+          SetOptions(merge: true),
+        );
+        tx.set(
+          targetUserRef,
+          {
+            'followersCount':
+                targetFollowersCount > 0 ? targetFollowersCount - 1 : 0,
+          },
+          SetOptions(merge: true),
+        );
+        return false;
+      } else {
+        final now = FieldValue.serverTimestamp();
+        tx.set(myFollowingRef, {'uid': targetUid, 'createdAt': now});
+        tx.set(targetFollowerRef, {'uid': myUid, 'createdAt': now});
+        tx.set(
+          myUserRef,
+          {'followingCount': myFollowingCount + 1},
+          SetOptions(merge: true),
+        );
+        tx.set(
+          targetUserRef,
+          {'followersCount': targetFollowersCount + 1},
+          SetOptions(merge: true),
+        );
+        return true;
+      }
+    });
+  }
+
+  /// Stream daftar ruang chat milik [myUid], diurutkan dari pesan terbaru
+  Stream<List<FirestoreChatSummary>> streamUserChats(String myUid) {
+    return _db
+        .collection('chats')
+        .where('participants', arrayContains: myUid)
+        .snapshots()
+        .map((snapshot) {
+      final list = <FirestoreChatSummary>[];
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final participants = (data['participants'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [];
+        final peerUid = participants.firstWhere(
+          (id) => id != myUid,
+          orElse: () => '',
+        );
+        if (peerUid.isEmpty) continue;
+
+        final infoMap = data['participantInfo'] is Map
+            ? Map<String, dynamic>.from(data['participantInfo'] as Map)
+            : const <String, dynamic>{};
+        final peerInfo = infoMap[peerUid] is Map
+            ? Map<String, dynamic>.from(infoMap[peerUid] as Map)
+            : const <String, dynamic>{};
+
+        DateTime? lastTime;
+        final rawTs = data['lastMessageTime'] ?? data['updatedAt'];
+        if (rawTs is Timestamp) {
+          lastTime = rawTs.toDate();
+        }
+
+        list.add(
+          FirestoreChatSummary(
+            chatId: doc.id,
+            peerUid: peerUid,
+            peerName: (peerInfo['name'] ?? 'Teman').toString(),
+            peerUsername: (peerInfo['username'] ?? '').toString(),
+            peerPhotoUrl: (peerInfo['photoUrl'] ?? '').toString(),
+            lastMessage: (data['lastMessage'] ?? '').toString(),
+            lastMessageTime: lastTime,
+          ),
+        );
+      }
+
+      list.sort((a, b) {
+        final ta = a.lastMessageTime?.millisecondsSinceEpoch ?? 0;
+        final tb = b.lastMessageTime?.millisecondsSinceEpoch ?? 0;
+        return tb.compareTo(ta);
+      });
+      return list;
+    });
+  }
+
+  /// Stream pesan real-time di dalam 1 ruang chat
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamMessages(
+    String chatId,
+  ) {
+    return _db
+        .collection('chats')
+        .doc(chatId)
+        .collection('messages')
+        .orderBy('createdAt', descending: false)
+        .snapshots()
+        .map((snap) => snap.docs);
+  }
+
+  /// Mengirim pesan ke Cloud Firestore dan memperbarui metadata `chats/{chatId}`
+  Future<void> sendMessage({
+    required String peerUid,
+    required String peerName,
+    String peerUsername = '',
+    String peerPhotoUrl = '',
+    required String text,
+    String type = 'text',
+    String? imageAsset,
+    String? fileName,
+    double? latitude,
+    double? longitude,
+    String? locationName,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || peerUid.isEmpty) return;
+
+    final myUid = user.uid;
+    final myProfileSnap = await _db.collection('users').doc(myUid).get();
+    final myData = myProfileSnap.data() ?? {};
+    final myName = (myData['name'] ?? user.displayName ?? 'Pengguna').toString();
+    final myUsername = (myData['username'] ?? '').toString();
+    final myPhotoUrl = (myData['photoUrl'] ?? user.photoURL ?? '').toString();
+
+    final chatId = buildChatId(myUid, peerUid);
+    final chatRef = _db.collection('chats').doc(chatId);
+    final msgRef = chatRef.collection('messages').doc();
+
+    String previewText = text.trim();
+    if (previewText.isEmpty) {
+      if (type == 'image') {
+        previewText = '📷 Foto';
+      } else if (type == 'file') {
+        previewText = '📄 ${fileName ?? 'Dokumen'}';
+      } else if (type == 'location') {
+        previewText = '📍 ${locationName ?? 'Lokasi'}';
+      }
+    }
+
+    final batch = _db.batch();
+    batch.set(
+      chatRef,
+      {
+        'participants': [myUid, peerUid],
+        'participantInfo': {
+          myUid: {
+            'name': myName,
+            'username': myUsername,
+            'photoUrl': myPhotoUrl,
+          },
+          peerUid: {
+            'name': peerName,
+            'username': peerUsername,
+            'photoUrl': peerPhotoUrl,
+          },
+        },
+        'lastMessage': previewText,
+        'lastSenderUid': myUid,
+        'lastMessageTime': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+
+    batch.set(msgRef, {
+      'senderUid': myUid,
+      'text': text.trim(),
+      'type': type,
+      if (imageAsset != null && imageAsset.isNotEmpty) 'imageAsset': imageAsset,
+      if (fileName != null && fileName.isNotEmpty) 'fileName': fileName,
+      'latitude': ?latitude,
+      'longitude': ?longitude,
+      if (locationName != null && locationName.isNotEmpty)
+        'locationName': locationName,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+  }
+}

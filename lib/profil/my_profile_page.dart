@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -43,6 +45,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   String _followers = '15RB';
   String _following = '300';
   bool _isLoggedInUser = false;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSub;
 
   late List<PostItem> _myPosts;
 
@@ -51,6 +54,12 @@ class _MyProfilePageState extends State<MyProfilePage> {
     super.initState();
     _loadUserProfile();
     _initializePosts();
+  }
+
+  @override
+  void dispose() {
+    _profileSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadUserProfile() async {
@@ -72,34 +81,53 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
       final profile = await AuthService.instance.getUserProfile(user.uid);
       if (profile != null && mounted) {
-        setState(() {
-          if (profile['name'] != null && profile['name'].toString().isNotEmpty) {
-            _name = profile['name'];
-          }
-          if (profile['username'] != null && profile['username'].toString().isNotEmpty) {
-            _handle = profile['username'];
-          }
-          if (profile['bio'] != null && profile['bio'].toString().isNotEmpty) {
-            _bio = profile['bio'];
-          }
-          if (profile['photoUrl'] != null && profile['photoUrl'].toString().isNotEmpty) {
-            _avatarUrl = profile['photoUrl'];
-          }
-          if (profile['coverUrl'] != null && profile['coverUrl'].toString().isNotEmpty) {
-            _coverUrl = profile['coverUrl'];
-          }
-          if (profile['followersCount'] != null) {
-            _followers = profile['followersCount'].toString();
-          }
-          if (profile['followingCount'] != null) {
-            _following = profile['followingCount'].toString();
-          }
-          _initializePosts();
-        });
+        _applyProfileData(profile);
       } else if (mounted) {
         setState(_initializePosts);
       }
+
+      // Pantau perubahan jumlah pengikut / diikuti secara real-time
+      _profileSub?.cancel();
+      _profileSub = AuthService.instance.getUserProfileStream(user.uid).listen(
+        (doc) {
+          final data = doc.data();
+          if (data != null && mounted) {
+            _applyProfileData(data);
+          }
+        },
+        onError: (_) {},
+      );
     }
+  }
+
+  void _applyProfileData(Map<String, dynamic> profile) {
+    setState(() {
+      if (profile['name'] != null && profile['name'].toString().isNotEmpty) {
+        _name = profile['name'];
+      }
+      if (profile['username'] != null &&
+          profile['username'].toString().isNotEmpty) {
+        _handle = profile['username'];
+      }
+      if (profile['bio'] != null && profile['bio'].toString().isNotEmpty) {
+        _bio = profile['bio'];
+      }
+      if (profile['photoUrl'] != null &&
+          profile['photoUrl'].toString().isNotEmpty) {
+        _avatarUrl = profile['photoUrl'];
+      }
+      if (profile['coverUrl'] != null &&
+          profile['coverUrl'].toString().isNotEmpty) {
+        _coverUrl = profile['coverUrl'];
+      }
+      if (profile['followersCount'] != null) {
+        _followers = profile['followersCount'].toString();
+      }
+      if (profile['followingCount'] != null) {
+        _following = profile['followingCount'].toString();
+      }
+      _initializePosts();
+    });
   }
 
   void _initializePosts() {
