@@ -36,7 +36,13 @@ if (mysqli_stmt_num_rows($userCheck) === 0) {
 }
 mysqli_stmt_close($userCheck);
 
-$checkStmt = mysqli_prepare($conn, 'SELECT id FROM likes WHERE post_id = ? AND user_uid = ? LIMIT 1');
+mysqli_begin_transaction($conn);
+
+$checkStmt = mysqli_prepare($conn, 'SELECT id FROM likes WHERE post_id = ? AND user_uid = ? LIMIT 1 FOR UPDATE');
+if (!$checkStmt) {
+    mysqli_rollback($conn);
+    server_error('like_toggle prepare check', mysqli_error($conn));
+}
 mysqli_stmt_bind_param($checkStmt, 'is', $postId, $userUid);
 mysqli_stmt_execute($checkStmt);
 $existing = mysqli_fetch_assoc(mysqli_stmt_get_result($checkStmt));
@@ -49,7 +55,8 @@ if ($existing) {
     if (!mysqli_stmt_execute($delStmt)) {
         $err = mysqli_stmt_error($delStmt);
         mysqli_stmt_close($delStmt);
-        respond(false, 'Gagal membatalkan like: ' . $err, null, 500);
+        mysqli_rollback($conn);
+        server_error('like_toggle delete', $err, 'Gagal membatalkan like.');
     }
     mysqli_stmt_close($delStmt);
     $isLiked = false;
@@ -57,13 +64,23 @@ if ($existing) {
     $insStmt = mysqli_prepare($conn, 'INSERT INTO likes (post_id, user_uid) VALUES (?, ?)');
     mysqli_stmt_bind_param($insStmt, 'is', $postId, $userUid);
     if (!mysqli_stmt_execute($insStmt)) {
+        $errno = mysqli_stmt_errno($insStmt);
         $err = mysqli_stmt_error($insStmt);
         mysqli_stmt_close($insStmt);
-        respond(false, 'Gagal menambahkan like: ' . $err, null, 500);
+        if ($errno === 1062) {
+            // Race condition: sudah ter-insert oleh request paralel lain
+            $isLiked = true;
+        } else {
+            mysqli_rollback($conn);
+            server_error('like_toggle insert', $err, 'Gagal menambahkan like.');
+        }
+    } else {
+        mysqli_stmt_close($insStmt);
+        $isLiked = true;
     }
-    mysqli_stmt_close($insStmt);
-    $isLiked = true;
 }
+
+mysqli_commit($conn);
 
 $cntStmt = mysqli_prepare($conn, 'SELECT COUNT(*) AS like_count FROM likes WHERE post_id = ?');
 mysqli_stmt_bind_param($cntStmt, 'i', $postId);

@@ -17,6 +17,10 @@ if ($postId <= 0 || $userUid === null || $commentText === null) {
     respond(false, 'Field post_id, user_uid, dan comment_text wajib diisi.', null, 400);
 }
 
+if (mb_strlen($commentText) > 1000) {
+    respond(false, 'Komentar maksimal 1000 karakter.', null, 400);
+}
+
 $postCheck = mysqli_prepare($conn, 'SELECT id FROM posts WHERE id = ? LIMIT 1');
 mysqli_stmt_bind_param($postCheck, 'i', $postId);
 mysqli_stmt_execute($postCheck);
@@ -42,14 +46,14 @@ $stmt = mysqli_prepare(
     'INSERT INTO comments (post_id, user_uid, comment_text) VALUES (?, ?, ?)'
 );
 if (!$stmt) {
-    respond(false, 'Gagal menyiapkan query komentar: ' . mysqli_error($conn), null, 500);
+    server_error('comments_create prepare', mysqli_error($conn));
 }
 
 mysqli_stmt_bind_param($stmt, 'iss', $postId, $userUid, $commentText);
 if (!mysqli_stmt_execute($stmt)) {
     $err = mysqli_stmt_error($stmt);
     mysqli_stmt_close($stmt);
-    respond(false, 'Gagal menyimpan komentar: ' . $err, null, 500);
+    server_error('comments_create execute', $err, 'Gagal menyimpan komentar.');
 }
 
 $commentId = (int)mysqli_insert_id($conn);

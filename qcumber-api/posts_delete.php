@@ -39,7 +39,7 @@ mysqli_stmt_bind_param($delStmt, 'is', $postId, $userUid);
 if (!mysqli_stmt_execute($delStmt)) {
     $err = mysqli_stmt_error($delStmt);
     mysqli_stmt_close($delStmt);
-    respond(false, 'Gagal menghapus postingan: ' . $err, null, 500);
+    server_error('posts_delete execute', $err, 'Gagal menghapus postingan.');
 }
 $affected = mysqli_stmt_affected_rows($delStmt);
 mysqli_stmt_close($delStmt);
@@ -48,12 +48,6 @@ if ($affected === 0) {
     respond(false, 'Postingan tidak dapat dihapus (sudah dihapus atau bukan milik Anda).', null, 403);
 }
 
-$imagePath = $post['image_url'] ?? '';
-if (is_string($imagePath) && str_starts_with($imagePath, 'uploads/')) {
-    $fullPath = __DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $imagePath);
-    if (is_file($fullPath)) {
-        @unlink($fullPath);
-    }
-}
+delete_local_upload($post['image_url'] ?? null);
 
 respond(true, 'Postingan berhasil dihapus.', ['deleted_post_id' => $postId]);

@@ -17,6 +17,14 @@ if ($description === null) {
     respond(false, 'Field description wajib diisi.', null, 400);
 }
 
+if (mb_strlen($category) > 100) {
+    respond(false, 'Kategori maksimal 100 karakter.', null, 400);
+}
+
+if (mb_strlen($description) > 2000) {
+    respond(false, 'Deskripsi laporan maksimal 2000 karakter.', null, 400);
+}
+
 if ($userUid !== null) {
     $userCheck = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
     mysqli_stmt_bind_param($userCheck, 's', $userUid);
@@ -31,14 +39,14 @@ if ($userUid !== null) {
 $sql = 'INSERT INTO reports (user_uid, category, description) VALUES (?, ?, ?)';
 $stmt = mysqli_prepare($conn, $sql);
 if (!$stmt) {
-    respond(false, 'Gagal menyiapkan query laporan: ' . mysqli_error($conn), null, 500);
+    server_error('report_create prepare', mysqli_error($conn));
 }
 
 mysqli_stmt_bind_param($stmt, 'sss', $userUid, $category, $description);
 if (!mysqli_stmt_execute($stmt)) {
     $err = mysqli_stmt_error($stmt);
     mysqli_stmt_close($stmt);
-    respond(false, 'Gagal menyimpan laporan: ' . $err, null, 500);
+    server_error('report_create execute', $err, 'Gagal menyimpan laporan.');
 }
 
 $reportId = (int)mysqli_insert_id($conn);

@@ -41,10 +41,28 @@ class CommentItemData {
 
 /// Service REST API untuk menghubungkan Flutter Qcumber ke Backend PHP (mysqli)
 /// Catatan URL:
-/// - Android Emulator ke localhost laptop: http://10.0.2.2/qcumber-api
-/// - HP Fisik (WiFi sama): ganti 10.0.2.2 dengan IP laptop (cek via ipconfig)
+/// - Override manual (mis. HP fisik / produksi): `--dart-define=API_BASE_URL=http://<IP_LAPTOP>/qcumber-api`
+/// - Token opsional (bila API_TOKEN aktif di server): `--dart-define=API_TOKEN=<TOKEN>`
+/// - Default otomatis: Android Emulator -> http://10.0.2.2/qcumber-api, Web/Desktop -> http://localhost/qcumber-api
 class ApiService {
-  static const String baseUrl = 'http://10.0.2.2/qcumber-api';
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String _envApiToken = String.fromEnvironment('API_TOKEN');
+
+  static String get baseUrl {
+    if (_envBaseUrl.isNotEmpty) {
+      return _envBaseUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2/qcumber-api';
+    }
+    return 'http://localhost/qcumber-api';
+  }
+
+  static Map<String, String> _authHeaders() {
+    if (_envApiToken.isEmpty) return const {};
+    return {'X-API-Token': _envApiToken};
+  }
+
   static const Duration _timeout = Duration(seconds: 8);
 
   /// Menyimpan UID pengguna aktif saat ini setelah login/sync
@@ -65,17 +83,11 @@ class ApiService {
     String bio = '',
     String fcmToken = '',
   }) async {
-    currentUserUid = uid;
-    currentUserName = name;
-    currentUsername = username;
-    currentUserEmail = email;
-    if (photoUrl.isNotEmpty) currentUserPhotoUrl = photoUrl;
-    if (bio.isNotEmpty) currentUserBio = bio;
-
     try {
       final response = await http
           .post(
             Uri.parse('$baseUrl/auth_sync.php'),
+            headers: _authHeaders(),
             body: {
               'uid': uid,
               'name': name,
@@ -88,9 +100,17 @@ class ApiService {
           )
           .timeout(_timeout);
 
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
-        return data['status'] == true;
+        if (data is Map && data['status'] == true) {
+          currentUserUid = uid;
+          currentUserName = name;
+          currentUsername = username;
+          currentUserEmail = email;
+          if (photoUrl.isNotEmpty) currentUserPhotoUrl = photoUrl;
+          if (bio.isNotEmpty) currentUserBio = bio;
+          return true;
+        }
       }
       return false;
     } catch (e) {
@@ -140,6 +160,7 @@ class ApiService {
       final response = await http
           .post(
             Uri.parse('$baseUrl/posts_create.php'),
+            headers: _authHeaders(),
             body: {
               'user_uid': userUid ?? currentUserUid,
               'caption': caption,
@@ -171,6 +192,7 @@ class ApiService {
       final response = await http
           .post(
             Uri.parse('$baseUrl/like_toggle.php'),
+            headers: _authHeaders(),
             body: {
               'post_id': postId,
               'user_uid': userUid ?? currentUserUid,
@@ -233,6 +255,7 @@ class ApiService {
       final response = await http
           .post(
             Uri.parse('$baseUrl/comments_create.php'),
+            headers: _authHeaders(),
             body: {
               'post_id': postId,
               'user_uid': userUid ?? currentUserUid,
@@ -253,6 +276,9 @@ class ApiService {
   }
 
   /// 7. Memperbarui profil pengguna di MySQL (user_update.php)
+  /// Catatan: parameter opsional `email` & `alamat` dipertahankan agar pemanggil lama
+  /// tetap kompatibel, namun tidak dikirim karena tabel `users` hanya memperbarui
+  /// `name`, `username`, dan `bio` melalui endpoint ini.
   static Future<bool> updateProfile({
     required String name,
     required String username,
@@ -261,29 +287,28 @@ class ApiService {
     String? alamat,
     String? userUid,
   }) async {
-    currentUserName = name;
-    currentUsername = username;
-    currentUserBio = bio;
-    if (email != null && email.isNotEmpty) currentUserEmail = email;
-
     try {
       final response = await http
           .post(
             Uri.parse('$baseUrl/user_update.php'),
+            headers: _authHeaders(),
             body: {
               'uid': userUid ?? currentUserUid,
               'name': name,
               'username': username,
-              'email': email ?? currentUserEmail,
               'bio': bio,
-              'alamat': ?alamat,
             },
           )
           .timeout(_timeout);
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['status'] == true;
+        if (data is Map && data['status'] == true) {
+          currentUserName = name;
+          currentUsername = username;
+          currentUserBio = bio;
+          return true;
+        }
       }
       return false;
     } catch (e) {
@@ -302,6 +327,7 @@ class ApiService {
       final response = await http
           .post(
             Uri.parse('$baseUrl/report_create.php'),
+            headers: _authHeaders(),
             body: {
               'user_uid': userUid ?? currentUserUid,
               'category': category,

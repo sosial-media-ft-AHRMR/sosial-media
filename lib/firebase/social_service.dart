@@ -209,6 +209,10 @@ class SocialService {
       final myUserSnap = await tx.get(myUserRef);
       final targetUserSnap = await tx.get(targetUserRef);
 
+      if (!targetUserSnap.exists) {
+        throw StateError('Akun pengguna tujuan tidak ditemukan.');
+      }
+
       final myFollowingCount =
           ((myUserSnap.data()?['followingCount'] as num?) ?? 0).toInt();
       final targetFollowersCount =
@@ -335,7 +339,7 @@ class SocialService {
     String? locationName,
   }) async {
     final user = _auth.currentUser;
-    if (user == null || peerUid.isEmpty) return;
+    if (user == null || peerUid.isEmpty || peerUid == user.uid) return;
 
     final myUid = user.uid;
     final myProfileSnap = await _db.collection('users').doc(myUid).get();

@@ -15,15 +15,15 @@ if ($uid === null) {
     respond(false, 'Field uid wajib diisi.', null, 400);
 }
 
-$checkStmt = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
+$checkStmt = mysqli_prepare($conn, 'SELECT uid, photo_url FROM users WHERE uid = ? LIMIT 1');
 mysqli_stmt_bind_param($checkStmt, 's', $uid);
 mysqli_stmt_execute($checkStmt);
-mysqli_stmt_store_result($checkStmt);
-if (mysqli_stmt_num_rows($checkStmt) === 0) {
-    mysqli_stmt_close($checkStmt);
+$existingUser = mysqli_fetch_assoc(mysqli_stmt_get_result($checkStmt));
+mysqli_stmt_close($checkStmt);
+if (!$existingUser) {
     respond(false, 'User tidak ditemukan. Lakukan auth_sync terlebih dahulu.', null, 404);
 }
-mysqli_stmt_close($checkStmt);
+$oldPhotoPath = $existingUser['photo_url'] ?? null;
 
 $fields = [];
 $types = '';
@@ -59,18 +59,25 @@ if (array_key_exists('fcm_token', $input)) {
     $params[] = nullable_string($input['fcm_token']);
 }
 
+$newPhotoPath = null;
 $upload = handle_image_upload('photo', 'avatar');
 if ($upload !== null) {
     if (!$upload['ok']) {
         respond(false, $upload['message'], null, 400);
     }
+    $newPhotoPath = $upload['path'];
     $fields[] = 'photo_url = ?';
     $types .= 's';
-    $params[] = $upload['path'];
+    $params[] = $newPhotoPath;
 } elseif (array_key_exists('photo_url', $input)) {
+    $candidatePhoto = nullable_string($input['photo_url']);
+    if (!is_safe_media_url($candidatePhoto)) {
+        respond(false, 'Format photo_url tidak valid.', null, 400);
+    }
+    $newPhotoPath = $candidatePhoto;
     $fields[] = 'photo_url = ?';
     $types .= 's';
-    $params[] = nullable_string($input['photo_url']);
+    $params[] = $newPhotoPath;
 }
 
 if (empty($fields)) {
@@ -83,20 +90,25 @@ $params[] = $uid;
 $sql = 'UPDATE users SET ' . implode(', ', $fields) . ' WHERE uid = ?';
 $stmt = mysqli_prepare($conn, $sql);
 if (!$stmt) {
-    respond(false, 'Gagal menyiapkan query update: ' . mysqli_error($conn), null, 500);
+    server_error('user_update prepare', mysqli_error($conn));
 }
 
 mysqli_stmt_bind_param($stmt, $types, ...$params);
 if (!mysqli_stmt_execute($stmt)) {
     $err = mysqli_stmt_error($stmt);
     mysqli_stmt_close($stmt);
-    respond(false, 'Gagal memperbarui profil user: ' . $err, null, 500);
+    server_error('user_update execute', $err, 'Gagal memperbarui profil user.');
 }
 mysqli_stmt_close($stmt);
 
+// Hapus file avatar lama lokal jika berhasil diganti dengan path baru
+if ($newPhotoPath !== null && $oldPhotoPath !== null && $oldPhotoPath !== $newPhotoPath) {
+    delete_local_upload($oldPhotoPath);
+}
+
 $getStmt = mysqli_prepare(
     $conn,
-    'SELECT uid, name, username, email, photo_url, bio, fcm_token, created_at
+    'SELECT uid, name, username, email, photo_url, bio, created_at
      FROM users WHERE uid = ? LIMIT 1'
 );
 mysqli_stmt_bind_param($getStmt, 's', $uid);

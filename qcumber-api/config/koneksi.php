@@ -68,7 +68,7 @@ if (!extension_loaded('mysqli')) {
     http_response_code(500);
     echo json_encode([
         'status' => false,
-        'message' => 'Ekstensi PHP mysqli belum aktif. Aktifkan extension=mysqli di C:\\xampp\\php\\php.ini lalu restart Apache.',
+        'message' => 'Ekstensi PHP mysqli belum aktif. Aktifkan extension=mysqli di konfigurasi php.ini lalu restart web server.',
         'data' => null,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
@@ -86,10 +86,11 @@ $db_port = (int)(getenv('DB_PORT') ?: 3306);
 $conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name, $db_port);
 
 if (!$conn) {
+    error_log('[qcumber-api] Koneksi database gagal: ' . mysqli_connect_error());
     http_response_code(500);
     echo json_encode([
         'status' => false,
-        'message' => 'Koneksi database gagal: ' . mysqli_connect_error(),
+        'message' => 'Koneksi database gagal. Periksa layanan MySQL dan konfigurasi koneksi.',
         'data' => null,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;

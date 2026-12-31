@@ -17,6 +17,14 @@ if ($userUid === null) {
     respond(false, 'Field user_uid wajib diisi.', null, 400);
 }
 
+if (!is_safe_media_url($imageUrl)) {
+    respond(false, 'Format image_url tidak valid.', null, 400);
+}
+
+if ($caption !== null && mb_strlen($caption) > 500) {
+    respond(false, 'Caption story maksimal 500 karakter.', null, 400);
+}
+
 $userCheck = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
 mysqli_stmt_bind_param($userCheck, 's', $userUid);
 mysqli_stmt_execute($userCheck);
@@ -43,14 +51,14 @@ $sql = 'INSERT INTO stories (user_uid, image_url, caption, expires_at)
         VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 24 HOUR))';
 $stmt = mysqli_prepare($conn, $sql);
 if (!$stmt) {
-    respond(false, 'Gagal menyiapkan query story: ' . mysqli_error($conn), null, 500);
+    server_error('stories_create prepare', mysqli_error($conn));
 }
 
 mysqli_stmt_bind_param($stmt, 'sss', $userUid, $imageUrl, $caption);
 if (!mysqli_stmt_execute($stmt)) {
     $err = mysqli_stmt_error($stmt);
     mysqli_stmt_close($stmt);
-    respond(false, 'Gagal menyimpan story: ' . $err, null, 500);
+    server_error('stories_create execute', $err, 'Gagal menyimpan story.');
 }
 
 $storyId = (int)mysqli_insert_id($conn);

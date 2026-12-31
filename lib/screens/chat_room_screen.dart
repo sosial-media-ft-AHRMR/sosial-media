@@ -253,7 +253,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           type: 'image',
           imageAsset: path,
         );
-      } catch (_) {}
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal mengirim gambar: $e')),
+          );
+        }
+      }
       return;
     }
 
@@ -284,7 +290,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           type: 'file',
           fileName: fileName,
         );
-      } catch (_) {}
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal mengirim dokumen: $e')),
+          );
+        }
+      }
       return;
     }
 
@@ -339,7 +351,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           longitude: longitude,
           locationName: locationName,
         );
-      } catch (_) {}
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal mengirim lokasi: $e')),
+          );
+        }
+      }
       return;
     }
 
@@ -986,6 +1004,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           color: Colors.black12,
           alignment: Alignment.center,
           child: const Icon(Icons.image, size: 40, color: Color(0xFF165540)),
+        ),
+      );
+    } else if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: 180,
+        errorBuilder: (context, error, stackTrace) => Container(
+          height: 150,
+          color: Colors.black12,
+          alignment: Alignment.center,
+          child: const Icon(Icons.broken_image, size: 40, color: Color(0xFF165540)),
         ),
       );
     } else {

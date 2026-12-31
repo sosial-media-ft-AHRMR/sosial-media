@@ -27,13 +27,17 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     respond(false, 'Format email tidak valid.', null, 400);
 }
 
+if (!is_safe_media_url($photoUrl)) {
+    respond(false, 'Format photo_url tidak valid.', null, 400);
+}
+
 $emailPrefix = explode('@', $email)[0];
 $insertUsername = $rawUsername !== null ? substr($rawUsername, 0, 50) : substr($emailPrefix, 0, 50);
 $insertName = $rawName !== null ? substr($rawName, 0, 100) : $insertUsername;
 
 $existsStmt = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
 if (!$existsStmt) {
-    respond(false, 'Gagal menyiapkan query: ' . mysqli_error($conn), null, 500);
+    server_error('auth_sync prepare exists', mysqli_error($conn));
 }
 mysqli_stmt_bind_param($existsStmt, 's', $uid);
 mysqli_stmt_execute($existsStmt);
@@ -52,7 +56,7 @@ if ($alreadyExists) {
             WHERE uid = ?';
     $stmt = mysqli_prepare($conn, $sql);
     if (!$stmt) {
-        respond(false, 'Gagal menyiapkan query update user: ' . mysqli_error($conn), null, 500);
+        server_error('auth_sync prepare update', mysqli_error($conn));
     }
     $updateName = $rawName !== null ? substr($rawName, 0, 100) : null;
     $updateUsername = $rawUsername !== null ? substr($rawUsername, 0, 50) : null;
@@ -62,7 +66,7 @@ if ($alreadyExists) {
             VALUES (?, ?, ?, ?, ?, ?, ?)';
     $stmt = mysqli_prepare($conn, $sql);
     if (!$stmt) {
-        respond(false, 'Gagal menyiapkan query simpan user: ' . mysqli_error($conn), null, 500);
+        server_error('auth_sync prepare insert', mysqli_error($conn));
     }
     mysqli_stmt_bind_param($stmt, 'sssssss', $uid, $insertName, $insertUsername, $email, $photoUrl, $bio, $fcmToken);
 }
@@ -71,17 +75,16 @@ if (!mysqli_stmt_execute($stmt)) {
     $err = mysqli_stmt_error($stmt);
     $errno = mysqli_stmt_errno($stmt);
     mysqli_stmt_close($stmt);
-    $code = ($errno === 1062) ? 409 : 500;
-    $msg = ($errno === 1062)
-        ? 'Email sudah terdaftar pada akun lain.'
-        : 'Gagal menyimpan data user: ' . $err;
-    respond(false, $msg, null, $code);
+    if ($errno === 1062) {
+        respond(false, 'Email sudah terdaftar pada akun lain.', null, 409);
+    }
+    server_error('auth_sync execute', $err, 'Gagal menyimpan data user.');
 }
 mysqli_stmt_close($stmt);
 
 $getStmt = mysqli_prepare(
     $conn,
-    'SELECT uid, name, username, email, photo_url, bio, fcm_token, created_at
+    'SELECT uid, name, username, email, photo_url, bio, created_at
      FROM users WHERE uid = ? LIMIT 1'
 );
 mysqli_stmt_bind_param($getStmt, 's', $uid);

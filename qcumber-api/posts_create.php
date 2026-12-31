@@ -21,6 +21,26 @@ if ($userUid === null) {
     respond(false, 'Field user_uid wajib diisi.', null, 400);
 }
 
+if (!is_safe_media_url($imageUrl)) {
+    respond(false, 'Format image_url tidak valid.', null, 400);
+}
+
+if ($caption !== null && mb_strlen($caption) > 2200) {
+    respond(false, 'Caption maksimal 2200 karakter.', null, 400);
+}
+
+if ($locationName !== null && mb_strlen($locationName) > 150) {
+    respond(false, 'location_name maksimal 150 karakter.', null, 400);
+}
+
+if ($latitude !== null && (!is_finite($latitude) || $latitude < -90 || $latitude > 90)) {
+    respond(false, 'Nilai latitude harus di antara -90 dan 90.', null, 400);
+}
+
+if ($longitude !== null && (!is_finite($longitude) || $longitude < -180 || $longitude > 180)) {
+    respond(false, 'Nilai longitude harus di antara -180 dan 180.', null, 400);
+}
+
 $checkStmt = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
 mysqli_stmt_bind_param($checkStmt, 's', $userUid);
 mysqli_stmt_execute($checkStmt);
@@ -47,14 +67,14 @@ $sql = 'INSERT INTO posts (user_uid, caption, image_url, location_name, latitude
         VALUES (?, ?, ?, ?, ?, ?)';
 $stmt = mysqli_prepare($conn, $sql);
 if (!$stmt) {
-    respond(false, 'Gagal menyiapkan query tambah postingan: ' . mysqli_error($conn), null, 500);
+    server_error('posts_create prepare', mysqli_error($conn));
 }
 
 mysqli_stmt_bind_param($stmt, 'ssssdd', $userUid, $caption, $imageUrl, $locationName, $latitude, $longitude);
 if (!mysqli_stmt_execute($stmt)) {
     $err = mysqli_stmt_error($stmt);
     mysqli_stmt_close($stmt);
-    respond(false, 'Gagal menyimpan postingan: ' . $err, null, 500);
+    server_error('posts_create execute', $err, 'Gagal menyimpan postingan.');
 }
 
 $postId = (int)mysqli_insert_id($conn);
