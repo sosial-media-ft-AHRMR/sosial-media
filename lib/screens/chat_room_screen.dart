@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:sosial_media/firebase/notification_service.dart';
+import 'package:sosial_media/firebase/call_service.dart';
 import 'package:sosial_media/firebase/social_service.dart';
 import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/incoming_call_audio_screen.dart';
@@ -453,13 +454,37 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  void _openAudioCall() {
+  Future<void> _openAudioCall() async {
+    String? roomUrl;
+    if (_isRealtimeChat) {
+      try {
+        roomUrl = await CallService.instance.startCall(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
+          isVideo: false,
+        );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal memulai panggilan suara: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             IncomingCallAudioScreen(
           callerName: widget.contactName,
           callerAvatar: widget.avatarAsset,
+          roomUrl: roomUrl,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
@@ -469,13 +494,37 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  void _openVideoCall() {
+  Future<void> _openVideoCall() async {
+    String? roomUrl;
+    if (_isRealtimeChat) {
+      try {
+        roomUrl = await CallService.instance.startCall(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
+          isVideo: true,
+        );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal memulai video call: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             IncomingCallVideoScreen(
           callerName: widget.contactName,
           callerAvatar: widget.avatarAsset,
+          roomUrl: roomUrl,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);

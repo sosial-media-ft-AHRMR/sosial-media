@@ -262,11 +262,8 @@ class _SearchPageState extends State<SearchPage> {
         .toList();
 
     if (query.isEmpty) {
-      // Saat input kosong, tampilkan pengguna asli Firestore dan kreator contoh Figma
-      return [
-        ...realMapped,
-        ..._sampleCreators,
-      ];
+      // Jangan tampilkan daftar nama sebelum pengguna mengetik kata kunci pencarian
+      return const [];
     }
 
     bool matches(Map<String, dynamic> c) {
@@ -544,19 +541,33 @@ class _SearchPageState extends State<SearchPage> {
                         physics: const AlwaysScrollableScrollPhysics(
                           parent: BouncingScrollPhysics(),
                         ),
-                        padding: const EdgeInsets.fromLTRB(20, 40, 20, 110),
+                        padding: const EdgeInsets.fromLTRB(20, 48, 20, 110),
                         children: [
                           Center(
-                            child: Text(
-                              query.isEmpty
-                                  ? 'Belum ada teman terdaftar.\nTarik ke bawah untuk memuat ulang.'
-                                  : 'Akun "$query" tidak ditemukan',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                color:
-                                    ThemeController.instance.secondaryTextColor,
-                              ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  query.isEmpty
+                                      ? Icons.person_search_rounded
+                                      : Icons.search_off_rounded,
+                                  size: 48,
+                                  color: ThemeController.instance.secondaryTextColor
+                                      .withValues(alpha: 0.7),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  query.isEmpty
+                                      ? 'Cari teman berdasarkan nama,\n@username, atau email'
+                                      : 'Akun "$query" tidak ditemukan',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    color:
+                                        ThemeController.instance.secondaryTextColor,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

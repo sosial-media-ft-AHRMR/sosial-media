@@ -1,0 +1,77 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'social_service.dart';
+
+/// Service panggilan suara/video real-time berbasis sinyal Cloud Firestore + ruang Jitsi Meet.
+/// Menggunakan `url_launcher` sehingga berjalan di Android, Web, dan Desktop tanpa SDK native tambahan.
+class CallService {
+  static final CallService instance = CallService._internal();
+  CallService._internal();
+
+  FirebaseFirestore get _db => FirebaseFirestore.instance;
+  FirebaseAuth get _auth => FirebaseAuth.instance;
+
+  /// Membuat URL ruang panggilan Jitsi Meet yang unik & aman
+  static String buildRoomUrl({
+    required String roomId,
+    required bool isVideo,
+  }) {
+    final safeId = roomId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+    final startVideoMuted = (!isVideo).toString();
+    return 'https://meet.jit.si/qcumber-$safeId'
+        '#config.prejoinPageEnabled=false&config.startWithVideoMuted=$startVideoMuted';
+  }
+
+  /// Membuat dokumen panggilan di `calls/{callId}` dan mengirim tautan panggilan ke ruang chat
+  Future<String> startCall({
+    required String peerUid,
+    required String peerName,
+    String peerUsername = '',
+    String peerPhotoUrl = '',
+    required bool isVideo,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || peerUid.isEmpty || peerUid == user.uid) {
+      throw StateError('Pengguna belum login atau tujuan panggilan tidak valid.');
+    }
+
+    final myUid = user.uid;
+    final chatId = SocialService.buildChatId(myUid, peerUid);
+    final callRef = _db.collection('calls').doc();
+    final roomId = '${chatId}_${DateTime.now().millisecondsSinceEpoch}';
+    final roomUrl = buildRoomUrl(roomId: roomId, isVideo: isVideo);
+
+    await callRef.set({
+      'callerUid': myUid,
+      'calleeUid': peerUid,
+      'participants': [myUid, peerUid],
+      'isVideo': isVideo,
+      'roomUrl': roomUrl,
+      'status': 'ringing',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    final label = isVideo ? '📹 Panggilan video' : '📞 Panggilan suara';
+    await SocialService.instance.sendMessage(
+      peerUid: peerUid,
+      peerName: peerName,
+      peerUsername: peerUsername,
+      peerPhotoUrl: peerPhotoUrl,
+      text: '$label\nGabung panggilan: $roomUrl',
+      type: 'text',
+    );
+
+    return roomUrl;
+  }
+
+  /// Membuka ruang panggilan Jitsi Meet di browser / aplikasi Jitsi
+  Future<bool> openMeeting(String roomUrl) async {
+    final uri = Uri.tryParse(roomUrl.trim());
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return false;
+    }
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+}
