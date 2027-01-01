@@ -1,5 +1,9 @@
 import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -7,15 +11,10 @@ import '../mode_gelap_terang/theme_controller.dart';
 import 'membuat_postingan.dart';
 import 'membuat_story.dart';
 
-/// Halaman Pemilih Media "New Slice" Sesuai 100% dengan Figma New Story.png & New Post-1.png
-/// Fitur:
-/// - Bilah navigasi atas: Tombol Tutup (X), Judul "New Slice", Tombol Lanjut (>)
-/// - Area bidik kamera atas dengan ikon kamera garis tebal (#165540)
-/// - Lembar galeri bawah 3 kolom foto lokal assets
-/// - Kapsul toggle mengambang di bawah antara "cerita" dan "postingan"
-/// - Berpindah halaman tujuan sesuai mode yang aktif:
-///   * Mode "cerita" -> Ke halaman pratinjau cerita (StoryPreviewPage / New Post.png)
-///   * Mode "postingan" -> Ke formulir unggah postingan (CreatePostPage / Create Post.png)
+/// Halaman Pemilih Media "New Slice"
+/// - Meminta izin akses galeri saat halaman dibuka lalu menampilkan foto asli galeri HP
+/// - Area kamera atas berlatar putih polos secara default dengan tombol "Buka Kamera"
+/// - Menekan "Buka Kamera" meminta izin kamera terlebih dahulu lalu membuka kamera HP
 class NewSlicePage extends StatefulWidget {
   final String initialMode; // 'cerita' atau 'postingan'
 
@@ -29,31 +28,115 @@ class NewSlicePage extends StatefulWidget {
 }
 
 class _NewSlicePageState extends State<NewSlicePage> {
+  static const MethodChannel _mediaChannel =
+      MethodChannel('qcumber/media_permissions');
+
   late String _selectedMode;
-  int _selectedPhotoIndex = 0;
+  int _selectedPhotoIndex = -1;
+  bool _isLoadingGallery = true;
+  bool _galleryPermissionGranted = false;
   final ImagePicker _picker = ImagePicker();
 
-  // Daftar Foto Galeri (Bisa bertambah saat pengguna mengambil foto kamera / memilih dari galeri HP)
-  final List<String> _galleryPhotos = [
-    'assets/feed/cake_swan.png',
-    'assets/feed/alexumber_post1.jpg',
-    'assets/feed/alexumber_post2.jpg',
-    'assets/feed/alexumber_post3.jpg',
-    'assets/feed/alexumber_post4.jpg',
-    'assets/feed/post_thv.png',
-    'assets/feed/post_shawn.png',
-    'assets/feed/post_peter.png',
-    'assets/feed/post_amsterdam.png',
-  ];
+  final List<String> _galleryPhotos = [];
 
   @override
   void initState() {
     super.initState();
     _selectedMode = widget.initialMode;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _requestAndLoadGallery();
+    });
   }
 
-  /// Membuka kamera perangkat secara langsung
+  Future<bool> _requestGalleryPermission() async {
+    if (kIsWeb || !Platform.isAndroid) return true;
+    try {
+      final granted =
+          await _mediaChannel.invokeMethod<bool>('requestGalleryPermission');
+      return granted == true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<bool> _requestCameraPermission() async {
+    if (kIsWeb || !Platform.isAndroid) return true;
+    try {
+      final granted =
+          await _mediaChannel.invokeMethod<bool>('requestCameraPermission');
+      return granted == true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> _requestAndLoadGallery() async {
+    if (!mounted) return;
+    setState(() => _isLoadingGallery = true);
+
+    final granted = await _requestGalleryPermission();
+    if (!mounted) return;
+
+    if (!granted) {
+      setState(() {
+        _galleryPermissionGranted = false;
+        _isLoadingGallery = false;
+      });
+      return;
+    }
+
+    List<String> loaded = [];
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final raw = await _mediaChannel.invokeListMethod<String>(
+          'loadGalleryImages',
+          {'limit': 90},
+        );
+        if (raw != null) {
+          loaded = raw.where((p) => p.trim().isNotEmpty).toList();
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _galleryPermissionGranted = true;
+      _galleryPhotos
+        ..clear()
+        ..addAll(loaded);
+      if (_selectedPhotoIndex >= _galleryPhotos.length) {
+        _selectedPhotoIndex = -1;
+      }
+      _isLoadingGallery = false;
+    });
+  }
+
+  void _showPermissionDeniedSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: const TextStyle(color: Colors.white)),
+        backgroundColor: Colors.redAccent,
+        action: SnackBarAction(
+          label: 'Pengaturan',
+          textColor: Colors.white,
+          onPressed: () => Geolocator.openAppSettings(),
+        ),
+      ),
+    );
+  }
+
+  /// Meminta izin kamera lalu membuka kamera perangkat secara langsung
   Future<void> _openCamera() async {
+    final granted = await _requestCameraPermission();
+    if (!mounted) return;
+    if (!granted) {
+      _showPermissionDeniedSnack(
+        'Izin kamera ditolak. Aktifkan izin kamera di Pengaturan.',
+      );
+      return;
+    }
+
     try {
       final XFile? photo = await _picker.pickImage(
         source: ImageSource.camera,
@@ -82,8 +165,17 @@ class _NewSlicePageState extends State<NewSlicePage> {
     }
   }
 
-  /// Membuka galeri perangkat pengguna secara langsung
+  /// Meminta izin galeri lalu membuka pemilih galeri perangkat HP
   Future<void> _openGallery() async {
+    final granted = await _requestGalleryPermission();
+    if (!mounted) return;
+    if (!granted) {
+      _showPermissionDeniedSnack(
+        'Izin galeri ditolak. Aktifkan izin foto di Pengaturan.',
+      );
+      return;
+    }
+
     try {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.gallery,
@@ -91,8 +183,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
         maxHeight: 1080,
         imageQuality: 65,
       );
-      if (image != null) {
+      if (image != null && mounted) {
         setState(() {
+          _galleryPermissionGranted = true;
           _galleryPhotos.insert(0, image.path);
           _selectedPhotoIndex = 0;
         });
@@ -110,7 +203,19 @@ class _NewSlicePageState extends State<NewSlicePage> {
   }
 
   void _proceedToNext() {
-    if (_galleryPhotos.isEmpty) return;
+    if (_selectedPhotoIndex < 0 ||
+        _selectedPhotoIndex >= _galleryPhotos.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pilih foto dari galeri atau ambil foto dengan kamera terlebih dahulu.',
+          ),
+          backgroundColor: Color(0xFF165540),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     final selectedImage = _galleryPhotos[_selectedPhotoIndex];
     if (_selectedMode == 'cerita') {
       Navigator.push(
@@ -135,6 +240,8 @@ class _NewSlicePageState extends State<NewSlicePage> {
     final isDark = theme.isDarkMode;
     final Color softBtnBg = theme.softSurfaceColor;
     final Color fgColor = theme.primaryTextColor;
+    final hasSelectedPhoto =
+        _selectedPhotoIndex >= 0 && _selectedPhotoIndex < _galleryPhotos.length;
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF10140E) : Colors.white,
@@ -177,7 +284,7 @@ class _NewSlicePageState extends State<NewSlicePage> {
                           ),
                         ),
 
-                        // Judul "New Slice" dengan bayangan halus
+                        // Judul "New Slice"
                         Text(
                           'New Slice',
                           style: GoogleFonts.poppins(
@@ -215,7 +322,7 @@ class _NewSlicePageState extends State<NewSlicePage> {
                     ),
                   ),
 
-                  // 2. Area Pratinjau Kamera Atas (Viewfinder & Buka Kamera HP)
+                  // 2. Area Kamera Atas (Latar putih polos secara default + tombol Buka Kamera)
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18.0,
@@ -227,7 +334,7 @@ class _NewSlicePageState extends State<NewSlicePage> {
                         width: double.infinity,
                         height: 190,
                         decoration: BoxDecoration(
-                          color: softBtnBg,
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: isDark
@@ -238,8 +345,8 @@ class _NewSlicePageState extends State<NewSlicePage> {
                         ),
                         child: Stack(
                           children: [
-                            // Tampilkan foto yang sedang dipilih di jendela pratinjau atas
-                            if (_galleryPhotos.isNotEmpty)
+                            // Hanya tampilkan foto jika pengguna sudah memilih atau memotret
+                            if (hasSelectedPhoto)
                               Positioned.fill(
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(18),
@@ -249,7 +356,7 @@ class _NewSlicePageState extends State<NewSlicePage> {
                                 ),
                               ),
 
-                            // Tombol Buka Kamera Mengambang
+                            // Tombol Buka Kamera
                             Center(
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
@@ -257,11 +364,13 @@ class _NewSlicePageState extends State<NewSlicePage> {
                                   vertical: 10,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF165540).withValues(alpha: 0.88),
+                                  color: const Color(0xFF165540)
+                                      .withValues(alpha: 0.92),
                                   borderRadius: BorderRadius.circular(24),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.2),
+                                      color:
+                                          Colors.black.withValues(alpha: 0.18),
                                       blurRadius: 8,
                                       offset: const Offset(0, 2),
                                     ),
@@ -294,7 +403,7 @@ class _NewSlicePageState extends State<NewSlicePage> {
                     ),
                   ),
 
-                  // 3. Lembar Galeri Foto 3 Kolom & Akses Galeri HP
+                  // 3. Lembar Galeri Foto 3 Kolom (langsung dari Galeri HP)
                   Expanded(
                     child: Container(
                       width: double.infinity,
@@ -330,8 +439,6 @@ class _NewSlicePageState extends State<NewSlicePage> {
                                     ),
                                   ],
                                 ),
-
-                                // Tombol Aksi Langsung ke Galeri Perangkat HP
                                 GestureDetector(
                                   onTap: _openGallery,
                                   child: Container(
@@ -373,80 +480,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
                             ),
                           ),
 
-                          // Grid Galeri Foto
+                          // Grid Galeri Foto Asli HP
                           Expanded(
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(24),
-                              ),
-                              child: GridView.builder(
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.fromLTRB(6, 6, 6, 80),
-                                gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 3,
-                                  crossAxisSpacing: 6,
-                                  mainAxisSpacing: 6,
-                                  childAspectRatio: 1.0,
-                                ),
-                                itemCount: _galleryPhotos.length,
-                                itemBuilder: (context, index) {
-                                  final photoPath = _galleryPhotos[index];
-                                  final isSelected = _selectedPhotoIndex == index;
-
-                                  return GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        _selectedPhotoIndex = index;
-                                      });
-                                    },
-                                    child: Stack(
-                                      children: [
-                                        Positioned.fill(
-                                          child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(6),
-                                            child: Container(
-                                              color: const Color(0xFFDEEBCE),
-                                              child: _buildImageTile(photoPath),
-                                            ),
-                                          ),
-                                        ),
-
-                                        // Highlight border jika terpilih
-                                        if (isSelected)
-                                          Positioned.fill(
-                                            child: Container(
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                                border: Border.all(
-                                                  color: const Color(0xFF165540),
-                                                  width: 3.5,
-                                                ),
-                                                color: Colors.black.withValues(
-                                                  alpha: 0.15,
-                                                ),
-                                              ),
-                                              child: const Align(
-                                                alignment: Alignment.topRight,
-                                                child: Padding(
-                                                  padding: EdgeInsets.all(4.0),
-                                                  child: Icon(
-                                                    Icons.check_circle_rounded,
-                                                    color: Color(0xFF165540),
-                                                    size: 20,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
+                            child: _buildGalleryBody(theme, fgColor),
                           ),
                         ],
                       ),
@@ -501,7 +537,8 @@ class _NewSlicePageState extends State<NewSlicePage> {
                               boxShadow: _selectedMode == 'cerita'
                                   ? [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.08),
+                                        color:
+                                            Colors.black.withValues(alpha: 0.08),
                                         blurRadius: 4,
                                         offset: const Offset(0, 1),
                                       ),
@@ -544,7 +581,8 @@ class _NewSlicePageState extends State<NewSlicePage> {
                               boxShadow: _selectedMode == 'postingan'
                                   ? [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.08),
+                                        color:
+                                            Colors.black.withValues(alpha: 0.08),
                                         blurRadius: 4,
                                         offset: const Offset(0, 1),
                                       ),
@@ -577,6 +615,157 @@ class _NewSlicePageState extends State<NewSlicePage> {
     );
   }
 
+  Widget _buildGalleryBody(ThemeController theme, Color fgColor) {
+    if (_isLoadingGallery) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF165540)),
+      );
+    }
+
+    if (!_galleryPermissionGranted) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 90),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.photo_library_outlined,
+                size: 46,
+                color: theme.secondaryTextColor,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Izinkan akses galeri HP untuk menampilkan foto Anda di sini.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  color: theme.secondaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton(
+                onPressed: _requestAndLoadGallery,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF165540),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                child: Text(
+                  'Izinkan Akses Galeri',
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Geolocator.openAppSettings(),
+                child: Text(
+                  'Buka Pengaturan Aplikasi',
+                  style: GoogleFonts.poppins(fontSize: 12, color: fgColor),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_galleryPhotos.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 90),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.image_not_supported_outlined,
+                size: 46,
+                color: theme.secondaryTextColor,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Belum ada foto ditemukan di galeri.\nKetuk "Buka Galeri HP" atau "Buka Kamera".',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  color: theme.secondaryTextColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: GridView.builder(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 80),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 6,
+          mainAxisSpacing: 6,
+          childAspectRatio: 1.0,
+        ),
+        itemCount: _galleryPhotos.length,
+        itemBuilder: (context, index) {
+          final photoPath = _galleryPhotos[index];
+          final isSelected = _selectedPhotoIndex == index;
+
+          return GestureDetector(
+            onTap: () {
+              setState(() {
+                _selectedPhotoIndex = index;
+              });
+            },
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      color: const Color(0xFFDEEBCE),
+                      child: _buildImageTile(photoPath),
+                    ),
+                  ),
+                ),
+                if (isSelected)
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: const Color(0xFF165540),
+                          width: 3.5,
+                        ),
+                        color: Colors.black.withValues(alpha: 0.15),
+                      ),
+                      child: const Align(
+                        alignment: Alignment.topRight,
+                        child: Padding(
+                          padding: EdgeInsets.all(4.0),
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            color: Color(0xFF165540),
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildImageTile(String photoPath) {
     if (photoPath.startsWith('assets/')) {
       return Image.asset(
@@ -590,18 +779,17 @@ class _NewSlicePageState extends State<NewSlicePage> {
           ),
         ),
       );
-    } else {
-      return Image.file(
-        File(photoPath),
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => const Center(
-          child: Icon(
-            Icons.image_outlined,
-            size: 32,
-            color: Color(0xFF165540),
-          ),
-        ),
-      );
     }
+    return Image.file(
+      File(photoPath),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => const Center(
+        child: Icon(
+          Icons.image_outlined,
+          size: 32,
+          color: Color(0xFF165540),
+        ),
+      ),
+    );
   }
 }
