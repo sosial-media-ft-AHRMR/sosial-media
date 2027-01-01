@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import '../firebase/post_service.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 
@@ -70,6 +74,7 @@ class PostItem {
   bool isLiked;
   bool isSaved;
   int likeCount;
+  final bool isFromFirestore;
 
   PostItem({
     required this.id,
@@ -86,6 +91,7 @@ class PostItem {
     this.isLiked = false,
     this.isSaved = false,
     this.likeCount = 128,
+    this.isFromFirestore = false,
   });
 
   bool get hasCoordinates => latitude != null && longitude != null;
@@ -226,85 +232,9 @@ class PostItem {
     );
   }
 
-  /// 5 Postingan mock dengan gambar asli lokal hasil ekspor Figma
+  /// Daftar postingan awal kosong (hanya menampilkan postingan asli dari Firestore/API)
   static List<PostItem> getMockPosts() {
-    return [
-      PostItem(
-        id: 'post_1',
-        username: 'thv',
-        location: 'Seoul, South Korea',
-        latitude: 37.5665,
-        longitude: 126.9780,
-        isVerified: true,
-        userAvatarUrl: 'assets/feed/avatar_thv.png',
-        postImageUrl: 'assets/feed/post_thv.png',
-        timeAgo: '24 jam yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 2540,
-        isSaved: false,
-      ),
-      PostItem(
-        id: 'post_2',
-        username: 'Shawn',
-        location: 'New York, Amerika Serikat',
-        latitude: 40.7128,
-        longitude: -74.0060,
-        isVerified: false,
-        userAvatarUrl: 'assets/feed/avatar_shawn.png',
-        postImageUrl: 'assets/feed/post_shawn.png',
-        timeAgo: '1 hari yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 915,
-        isSaved: true,
-      ),
-      PostItem(
-        id: 'post_3',
-        username: 'Your.Idol',
-        location: 'Bali, Indonesia',
-        latitude: -8.4095,
-        longitude: 115.1889,
-        isVerified: true,
-        userAvatarUrl: 'assets/feed/avatar_your_idol.png',
-        postImageUrl: 'assets/feed/post_bali.png',
-        timeAgo: '24 jam yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 4210,
-        isSaved: true,
-      ),
-      PostItem(
-        id: 'post_4',
-        username: 'Peter',
-        location: 'Pinewood, Inggris',
-        latitude: 51.5480,
-        longitude: -0.5335,
-        isVerified: true,
-        userAvatarUrl: 'assets/feed/avatar_peter.png',
-        postImageUrl: 'assets/feed/post_peter.png',
-        timeAgo: '30 menit yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 380,
-        isSaved: false,
-      ),
-      PostItem(
-        id: 'post_5',
-        username: 'Mr.Shadow',
-        location: 'Amsterdam, Belanda',
-        latitude: 52.3676,
-        longitude: 4.9041,
-        isVerified: false,
-        userAvatarUrl: 'assets/feed/avatar_mrshadow.png',
-        postImageUrl: 'assets/feed/post_amsterdam.png',
-        timeAgo: '5 hari yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 1650,
-        isSaved: false,
-      ),
-    ];
+    return const [];
   }
 }
 
@@ -312,15 +242,103 @@ class PostItem {
 /// Menghubungkan form Buat Postingan (CreatePostPage) dengan FeedPage
 class PostRepository {
   static final ValueNotifier<List<PostItem>> postsNotifier =
-      ValueNotifier<List<PostItem>>(PostItem.getMockPosts());
+      ValueNotifier<List<PostItem>>(const []);
+
+  static StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
+      _firestoreSub;
+  static StreamSubscription<dynamic>? _authSub;
+  static String? _boundAuthUid;
+  static List<PostItem> _firestorePosts = [];
+  static List<PostItem> _apiPosts = [];
+
+  static void _emitMergedPosts() {
+    postsNotifier.value = [
+      ..._firestorePosts,
+      ..._apiPosts,
+    ];
+  }
+
+  static String _formatRelativeTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} menit yang lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam yang lalu';
+    return '${diff.inDays} hari yang lalu';
+  }
+
+  /// Melepas listener Firestore & membersihkan cache postingan saat logout / ganti akun
+  static Future<void> resetFirestoreListener() async {
+    await _firestoreSub?.cancel();
+    _firestoreSub = null;
+    _firestorePosts = [];
+    _emitMergedPosts();
+  }
+
+  static void _subscribePostsStream() {
+    if (_firestoreSub != null) return;
+    try {
+      _firestoreSub = PostService.instance.streamPosts().listen(
+        (docs) async {
+          final uid = AuthService.instance.currentUser?.uid ?? '';
+          final likedIds = await PostService.instance
+              .fetchLikedPostIds(uid, docs.map((d) => d.id).toList());
+
+          _firestorePosts = docs.map((doc) {
+            final d = doc.data();
+            DateTime createdAt = DateTime.now();
+            final rawTime = d['createdAt'];
+            if (rawTime is Timestamp) {
+              createdAt = rawTime.toDate();
+            }
+            return PostItem(
+              id: doc.id,
+              ownerUid: d['ownerUid']?.toString(),
+              username: (d['username'] ?? 'Pengguna').toString(),
+              location: (d['locationName'] ?? 'Indonesia').toString(),
+              latitude: (d['latitude'] as num?)?.toDouble(),
+              longitude: (d['longitude'] as num?)?.toDouble(),
+              userAvatarUrl: (d['userAvatarUrl'] ?? '').toString(),
+              postImageUrl: (d['imageUrl'] ?? '').toString(),
+              timeAgo: _formatRelativeTime(createdAt),
+              caption: (d['caption'] ?? '').toString(),
+              isVerified: true,
+              isLiked: likedIds.contains(doc.id),
+              likeCount: ((d['likeCount'] as num?) ?? 0).toInt(),
+              isFromFirestore: true,
+            );
+          }).toList();
+          _emitMergedPosts();
+        },
+        onError: (_) {},
+      );
+    } catch (_) {}
+  }
+
+  /// Mulai mendengarkan postingan real-time dari Cloud Firestore
+  static void startFirestoreListener() {
+    try {
+      if (_authSub == null) {
+        _boundAuthUid = AuthService.instance.currentUser?.uid;
+        _authSub = AuthService.instance.authStateChanges.listen((user) async {
+          final nextUid = user?.uid;
+          if (_boundAuthUid == nextUid) return;
+          _boundAuthUid = nextUid;
+          await resetFirestoreListener();
+          if (nextUid != null) {
+            _subscribePostsStream();
+          }
+        });
+      }
+    } catch (_) {}
+    _subscribePostsStream();
+  }
 
   /// Mengambil data postingan terbaru dari API MySQL.
-  /// Jika API offline / belum dijalankan, tetap mempertahankan data lokal agar UI tidak kosong.
   static Future<void> loadFromApi() async {
     final rawPosts = await ApiService.fetchPosts();
-    if (rawPosts != null && rawPosts.isNotEmpty) {
-      postsNotifier.value =
-          rawPosts.map((json) => PostItem.fromJson(json)).toList();
+    if (rawPosts != null) {
+      _apiPosts = rawPosts.map((json) => PostItem.fromJson(json)).toList();
+      _emitMergedPosts();
     }
   }
 
@@ -363,14 +381,15 @@ class PostRepository {
     }
   }
 
-  /// Menambahkan postingan baru langsung ke paling atas feed dan mengirim ke MySQL
-  static void addPost({
+  /// Menambahkan postingan baru ke Cloud Firestore (real-time lintas perangkat)
+  /// dan tetap mengirim salinan opsional ke MySQL.
+  static Future<bool> addPost({
     required String imagePath,
     required String caption,
     String? location,
     double? latitude,
     double? longitude,
-  }) {
+  }) async {
     final trimmedLocation = location?.trim() ?? '';
     final resolvedLocation = trimmedLocation.isNotEmpty
         ? trimmedLocation
@@ -379,42 +398,14 @@ class PostRepository {
             : 'Jakarta, Indonesia';
     final effectiveCaption =
         caption.isEmpty ? 'A fresh slice of life #Qcumber' : caption;
-    final user = AuthService.instance.currentUser;
-    final authorName = (user?.displayName != null &&
-            user!.displayName!.trim().isNotEmpty)
-        ? user.displayName!.trim()
-        : ApiService.currentUserName;
-    final authorAvatar = (user?.photoURL != null &&
-            user!.photoURL!.trim().isNotEmpty)
-        ? user.photoURL!.trim()
-        : ApiService.currentUserPhotoUrl;
 
-    final currentList = List<PostItem>.from(postsNotifier.value);
-
-    final newPost = PostItem(
-      id: 'post_${DateTime.now().millisecondsSinceEpoch}',
-      ownerUid: user?.uid,
-      username: authorName,
+    await PostService.instance.createPost(
+      imagePath: imagePath,
+      caption: effectiveCaption,
       location: resolvedLocation,
       latitude: latitude,
       longitude: longitude,
-      isVerified: true,
-      userAvatarUrl: authorAvatar,
-      postImageUrl: imagePath,
-      timeAgo: 'Baru saja',
-      caption: effectiveCaption,
-      likeCount: 0,
     );
-    currentList.insert(0, newPost);
-    postsNotifier.value = currentList;
-
-    // Kirim ke backend API MySQL
-    ApiService.createPost(
-      caption: effectiveCaption,
-      imageUrl: imagePath,
-      locationName: resolvedLocation,
-      latitude: latitude,
-      longitude: longitude,
-    );
+    return true;
   }
 }

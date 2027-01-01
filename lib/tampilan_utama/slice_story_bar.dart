@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -25,16 +26,26 @@ class SliceStoryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final visibleStories = stories.isEmpty
+        ? const [
+            StoryItem(
+              id: 'slice_add',
+              username: 'Add a Slice',
+              imageUrl: '',
+              isAddSlice: true,
+            ),
+          ]
+        : stories;
     return SizedBox(
       height: 122,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 18),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        itemCount: stories.length,
+        itemCount: visibleStories.length,
         separatorBuilder: (context, index) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
-          final story = stories[index];
+          final story = visibleStories[index];
           return _buildStoryItem(context, story);
         },
       ),
@@ -117,10 +128,33 @@ class SliceStoryBar extends StatelessWidget {
   }
 
   Widget _buildStoryImage(String path) {
+    final fallback = Container(
+      color: const Color(0xFFDEEBCE),
+      child: const Icon(Icons.person, color: QcumberColors.primaryGreen),
+    );
     if (path.isEmpty) {
-      return Container(
-        color: const Color(0xFFDEEBCE),
-        child: const Icon(Icons.person, color: QcumberColors.primaryGreen),
+      return fallback;
+    }
+
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
       );
     }
 
@@ -128,19 +162,13 @@ class SliceStoryBar extends StatelessWidget {
       return Image.asset(
         path,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: const Color(0xFFDEEBCE),
-          child: const Icon(Icons.person, color: QcumberColors.primaryGreen),
-        ),
+        errorBuilder: (context, error, stackTrace) => fallback,
       );
     } else {
       return Image.file(
         File(path),
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: const Color(0xFFDEEBCE),
-          child: const Icon(Icons.person, color: QcumberColors.primaryGreen),
-        ),
+        errorBuilder: (context, error, stackTrace) => fallback,
       );
     }
   }

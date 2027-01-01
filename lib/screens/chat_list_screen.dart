@@ -46,59 +46,6 @@ class _ChatListScreenState extends State<ChatListScreen> {
   final TextEditingController _searchController = TextEditingController();
   int _currentBottomNavIndex = 3; // Index 3 adalah Pesan/Chat
 
-  // Daftar percakapan asli sesuai desain Figma "Komunikasi dan Pesan"
-  // Menggunakan file foto asli HD milik tim di assets/images/
-  final List<ChatItemData> _allChats = const [
-    ChatItemData(
-      id: 'shawn',
-      name: 'shawn',
-      lastMessage: 'Where?',
-      time: '01.00',
-      isAktif: true,
-      avatarAsset: 'assets/images/Shawn PP.jpg',
-    ),
-    ChatItemData(
-      id: 'thv',
-      name: 'thv',
-      lastMessage: 'How are you?',
-      time: '02.00',
-      isAktif: false,
-      avatarAsset: 'assets/images/thv PP.jpg',
-    ),
-    ChatItemData(
-      id: 'your_idol',
-      name: 'your.idol',
-      lastMessage: 'Im YourIdol',
-      time: '22.00',
-      isAktif: false,
-      avatarAsset: 'assets/images/Your.Idol PP.jpg',
-    ),
-    ChatItemData(
-      id: 'mr_shadow',
-      name: 'mr.shadow',
-      lastMessage: 'Who?',
-      time: '19.00',
-      isAktif: true,
-      avatarAsset: 'assets/images/MrShadow PP.jpg',
-    ),
-    ChatItemData(
-      id: 'peter',
-      name: 'peter',
-      lastMessage: 'Halo, Qcumber!',
-      time: '12.00',
-      isAktif: false,
-      avatarAsset: 'assets/images/Peter PP.jpg',
-    ),
-    ChatItemData(
-      id: 'rangga',
-      name: 'rangga',
-      lastMessage: 'Yuk ngopi bareng! ☕',
-      time: '09.30',
-      isAktif: true,
-      avatarAsset: 'assets/images/Rangga PP.jpg',
-    ),
-  ];
-
   List<ChatItemData> _realChats = [];
   List<ChatItemData> _filteredChats = [];
   StreamSubscription<List<FirestoreChatSummary>>? _chatsSub;
@@ -106,7 +53,6 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   void initState() {
     super.initState();
-    _filteredChats = _allChats;
     _searchController.addListener(_onSearchChanged);
     _subscribeRealChats();
   }
@@ -153,12 +99,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   void _applyFilter() {
     final query = _searchController.text.trim().toLowerCase();
-    final combined = [..._realChats, ..._allChats];
     setState(() {
       if (query.isEmpty) {
-        _filteredChats = combined;
+        _filteredChats = List<ChatItemData>.from(_realChats);
       } else {
-        _filteredChats = combined.where((chat) {
+        _filteredChats = _realChats.where((chat) {
           return chat.name.toLowerCase().contains(query) ||
               chat.peerUsername.toLowerCase().contains(query) ||
               chat.lastMessage.toLowerCase().contains(query);
@@ -334,15 +279,20 @@ class _ChatListScreenState extends State<ChatListScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
-                                  Icons.search_off,
+                                  _searchController.text.trim().isEmpty
+                                      ? Icons.chat_bubble_outline_rounded
+                                      : Icons.search_off,
                                   size: 48,
                                   color: primaryText.withValues(alpha: 0.45),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Pesan tidak ditemukan',
+                                  _searchController.text.trim().isEmpty
+                                      ? 'Belum ada percakapan.\nCari teman di tab Pencarian untuk mulai chat.'
+                                      : 'Pesan tidak ditemukan',
+                                  textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontSize: 16,
+                                    fontSize: 15,
                                     color: primaryText.withValues(alpha: 0.7),
                                     fontWeight: FontWeight.w600,
                                   ),

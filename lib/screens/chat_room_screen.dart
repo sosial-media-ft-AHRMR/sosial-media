@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:sosial_media/firebase/notification_service.dart';
+import 'package:sosial_media/firebase/call_service.dart';
 import 'package:sosial_media/firebase/social_service.dart';
 import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/incoming_call_audio_screen.dart';
@@ -117,6 +119,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final myUid = SocialService.instance.currentUid;
     final peerUid = widget.peerUid;
     if (myUid == null || peerUid == null) return;
+    NotificationService.instance.activeChatPeerUid = peerUid;
     final chatId = SocialService.buildChatId(myUid, peerUid);
 
     try {
@@ -149,12 +152,29 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           _messages = mapped;
         });
         _scrollToBottom();
-      }, onError: (_) {});
-    } catch (_) {}
+      }, onError: (Object e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Gagal memuat pesan: $e',
+                style: const TextStyle(color: Colors.white),
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      });
+    } catch (e) {
+      debugPrint('[ChatRoomScreen] Gagal subscribe pesan: $e');
+    }
   }
 
   @override
   void dispose() {
+    if (NotificationService.instance.activeChatPeerUid == widget.peerUid) {
+      NotificationService.instance.activeChatPeerUid = null;
+    }
     _messagesSub?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
@@ -206,13 +226,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           text: text,
           type: 'text',
         );
-      } catch (_) {
+      } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Gagal mengirim pesan. Cek koneksi atau aturan Firestore.',
-                style: TextStyle(color: Colors.white),
+                'Gagal mengirim pesan: $e',
+                style: const TextStyle(color: Colors.white),
               ),
               backgroundColor: Colors.red,
             ),
@@ -231,11 +251,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       });
     }
 
-    NotificationService.instance.recordActivity(
-      title: 'Pesan ke ${widget.contactName}',
-      body: text,
-      type: 'chat',
-    );
+    if (!_isRealtimeChat) {
+      NotificationService.instance.recordActivity(
+        title: 'Pesan ke ${widget.contactName}',
+        body: text,
+        type: 'chat',
+      );
+    }
 
     _scrollToBottom();
   }
@@ -453,13 +475,37 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  void _openAudioCall() {
+  Future<void> _openAudioCall() async {
+    String? roomUrl;
+    if (_isRealtimeChat) {
+      try {
+        roomUrl = await CallService.instance.startCall(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
+          isVideo: false,
+        );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal memulai panggilan suara: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             IncomingCallAudioScreen(
           callerName: widget.contactName,
           callerAvatar: widget.avatarAsset,
+          roomUrl: roomUrl,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
@@ -469,13 +515,37 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  void _openVideoCall() {
+  Future<void> _openVideoCall() async {
+    String? roomUrl;
+    if (_isRealtimeChat) {
+      try {
+        roomUrl = await CallService.instance.startCall(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
+          isVideo: true,
+        );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal memulai video call: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             IncomingCallVideoScreen(
           callerName: widget.contactName,
           callerAvatar: widget.avatarAsset,
+          roomUrl: roomUrl,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
@@ -999,6 +1069,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   Widget _buildImageWidget(String path) {
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: 180,
+          errorBuilder: (context, error, stackTrace) => Container(
+            height: 150,
+            color: Colors.black12,
+            alignment: Alignment.center,
+            child: const Icon(Icons.broken_image, size: 40, color: Color(0xFF165540)),
+          ),
+        );
+      } catch (_) {}
+    }
     if (path.startsWith('assets/')) {
       return Image.asset(
         path,

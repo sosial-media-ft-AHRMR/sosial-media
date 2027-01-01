@@ -23,6 +23,8 @@ if ($uid === null || $email === null) {
     respond(false, 'Field uid dan email wajib diisi.', null, 400);
 }
 
+require_uid_authorization($uid);
+
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     respond(false, 'Format email tidak valid.', null, 400);
 }
@@ -35,40 +37,66 @@ $emailPrefix = explode('@', $email)[0];
 $insertUsername = $rawUsername !== null ? substr($rawUsername, 0, 50) : substr($emailPrefix, 0, 50);
 $insertName = $rawName !== null ? substr($rawName, 0, 100) : $insertUsername;
 
-$existsStmt = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
-if (!$existsStmt) {
-    server_error('auth_sync prepare exists', mysqli_error($conn));
-}
+$existsStmt = prepare_or_fail($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1', 'auth_sync prepare exists');
 mysqli_stmt_bind_param($existsStmt, 's', $uid);
 mysqli_stmt_execute($existsStmt);
 mysqli_stmt_store_result($existsStmt);
 $alreadyExists = mysqli_stmt_num_rows($existsStmt) > 0;
 mysqli_stmt_close($existsStmt);
 
+$hasFcmColumn = has_table_column($conn, 'users', 'fcm_token');
+
 if ($alreadyExists) {
-    $sql = 'UPDATE users SET
-              email = ?,
-              name = COALESCE(?, name),
-              username = COALESCE(?, username),
-              photo_url = COALESCE(?, photo_url),
-              bio = COALESCE(?, bio),
-              fcm_token = COALESCE(?, fcm_token)
-            WHERE uid = ?';
-    $stmt = mysqli_prepare($conn, $sql);
-    if (!$stmt) {
-        server_error('auth_sync prepare update', mysqli_error($conn));
+    if ($hasFcmColumn) {
+        $sql = 'UPDATE users SET
+                  email = ?,
+                  name = COALESCE(?, name),
+                  username = COALESCE(?, username),
+                  photo_url = COALESCE(?, photo_url),
+                  bio = COALESCE(?, bio),
+                  fcm_token = COALESCE(?, fcm_token)
+                WHERE uid = ?';
+        $stmt = mysqli_prepare($conn, $sql);
+        if (!$stmt) {
+            server_error('auth_sync prepare update', mysqli_error($conn));
+        }
+        $updateName = $rawName !== null ? substr($rawName, 0, 100) : null;
+        $updateUsername = $rawUsername !== null ? substr($rawUsername, 0, 50) : null;
+        mysqli_stmt_bind_param($stmt, 'sssssss', $email, $updateName, $updateUsername, $photoUrl, $bio, $fcmToken, $uid);
+    } else {
+        $sql = 'UPDATE users SET
+                  email = ?,
+                  name = COALESCE(?, name),
+                  username = COALESCE(?, username),
+                  photo_url = COALESCE(?, photo_url),
+                  bio = COALESCE(?, bio)
+                WHERE uid = ?';
+        $stmt = mysqli_prepare($conn, $sql);
+        if (!$stmt) {
+            server_error('auth_sync prepare update', mysqli_error($conn));
+        }
+        $updateName = $rawName !== null ? substr($rawName, 0, 100) : null;
+        $updateUsername = $rawUsername !== null ? substr($rawUsername, 0, 50) : null;
+        mysqli_stmt_bind_param($stmt, 'ssssss', $email, $updateName, $updateUsername, $photoUrl, $bio, $uid);
     }
-    $updateName = $rawName !== null ? substr($rawName, 0, 100) : null;
-    $updateUsername = $rawUsername !== null ? substr($rawUsername, 0, 50) : null;
-    mysqli_stmt_bind_param($stmt, 'sssssss', $email, $updateName, $updateUsername, $photoUrl, $bio, $fcmToken, $uid);
 } else {
-    $sql = 'INSERT INTO users (uid, name, username, email, photo_url, bio, fcm_token)
-            VALUES (?, ?, ?, ?, ?, ?, ?)';
-    $stmt = mysqli_prepare($conn, $sql);
-    if (!$stmt) {
-        server_error('auth_sync prepare insert', mysqli_error($conn));
+    if ($hasFcmColumn) {
+        $sql = 'INSERT INTO users (uid, name, username, email, photo_url, bio, fcm_token)
+                VALUES (?, ?, ?, ?, ?, ?, ?)';
+        $stmt = mysqli_prepare($conn, $sql);
+        if (!$stmt) {
+            server_error('auth_sync prepare insert', mysqli_error($conn));
+        }
+        mysqli_stmt_bind_param($stmt, 'sssssss', $uid, $insertName, $insertUsername, $email, $photoUrl, $bio, $fcmToken);
+    } else {
+        $sql = 'INSERT INTO users (uid, name, username, email, photo_url, bio)
+                VALUES (?, ?, ?, ?, ?, ?)';
+        $stmt = mysqli_prepare($conn, $sql);
+        if (!$stmt) {
+            server_error('auth_sync prepare insert', mysqli_error($conn));
+        }
+        mysqli_stmt_bind_param($stmt, 'ssssss', $uid, $insertName, $insertUsername, $email, $photoUrl, $bio);
     }
-    mysqli_stmt_bind_param($stmt, 'sssssss', $uid, $insertName, $insertUsername, $email, $photoUrl, $bio, $fcmToken);
 }
 
 if (!mysqli_stmt_execute($stmt)) {
@@ -82,10 +110,11 @@ if (!mysqli_stmt_execute($stmt)) {
 }
 mysqli_stmt_close($stmt);
 
-$getStmt = mysqli_prepare(
+$getStmt = prepare_or_fail(
     $conn,
     'SELECT uid, name, username, email, photo_url, bio, created_at
-     FROM users WHERE uid = ? LIMIT 1'
+     FROM users WHERE uid = ? LIMIT 1',
+    'auth_sync get'
 );
 mysqli_stmt_bind_param($getStmt, 's', $uid);
 mysqli_stmt_execute($getStmt);

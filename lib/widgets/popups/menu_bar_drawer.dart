@@ -35,7 +35,7 @@ class MenuBarDrawer extends StatelessWidget {
     final displayName =
         (user?.displayName != null && user!.displayName!.isNotEmpty)
             ? user.displayName!
-            : 'Alexumber';
+            : 'Pengguna Qcumber';
     final photoUrl = user?.photoURL ?? '';
 
     return Drawer(
@@ -98,14 +98,10 @@ class MenuBarDrawer extends StatelessWidget {
                                     color: QcumberColors.primaryGreen,
                                   ),
                                 )
-                              : Image.asset(
-                                  'assets/feed/alexumber_avatar.jpg',
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Icon(
-                                    Icons.account_circle,
-                                    size: 40,
-                                    color: QcumberColors.primaryGreen,
-                                  ),
+                              : const Icon(
+                                  Icons.account_circle,
+                                  size: 40,
+                                  color: QcumberColors.primaryGreen,
                                 ),
                         ),
                       ),

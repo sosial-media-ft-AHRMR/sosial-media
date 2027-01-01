@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -28,13 +31,13 @@ class EditProfilePage extends StatefulWidget {
 
   const EditProfilePage({
     super.key,
-    this.initialName = 'Alexumber',
-    this.initialUsername = '@acumber',
-    this.initialBio = 'hi',
-    this.initialEmail = 'alexumber@gmail.com',
-    this.initialAlamat = 'Jakarta, Indonesia',
-    this.avatarUrl = 'assets/feed/alexumber_avatar.jpg',
-    this.coverUrl = 'assets/feed/alexumber_cover.jpg',
+    this.initialName = 'Pengguna Qcumber',
+    this.initialUsername = '@pengguna',
+    this.initialBio = '',
+    this.initialEmail = '',
+    this.initialAlamat = '',
+    this.avatarUrl = '',
+    this.coverUrl = '',
   });
 
   @override
@@ -64,6 +67,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Widget _buildImage(String path, {required Widget fallback}) {
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
     if (path.startsWith('http://') || path.startsWith('https://')) {
       return Image.network(
         path,
@@ -92,16 +108,32 @@ class _EditProfilePageState extends State<EditProfilePage> {
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
-        maxWidth: isCover ? 1600 : 1024,
-        maxHeight: isCover ? 900 : 1024,
-        imageQuality: 85,
+        maxWidth: isCover ? 960 : 480,
+        maxHeight: isCover ? 540 : 480,
+        imageQuality: isCover ? 55 : 60,
       );
       if (picked != null && mounted) {
+        final bytes = await picked.readAsBytes();
+        if (bytes.length > 450 * 1024) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Ukuran foto melebihi batas 450 KB setelah kompresi. Silakan pilih foto lain yang lebih ringan.',
+                style: TextStyle(color: Colors.white),
+              ),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+          return;
+        }
+        final resolved = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        if (!mounted) return;
         setState(() {
           if (isCover) {
-            _coverPath = picked.path;
+            _coverPath = resolved;
           } else {
-            _avatarPath = picked.path;
+            _avatarPath = resolved;
           }
         });
       }
@@ -204,26 +236,48 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
-  void _saveChanges() {
+  Future<void> _saveChanges() async {
+    final name = _nameController.text.trim();
+    final handle = _usernameController.text.trim();
+    final bio = _bioController.text.trim();
+    final email = _emailController.text.trim();
+    final alamat = _alamatController.text.trim();
+
     final updatedData = {
-      'name': _nameController.text.trim(),
-      'username': _nameController.text.trim(),
-      'handle': _usernameController.text.trim(),
-      'bio': _bioController.text.trim(),
-      'email': _emailController.text.trim(),
-      'alamat': _alamatController.text.trim(),
+      'name': name,
+      'username': name,
+      'handle': handle,
+      'bio': bio,
+      'email': email,
+      'alamat': alamat,
       'avatarUrl': _avatarPath,
       'coverUrl': _coverPath,
     };
 
+    // Simpan profil & foto base64 langsung ke Cloud Firestore agar tampil di semua perangkat teman
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+          if (name.isNotEmpty) 'name': name,
+          if (handle.isNotEmpty) 'username': handle,
+          'bio': bio,
+          if (_avatarPath.isNotEmpty) 'photoUrl': _avatarPath,
+          if (_coverPath.isNotEmpty) 'coverUrl': _coverPath,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+    } catch (_) {}
+
     ApiService.updateProfile(
-      name: _nameController.text.trim(),
-      username: _usernameController.text.trim(),
-      bio: _bioController.text.trim(),
-      email: _emailController.text.trim(),
-      alamat: _alamatController.text.trim(),
+      name: name,
+      username: handle,
+      bio: bio,
+      email: email,
+      alamat: alamat,
     );
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Perubahan profil berhasil disimpan!'),

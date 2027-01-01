@@ -25,116 +25,6 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   final TextEditingController _searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> _sampleCreators = [
-    {
-      'username': 'Qcumber',
-      'handle': '@qcumber',
-      'subtitle': 'A fresh slice of life',
-      'followers': '20RB',
-      'following': '0',
-      'avatarUrl': 'assets/feed/avatar_qcumber.jpg',
-      'coverUrl': 'assets/feed/qcumber_cover.png',
-      'bio': 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
-      'joinedDate': 'Bergabung April 2023',
-      'postQuote': '',
-      'postImageUrl': '',
-      'isFollowing': false,
-      'isRealUser': false,
-    },
-    {
-      'username': 'Alexumber',
-      'handle': '@acumber',
-      'subtitle': 'New York, Amerika Serikat',
-      'followers': '15RB',
-      'following': '300',
-      'avatarUrl': 'assets/feed/alexumber_avatar.jpg',
-      'coverUrl': 'assets/feed/alexumber_cover.jpg',
-      'bio': 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
-      'joinedDate': 'Bergabung April 2023',
-      'postQuote': 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.',
-      'postImageUrl': 'assets/feed/alexumber_post1.jpg',
-      'isFollowing': false,
-      'isRealUser': false,
-    },
-    {
-      'username': 'Your.Idol',
-      'handle': '@your.idol',
-      'subtitle': 'Music & Daily Life',
-      'followers': '15RB',
-      'following': '120',
-      'avatarUrl': 'assets/feed/avatar_your_idol.png',
-      'coverUrl': 'assets/feed/alexumber_cover.jpg',
-      'bio': 'Music, daily life, and fresh acoustic moments 🎵',
-      'joinedDate': 'Bergabung Januari 2023',
-      'postQuote': 'Melodi terbaik tercipta saat hati merasa tenang dan bebas.',
-      'postImageUrl': 'assets/feed/post_bali.png',
-      'isFollowing': true,
-      'isRealUser': false,
-    },
-    {
-      'username': 'thv',
-      'handle': '@thv',
-      'subtitle': 'Seoul, South Korea',
-      'followers': '128RB',
-      'following': '15',
-      'avatarUrl': 'assets/feed/avatar_thv.png',
-      'coverUrl': 'assets/feed/alexumber_cover.jpg',
-      'bio': 'Seoul vibes. Winter rain & city lights.',
-      'joinedDate': 'Bergabung Desember 2022',
-      'postQuote':
-          'Rainy days in Seoul hit differently when looking outside the car window.',
-      'postImageUrl': 'assets/feed/post_thv.png',
-      'isFollowing': false,
-      'isRealUser': false,
-    },
-    {
-      'username': 'Shawn',
-      'handle': '@shawn',
-      'subtitle': 'Books & Coffee',
-      'followers': '85RB',
-      'following': '240',
-      'avatarUrl': 'assets/feed/avatar_shawn.png',
-      'coverUrl': 'assets/feed/alexumber_cover.jpg',
-      'bio': 'Coffee enthusiast & book reader. Why We Sleep is a must-read.',
-      'joinedDate': 'Bergabung Maret 2023',
-      'postQuote':
-          'A cup of dark roast and a good chapter before the day starts.',
-      'postImageUrl': 'assets/feed/post_shawn.png',
-      'isFollowing': false,
-      'isRealUser': false,
-    },
-    {
-      'username': 'Peter',
-      'handle': '@peter',
-      'subtitle': 'Film & Visual Arts',
-      'followers': '42RB',
-      'following': '95',
-      'avatarUrl': 'assets/feed/avatar_peter.png',
-      'coverUrl': 'assets/feed/alexumber_cover.jpg',
-      'bio': 'Cinematography and film photography.',
-      'joinedDate': 'Bergabung Februari 2023',
-      'postQuote': 'Capture the shadows first; light will always find its way.',
-      'postImageUrl': 'assets/feed/post_peter.png',
-      'isFollowing': false,
-      'isRealUser': false,
-    },
-    {
-      'username': 'MrShadow',
-      'handle': '@mrshadow',
-      'subtitle': 'Amsterdam Street Life',
-      'followers': '19RB',
-      'following': '310',
-      'avatarUrl': 'assets/feed/avatar_mrshadow.png',
-      'coverUrl': 'assets/feed/alexumber_cover.jpg',
-      'bio': 'Amsterdam canals, bicycles, and neon night photography.',
-      'joinedDate': 'Bergabung Mei 2023',
-      'postQuote': 'Night walks along Amsterdam canals never get old.',
-      'postImageUrl': 'assets/feed/post_amsterdam.png',
-      'isFollowing': false,
-      'isRealUser': false,
-    },
-  ];
-
   static const Set<String> _seedUids = {
     'uid_thv',
     'uid_shawn',
@@ -262,8 +152,8 @@ class _SearchPageState extends State<SearchPage> {
         .toList();
 
     if (query.isEmpty) {
-      // Saat input kosong, tampilkan teman asli yang terdaftar agar mudah dicari & di-follow
-      return realMapped;
+      // Jangan tampilkan daftar nama sebelum pengguna mengetik kata kunci pencarian
+      return const [];
     }
 
     bool matches(Map<String, dynamic> c) {
@@ -277,10 +167,7 @@ class _SearchPageState extends State<SearchPage> {
           email.contains(query);
     }
 
-    return [
-      ...realMapped.where(matches),
-      ..._sampleCreators.where(matches),
-    ];
+    return realMapped.where(matches).toList();
   }
 
   void _openProfile(Map<String, dynamic> creator) {
@@ -288,8 +175,7 @@ class _SearchPageState extends State<SearchPage> {
     final targetUid = (creator['uid'] ?? '').toString();
     final isReal = creator['isRealUser'] == true;
 
-    if ((isReal && myUid != null && targetUid == myUid) ||
-        (!isReal && creator['username'] == 'Alexumber')) {
+    if (isReal && myUid != null && targetUid == myUid) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -544,19 +430,33 @@ class _SearchPageState extends State<SearchPage> {
                         physics: const AlwaysScrollableScrollPhysics(
                           parent: BouncingScrollPhysics(),
                         ),
-                        padding: const EdgeInsets.fromLTRB(20, 40, 20, 110),
+                        padding: const EdgeInsets.fromLTRB(20, 48, 20, 110),
                         children: [
                           Center(
-                            child: Text(
-                              query.isEmpty
-                                  ? 'Belum ada teman terdaftar.\nTarik ke bawah untuk memuat ulang.'
-                                  : 'Akun "$query" tidak ditemukan',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                color:
-                                    ThemeController.instance.secondaryTextColor,
-                              ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  query.isEmpty
+                                      ? Icons.person_search_rounded
+                                      : Icons.search_off_rounded,
+                                  size: 48,
+                                  color: ThemeController.instance.secondaryTextColor
+                                      .withValues(alpha: 0.7),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  query.isEmpty
+                                      ? 'Cari teman berdasarkan nama,\n@username, atau email'
+                                      : 'Akun "$query" tidak ditemukan',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    color:
+                                        ThemeController.instance.secondaryTextColor,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

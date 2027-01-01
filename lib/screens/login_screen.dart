@@ -6,6 +6,7 @@ import 'package:sosial_media/screens/daftar_akun_screen.dart';
 import 'package:sosial_media/main_scaffold.dart';
 import 'package:sosial_media/lupa_sandi/lupa_sandi.dart';
 import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
+import 'package:sosial_media/firebase/notification_service.dart';
 import 'package:sosial_media/services/api_service.dart';
 import 'package:sosial_media/services/auth_service.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
@@ -111,12 +112,15 @@ class _LoginScreenState extends State<LoginScreen>
         final displayName = (user.displayName != null && user.displayName!.trim().isNotEmpty)
             ? user.displayName!.trim()
             : email.split('@').first;
+        final fcmToken =
+            await NotificationService.instance.getTokenSafe() ?? '';
         await ApiService.syncUser(
           uid: user.uid,
           name: displayName,
           username: '@${displayName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}',
           email: user.email ?? email,
           photoUrl: user.photoURL ?? '',
+          fcmToken: fcmToken,
         );
       }
 
@@ -179,12 +183,15 @@ class _LoginScreenState extends State<LoginScreen>
         final displayName = (user.displayName != null && user.displayName!.trim().isNotEmpty)
             ? user.displayName!.trim()
             : 'Pengguna Google';
+        final fcmToken =
+            await NotificationService.instance.getTokenSafe() ?? '';
         await ApiService.syncUser(
           uid: user.uid,
           name: displayName,
           username: '@${displayName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}',
           email: user.email ?? '',
           photoUrl: user.photoURL ?? '',
+          fcmToken: fcmToken,
         );
       }
 

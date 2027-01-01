@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -61,6 +62,46 @@ class _CreatePostPageState extends State<CreatePostPage> {
     super.dispose();
   }
 
+  Future<void> _pickAndEncodePhoto(ImageSource source) async {
+    try {
+      final photo = await _picker.pickImage(
+        source: source,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 60,
+      );
+      if (photo == null) return;
+      final bytes = await photo.readAsBytes();
+      if (bytes.length > 650 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Ukuran foto melebihi batas 650 KB setelah kompresi. Silakan pilih foto lain.',
+                style: TextStyle(color: Colors.white),
+              ),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+      final encoded = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      if (mounted) {
+        setState(() => _photos.add(encoded));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal memuat foto: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _pickAdditionalPhoto() async {
     final theme = ThemeController.instance;
     showModalBottomSheet(
@@ -95,10 +136,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 ),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final photo = await _picker.pickImage(source: ImageSource.camera);
-                  if (photo != null) {
-                    setState(() => _photos.add(photo.path));
-                  }
+                  await _pickAndEncodePhoto(ImageSource.camera);
                 },
               ),
               ListTile(
@@ -112,10 +150,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 ),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final photo = await _picker.pickImage(source: ImageSource.gallery);
-                  if (photo != null) {
-                    setState(() => _photos.add(photo.path));
-                  }
+                  await _pickAndEncodePhoto(ImageSource.gallery);
                 },
               ),
             ],
@@ -161,32 +196,42 @@ class _CreatePostPageState extends State<CreatePostPage> {
     }
   }
 
-  void _submitPost() {
+  Future<void> _submitPost() async {
     final caption = _captionController.text.trim();
 
-    // Simpan postingan baru ke PostRepository terpusat agar langsung tampil di feed
-    PostRepository.addPost(
-      imagePath: _photos.isNotEmpty ? _photos.first : widget.imagePath,
-      caption: caption,
-      location: _selectedLocation,
-      latitude: _selectedLatitude,
-      longitude: _selectedLongitude,
-    );
+    try {
+      await PostRepository.addPost(
+        imagePath: _photos.isNotEmpty ? _photos.first : widget.imagePath,
+        caption: caption,
+        location: _selectedLocation,
+        latitude: _selectedLatitude,
+        longitude: _selectedLongitude,
+      );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          caption.isNotEmpty
-              ? 'Postingan "$caption" berhasil diunggah!'
-              : 'Postingan baru berhasil dibagikan!',
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            caption.isNotEmpty
+                ? 'Postingan "$caption" berhasil diunggah!'
+                : 'Postingan baru berhasil dibagikan!',
+          ),
+          backgroundColor: const Color(0xFF165540),
+          duration: const Duration(seconds: 2),
         ),
-        backgroundColor: const Color(0xFF165540),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
 
-    // Kembali ke halaman feed utama
-    Navigator.of(context).popUntil((route) => route.isFirst);
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengunggah postingan: $e'),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   @override

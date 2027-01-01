@@ -16,16 +16,15 @@ if ($limit < 1) {
     $limit = 200;
 }
 
+$includeEmail = has_valid_admin_or_api_token();
+
 if ($query !== null) {
     $sql = 'SELECT uid, name, username, email, photo_url, bio, created_at
             FROM users
             WHERE name LIKE ? OR username LIKE ? OR email LIKE ?
             ORDER BY created_at DESC
             LIMIT ?';
-    $stmt = mysqli_prepare($conn, $sql);
-    if (!$stmt) {
-        server_error('users_get prepare search', mysqli_error($conn));
-    }
+    $stmt = prepare_or_fail($conn, $sql, 'users_get prepare search');
     $like = '%' . $query . '%';
     mysqli_stmt_bind_param($stmt, 'sssi', $like, $like, $like, $limit);
 } else {
@@ -33,10 +32,7 @@ if ($query !== null) {
             FROM users
             ORDER BY created_at DESC
             LIMIT ?';
-    $stmt = mysqli_prepare($conn, $sql);
-    if (!$stmt) {
-        server_error('users_get prepare', mysqli_error($conn));
-    }
+    $stmt = prepare_or_fail($conn, $sql, 'users_get prepare');
     mysqli_stmt_bind_param($stmt, 'i', $limit);
 }
 
@@ -46,6 +42,9 @@ $users = [];
 
 while ($row = mysqli_fetch_assoc($result)) {
     $row['photo_url'] = resolve_media_url($row['photo_url']);
+    if (!$includeEmail) {
+        unset($row['email']);
+    }
     $users[] = $row;
 }
 

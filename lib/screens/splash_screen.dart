@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:sosial_media/firebase/auth_service.dart';
+import 'package:sosial_media/firebase/notification_service.dart';
+import 'package:sosial_media/main_scaffold.dart';
 import 'package:sosial_media/screens/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -47,8 +50,10 @@ class _SplashScreenState extends State<SplashScreen>
       curve: const Interval(0.22, 1.0, curve: Curves.easeOutCubic),
     );
 
-    // Tunggu frame pertama selesai digambar di layar agar animasi tidak terlewati saat startup
+    // Munculkan dialog izin notifikasi sistem HP & tunggu frame pertama selesai digambar
+    // agar animasi slow bottom-to-top tidak terlewati saat startup
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationService.instance.requestNotificationPermission();
       if (!mounted) return;
       _startTimer = Timer(const Duration(milliseconds: 180), () {
         if (mounted) {
@@ -56,19 +61,27 @@ class _SplashScreenState extends State<SplashScreen>
         }
       });
       _timer = Timer(const Duration(milliseconds: 3000), () {
-        _goToLogin();
+        _proceedFromSplash();
       });
     });
   }
 
-  void _goToLogin() {
+  Future<void> _proceedFromSplash() async {
     if (!mounted) return;
     _startTimer?.cancel();
     _timer?.cancel();
+
+    final user = AuthService.instance.currentUser;
+    Widget targetScreen = const LoginScreen();
+    if (user != null) {
+      await AuthService.instance.restoreSessionProfile();
+      if (!mounted) return;
+      targetScreen = const MainScaffold();
+    }
+
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            const LoginScreen(),
+        pageBuilder: (context, animation, secondaryAnimation) => targetScreen,
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           final slide = Tween<Offset>(
             begin: const Offset(0.0, 0.22),
@@ -106,7 +119,7 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _goToLogin, // Ketuk layar untuk langsung lanjut
+        onTap: _proceedFromSplash, // Ketuk layar untuk langsung lanjut
         child: Container(
           width: double.infinity,
           height: double.infinity,

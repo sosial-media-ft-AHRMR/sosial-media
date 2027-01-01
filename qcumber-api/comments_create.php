@@ -5,6 +5,7 @@
  */
 require_once __DIR__ . '/config/koneksi.php';
 require_once __DIR__ . '/config/helpers.php';
+require_once __DIR__ . '/config/fcm_helper.php';
 
 require_method(['POST']);
 
@@ -17,21 +18,23 @@ if ($postId <= 0 || $userUid === null || $commentText === null) {
     respond(false, 'Field post_id, user_uid, dan comment_text wajib diisi.', null, 400);
 }
 
+require_uid_authorization($userUid);
+
 if (mb_strlen($commentText) > 1000) {
     respond(false, 'Komentar maksimal 1000 karakter.', null, 400);
 }
 
-$postCheck = mysqli_prepare($conn, 'SELECT id FROM posts WHERE id = ? LIMIT 1');
+$postCheck = prepare_or_fail($conn, 'SELECT id, user_uid FROM posts WHERE id = ? LIMIT 1', 'comments_create postCheck');
 mysqli_stmt_bind_param($postCheck, 'i', $postId);
 mysqli_stmt_execute($postCheck);
-mysqli_stmt_store_result($postCheck);
-if (mysqli_stmt_num_rows($postCheck) === 0) {
+$postRow = mysqli_fetch_assoc(mysqli_stmt_get_result($postCheck));
+if (!$postRow) {
     mysqli_stmt_close($postCheck);
     respond(false, 'Postingan tidak ditemukan.', null, 404);
 }
 mysqli_stmt_close($postCheck);
 
-$userCheck = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
+$userCheck = prepare_or_fail($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1', 'comments_create userCheck');
 mysqli_stmt_bind_param($userCheck, 's', $userUid);
 mysqli_stmt_execute($userCheck);
 mysqli_stmt_store_result($userCheck);
@@ -73,11 +76,30 @@ $getSql = 'SELECT
            WHERE c.id = ?
            LIMIT 1';
 
-$getStmt = mysqli_prepare($conn, $getSql);
+$getStmt = prepare_or_fail($conn, $getSql, 'comments_create get');
 mysqli_stmt_bind_param($getStmt, 'i', $commentId);
 mysqli_stmt_execute($getStmt);
 $row = mysqli_fetch_assoc(mysqli_stmt_get_result($getStmt));
 mysqli_stmt_close($getStmt);
+
+if ($row) {
+    $ownerUid = trim((string)($postRow['user_uid'] ?? ''));
+    if ($ownerUid !== '' && $ownerUid !== $userUid) {
+        $actorName = trim((string)($row['user_name'] ?? 'Seseorang'));
+        qcumber_send_fcm_to_user(
+            $conn,
+            $ownerUid,
+            $actorName . ' mengomentari postingan Anda',
+            $commentText,
+            [
+                'type' => 'comment',
+                'targetId' => (string)$postId,
+                'postId' => (string)$postId,
+                'actorUid' => $userUid,
+            ]
+        );
+    }
+}
 
 respond(true, 'Komentar berhasil ditambahkan.', [
     'id' => (int)$row['id'],

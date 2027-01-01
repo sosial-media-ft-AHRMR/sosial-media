@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/api_service.dart';
+import 'notification_service.dart';
 
 /// Model ringkas profil pengguna dari Cloud Firestore (`users/{uid}`)
 class AppUserProfile {
@@ -13,6 +14,7 @@ class AppUserProfile {
   final String photoUrl;
   final String coverUrl;
   final String bio;
+  final String fcmToken;
   final int followersCount;
   final int followingCount;
   final DateTime? createdAt;
@@ -25,6 +27,7 @@ class AppUserProfile {
     this.photoUrl = '',
     this.coverUrl = '',
     this.bio = '',
+    this.fcmToken = '',
     this.followersCount = 0,
     this.followingCount = 0,
     this.createdAt,
@@ -65,6 +68,7 @@ class AppUserProfile {
       photoUrl: (map['photoUrl'] ?? map['photo_url'] ?? '').toString().trim(),
       coverUrl: (map['coverUrl'] ?? map['cover_url'] ?? '').toString().trim(),
       bio: (map['bio'] ?? 'Halo! Saya bergabung di Qcumber.').toString().trim(),
+      fcmToken: (map['fcmToken'] ?? map['fcm_token'] ?? '').toString().trim(),
       followersCount: parseInt(map['followersCount']),
       followingCount: parseInt(map['followingCount']),
       createdAt: parseDate(map['createdAt'] ?? map['created_at']),
@@ -79,6 +83,7 @@ class AppUserProfile {
       'email': email,
       if (photoUrl.isNotEmpty) 'photo_url': photoUrl,
       if (bio.isNotEmpty) 'bio': bio,
+      if (fcmToken.isNotEmpty) 'fcm_token': fcmToken,
       if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
     };
   }
@@ -299,7 +304,7 @@ class SocialService {
     final myFollowingRef = myUserRef.collection('following').doc(targetUid);
     final targetFollowerRef = targetUserRef.collection('followers').doc(myUid);
 
-    return _db.runTransaction<bool>((tx) async {
+    final isNowFollowing = await _db.runTransaction<bool>((tx) async {
       final followingSnap = await tx.get(myFollowingRef);
       final myUserSnap = await tx.get(myUserRef);
       final targetUserSnap = await tx.get(targetUserRef);
@@ -349,6 +354,49 @@ class SocialService {
         return true;
       }
     });
+
+    // Kirim notif ke penerima & catat ke Aktivitas Saya
+    try {
+      final mySnap = await myUserRef.get();
+      final myName =
+          (mySnap.data()?['name'] ?? _auth.currentUser?.displayName ?? 'Seseorang')
+              .toString();
+      final targetSnap = await targetUserRef.get();
+      final targetName =
+          (targetSnap.data()?['name'] ?? 'pengguna').toString();
+
+      if (isNowFollowing) {
+        await NotificationService.instance.sendNotificationToUser(
+          targetUid: targetUid,
+          title: '$myName mulai mengikuti Anda',
+          body: 'Ketuk untuk melihat profil $myName.',
+          type: 'follow',
+          targetId: myUid,
+        );
+        await NotificationService.instance.recordActivity(
+          title: 'Mulai mengikuti $targetName',
+          body: 'Anda kini mengikuti $targetName.',
+          type: 'follow',
+          targetId: targetUid,
+        );
+      }
+    } catch (e) {
+      debugPrint('[SocialService] Gagal kirim notif/aktivitas follow: $e');
+    }
+
+    return isNowFollowing;
+  }
+
+  /// Mengambil satu profil pengguna dari Firestore (`users/{uid}`)
+  Future<AppUserProfile?> fetchUserProfile(String uid) async {
+    if (uid.trim().isEmpty) return null;
+    try {
+      final doc = await _db.collection('users').doc(uid).get();
+      if (!doc.exists || doc.data() == null) return null;
+      return AppUserProfile.fromMap(doc.id, doc.data()!);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Stream daftar ruang chat milik [myUid], diurutkan dari pesan terbaru
@@ -458,11 +506,12 @@ class SocialService {
       }
     }
 
+    final sortedParticipants = [myUid, peerUid]..sort();
     final batch = _db.batch();
     batch.set(
       chatRef,
       {
-        'participants': [myUid, peerUid],
+        'participants': sortedParticipants,
         'participantInfo': {
           myUid: {
             'name': myName,
@@ -497,5 +546,24 @@ class SocialService {
     });
 
     await batch.commit();
+
+    // Kirim notifikasi ke penerima & catat ke Aktivitas Saya (terpisah agar pesan tetap terkirim sukses)
+    try {
+      await NotificationService.instance.sendNotificationToUser(
+        targetUid: peerUid,
+        title: 'Pesan baru dari $myName',
+        body: previewText,
+        type: 'chat',
+        targetId: peerUid,
+      );
+      await NotificationService.instance.recordActivity(
+        title: 'Pesan ke $peerName',
+        body: previewText,
+        type: 'chat',
+        targetId: peerUid,
+      );
+    } catch (e) {
+      debugPrint('[SocialService] Gagal kirim notif/aktivitas chat: $e');
+    }
   }
 }

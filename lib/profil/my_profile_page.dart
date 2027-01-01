@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -37,13 +38,13 @@ class MyProfilePage extends StatefulWidget {
 }
 
 class _MyProfilePageState extends State<MyProfilePage> {
-  String _name = 'Alexumber';
-  String _handle = '@acumber';
-  String _bio = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.';
-  String _avatarUrl = 'assets/feed/alexumber_avatar.jpg';
-  String _coverUrl = 'assets/feed/alexumber_cover.jpg';
-  String _followers = '15RB';
-  String _following = '300';
+  String _name = 'Pengguna Qcumber';
+  String _handle = '@pengguna';
+  String _bio = 'Belum ada bio.';
+  String _avatarUrl = '';
+  String _coverUrl = '';
+  String _followers = '0';
+  String _following = '0';
   bool _isLoggedInUser = false;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSub;
 
@@ -131,59 +132,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   }
 
   void _initializePosts() {
-    if (_isLoggedInUser) {
-      _myPosts = [];
-      return;
-    }
-    _myPosts = [
-      PostItem(
-        id: 'alexumber_post_1',
-        username: _name,
-        location: 'New York, Amerika Serikat',
-        isVerified: true,
-        userAvatarUrl: _avatarUrl,
-        postImageUrl: 'assets/feed/alexumber_post1.jpg',
-        timeAgo: '3 jam yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor ...more',
-        likeCount: 1540,
-      ),
-      PostItem(
-        id: 'alexumber_post_2',
-        username: _name,
-        location: 'Manhattan, New York',
-        isVerified: true,
-        userAvatarUrl: _avatarUrl,
-        postImageUrl: 'assets/feed/alexumber_post2.jpg',
-        timeAgo: '1 hari yang lalu',
-        caption:
-            'Sunset over 42nd Street and Chrysler Building. The golden hour hits the concrete canyon just right.',
-        likeCount: 2890,
-      ),
-      PostItem(
-        id: 'alexumber_post_3',
-        username: _name,
-        location: 'Empire State, New York',
-        isVerified: true,
-        userAvatarUrl: _avatarUrl,
-        postImageUrl: 'assets/feed/alexumber_post3.jpg',
-        timeAgo: '3 hari yang lalu',
-        caption: 'Night lights and towering monoliths of steel and stone.',
-        likeCount: 3120,
-      ),
-      PostItem(
-        id: 'alexumber_post_4',
-        username: _name,
-        location: 'Brooklyn Bridge, New York',
-        isVerified: true,
-        userAvatarUrl: _avatarUrl,
-        postImageUrl: 'assets/feed/alexumber_post4.jpg',
-        timeAgo: '5 hari yang lalu',
-        caption:
-            'Morning mist over the suspension cables. New day, new perspective.',
-        likeCount: 4210,
-      ),
-    ];
+    _myPosts = [];
   }
 
   Future<void> _openEditProfile() async {
@@ -261,6 +210,19 @@ class _MyProfilePageState extends State<MyProfilePage> {
   Widget _buildProfileImage(String path, {required Widget fallback}) {
     if (path.trim().isEmpty) {
       return fallback;
+    }
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
     }
     if (path.startsWith('http://') || path.startsWith('https://')) {
       return Image.network(

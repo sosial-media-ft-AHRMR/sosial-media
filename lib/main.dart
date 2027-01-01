@@ -51,6 +51,7 @@ class QcumberApp extends StatelessWidget {
         final isDark = ThemeController.instance.isDarkMode;
 
         return MaterialApp(
+          navigatorKey: NotificationService.navigatorKey,
           title: 'Qcumber - Media Sosial',
           debugShowCheckedModeBanner: false,
           themeMode: isDark ? ThemeMode.dark : ThemeMode.light,

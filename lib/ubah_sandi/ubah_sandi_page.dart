@@ -1,6 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/auth_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../theme/qcumber_colors.dart';
 
@@ -29,12 +31,14 @@ class UbahSandiPage extends StatefulWidget {
 
 class _UbahSandiPageState extends State<UbahSandiPage> {
   // Controller untuk ketiga kolom input kata sandi
-  // 'as12' terisi secara default sesuai prototipe Figma Ubah sandi-1.png
-  final TextEditingController _oldPasswordController =
-      TextEditingController(text: 'as12');
+  // Saat belum ada sesi Firebase (mode tamu / unit test), terisi 'as12' sesuai prototipe Figma
+  late final TextEditingController _oldPasswordController = TextEditingController(
+    text: AuthService.instance.currentUser == null ? 'as12' : '',
+  );
   final TextEditingController _newPasswordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
       TextEditingController();
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -44,7 +48,26 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
     super.dispose();
   }
 
-  void _savePassword() {
+  String _mapAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Kata sandi lama salah.';
+      case 'weak-password':
+        return 'Kata sandi baru terlalu lemah (minimal 6 karakter).';
+      case 'requires-recent-login':
+        return 'Sesi terlalu lama. Silakan keluar dan masuk kembali sebelum mengganti kata sandi.';
+      case 'network-request-failed':
+        return 'Koneksi internet bermasalah. Coba lagi nanti.';
+      case 'operation-not-allowed':
+        return e.message ?? 'Perubahan kata sandi tidak tersedia untuk metode login ini.';
+      default:
+        return e.message ?? 'Gagal memperbarui kata sandi.';
+    }
+  }
+
+  Future<void> _savePassword() async {
+    if (_isLoading) return;
     final oldPass = _oldPasswordController.text.trim();
     final newPass = _newPasswordController.text.trim();
     final confirmPass = _confirmPasswordController.text.trim();
@@ -69,6 +92,38 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
       return;
     }
 
+    final user = AuthService.instance.currentUser;
+    if (user != null) {
+      if (newPass.length < 6) {
+        _showFeedbackSnackBar('Kata sandi baru minimal 6 karakter');
+        return;
+      }
+
+      setState(() => _isLoading = true);
+      try {
+        await AuthService.instance.changePassword(
+          oldPassword: oldPass,
+          newPassword: newPass,
+        );
+      } on FirebaseAuthException catch (e) {
+        if (mounted) {
+          setState(() => _isLoading = false);
+          _showFeedbackSnackBar(_mapAuthError(e));
+        }
+        return;
+      } catch (e) {
+        if (mounted) {
+          setState(() => _isLoading = false);
+          _showFeedbackSnackBar('Gagal memperbarui kata sandi: $e');
+        }
+        return;
+      }
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+
+    if (!mounted) return;
     // Berhasil diubah: tampilkan konfirmasi dan kembali
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
@@ -181,7 +236,7 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12.0),
                             child: ElevatedButton(
-                              onPressed: _savePassword,
+                              onPressed: _isLoading ? null : _savePassword,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: isDark
                                     ? const Color(0xFF2B6F56)
@@ -190,14 +245,23 @@ class _UbahSandiPageState extends State<UbahSandiPage> {
                                 elevation: 0,
                                 shape: const StadiumBorder(),
                               ),
-                              child: Text(
-                                'Simpan Kata sandi Baru',
-                                style: GoogleFonts.poppins(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Text(
+                                      'Simpan Kata sandi Baru',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),

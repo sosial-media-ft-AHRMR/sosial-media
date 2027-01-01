@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -155,6 +157,48 @@ class _UserProfilePageState extends State<UserProfilePage> {
     );
   }
 
+  Widget _buildCoverImage(String path) {
+    final fallback = Container(
+      color: const Color(0xFF468812),
+    );
+    final trimmed = path.trim();
+    if (trimmed.isEmpty) {
+      return fallback;
+    }
+    if (trimmed.startsWith('data:image/')) {
+      try {
+        final commaIdx = trimmed.indexOf(',');
+        final b64 = commaIdx >= 0 ? trimmed.substring(commaIdx + 1) : trimmed;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return Image.network(
+        trimmed,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    if (trimmed.startsWith('assets/')) {
+      return Image.asset(
+        trimmed,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      );
+    }
+    return Image.file(
+      File(trimmed),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => fallback,
+    );
+  }
+
   void _showSnack(String text, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -247,13 +291,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       left: 0,
                       right: 0,
                       height: 184,
-                      child: Image.asset(
-                        coverUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: const Color(0xFF468812),
-                        ),
-                      ),
+                      child: _buildCoverImage(coverUrl),
                     ),
                     if (widget.showBackButton)
                       Positioned(

@@ -39,5 +39,6 @@ respond(true, 'Qcumber REST API (mysqli) berjalan normal.', [
         'POST   /stories_create.php'  => 'Tambah story baru (JSON atau multipart image)',
         'POST   /report_create.php'   => 'Kirim laporan masalah',
         'GET    /reports_get.php'     => 'Ambil daftar laporan (?status=&user_uid=)',
+        'POST   /push_send.php'       => 'Kirim push notification FCM HTTP v1 API',
     ],
 ]);

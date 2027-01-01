@@ -108,8 +108,6 @@ class ShareBottomSheet extends StatelessWidget {
     final bgColor = isDark ? const Color(0xFF181E15) : const Color(0xFFE9F1E4);
     final primaryText = theme.primaryTextColor;
     final subText = theme.secondaryTextColor;
-    final dividerColor =
-        isDark ? theme.dividerColor : const Color(0xFFD0DFC9);
     final chipBg = isDark ? const Color(0xFF232C1F) : Colors.white;
     final chipBorder = isDark
         ? const Color(0xFF82A86C).withValues(alpha: 0.45)
@@ -121,15 +119,6 @@ class ShareBottomSheet extends StatelessWidget {
                 ? 'Bagikan profil $postAuthor'
                 : 'Bagikan postingan @$postAuthor')
             : (isProfile ? 'Bagikan Profil' : 'Bagikan Postingan'));
-
-    // Daftar kontak untuk kirim langsung sesuai desain Figma
-    final contacts = [
-      {'name': 'Rangga', 'avatar': 'assets/feed/story_rangga.png'},
-      {'name': 'Your.Idol', 'avatar': 'assets/feed/avatar_your_idol.png'},
-      {'name': 'Shawn', 'avatar': 'assets/feed/avatar_shawn.png'},
-      {'name': 'MrShadow', 'avatar': 'assets/feed/avatar_mrshadow.png'},
-      {'name': 'Peter', 'avatar': 'assets/feed/avatar_peter.png'},
-    ];
 
     void copyLinkAction() {
       Navigator.pop(context);
@@ -246,91 +235,7 @@ class ShareBottomSheet extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // 1. Deretan Avatar Kontak (Kirim Langsung)
-            SizedBox(
-              height: 76,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                itemCount: contacts.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 14),
-                itemBuilder: (context, index) {
-                  final contact = contacts[index];
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            isProfile
-                                ? 'Profil terkirim ke ${contact['name']}'
-                                : 'Postingan terkirim ke ${contact['name']}',
-                            style: GoogleFonts.poppins(
-                              fontSize: 13,
-                              color: Colors.white,
-                            ),
-                          ),
-                          duration: const Duration(seconds: 1),
-                          backgroundColor: QcumberColors.primaryGreen,
-                        ),
-                      );
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: (isDark
-                                      ? QcumberColors.limeGreen
-                                      : QcumberColors.cucumberGreen)
-                                  .withValues(alpha: 0.6),
-                              width: 1.5,
-                            ),
-                          ),
-                          child: ClipOval(
-                            child: Image.asset(
-                              contact['avatar']!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Icon(
-                                Icons.person,
-                                color: primaryText,
-                                size: 28,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        SizedBox(
-                          width: 58,
-                          child: Text(
-                            contact['name']!,
-                            style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: primaryText,
-                            ),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 14),
-            Divider(color: dividerColor, height: 1),
-            const SizedBox(height: 14),
-
-            // 2. Tombol Aksi Bawah
+            // Tombol Aksi Bagikan
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [

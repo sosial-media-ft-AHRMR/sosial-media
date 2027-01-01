@@ -1,22 +1,40 @@
 import 'package:flutter/material.dart';
+import 'package:sosial_media/firebase/call_service.dart';
 import 'package:sosial_media/screens/call_room_video_screen.dart';
 import 'package:sosial_media/widgets/phone_frame.dart';
 
 class IncomingCallVideoScreen extends StatelessWidget {
   final String callerName;
   final String callerAvatar;
+  final String? roomUrl;
 
   const IncomingCallVideoScreen({
     super.key,
     this.callerName = 'shawn',
     this.callerAvatar = 'assets/images/Shawn PP.jpg',
+    this.roomUrl,
   });
 
   void _declineCall(BuildContext context) {
     Navigator.of(context).pop();
   }
 
-  void _acceptCall(BuildContext context) {
+  Future<void> _acceptCall(BuildContext context) async {
+    if (roomUrl != null && roomUrl!.isNotEmpty) {
+      final launched = await CallService.instance.openMeeting(roomUrl!);
+      if (!context.mounted) return;
+      if (launched) {
+        Navigator.of(context).pop();
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak dapat membuka ruang video call.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>

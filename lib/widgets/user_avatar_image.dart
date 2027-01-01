@@ -1,9 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../theme/qcumber_colors.dart';
 
-/// Helper tampilan avatar yang otomatis mendukung URL jaringan (Google/Firebase)
-/// maupun aset lokal (`assets/...`) dengan fallback ikon profil bersih.
+/// Helper tampilan avatar yang otomatis mendukung data URI base64 (`data:image/...`),
+/// URL jaringan (Google/Firebase), maupun aset lokal (`assets/...`) dengan fallback ikon profil bersih.
 class UserAvatarImage extends StatelessWidget {
   final String imageUrl;
   final double size;
@@ -37,6 +39,25 @@ class UserAvatarImage extends StatelessWidget {
 
     if (trimmed.isEmpty) {
       return ClipOval(child: fallback());
+    }
+
+    if (trimmed.startsWith('data:image/')) {
+      try {
+        final commaIdx = trimmed.indexOf(',');
+        final b64 = commaIdx >= 0 ? trimmed.substring(commaIdx + 1) : trimmed;
+        final bytes = base64Decode(b64);
+        return ClipOval(
+          child: Image.memory(
+            bytes,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => fallback(),
+          ),
+        );
+      } catch (_) {
+        return ClipOval(child: fallback());
+      }
     }
 
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {

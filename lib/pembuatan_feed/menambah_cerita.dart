@@ -57,9 +57,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
     try {
       final XFile? photo = await _picker.pickImage(
         source: ImageSource.camera,
-        maxWidth: 1920,
-        maxHeight: 1920,
-        imageQuality: 88,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 65,
       );
       if (photo != null && mounted) {
         setState(() {
@@ -87,9 +87,9 @@ class _NewSlicePageState extends State<NewSlicePage> {
     try {
       final XFile? image = await _picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1920,
-        maxHeight: 1920,
-        imageQuality: 88,
+        maxWidth: 1080,
+        maxHeight: 1080,
+        imageQuality: 65,
       );
       if (image != null) {
         setState(() {

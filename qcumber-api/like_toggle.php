@@ -5,6 +5,7 @@
  */
 require_once __DIR__ . '/config/koneksi.php';
 require_once __DIR__ . '/config/helpers.php';
+require_once __DIR__ . '/config/fcm_helper.php';
 
 require_method(['POST']);
 
@@ -16,21 +17,23 @@ if ($postId <= 0 || $userUid === null) {
     respond(false, 'Field post_id dan user_uid wajib diisi.', null, 400);
 }
 
-$postCheck = mysqli_prepare($conn, 'SELECT id FROM posts WHERE id = ? LIMIT 1');
+require_uid_authorization($userUid);
+
+$postCheck = prepare_or_fail($conn, 'SELECT id, user_uid, caption FROM posts WHERE id = ? LIMIT 1', 'like_toggle postCheck');
 mysqli_stmt_bind_param($postCheck, 'i', $postId);
 mysqli_stmt_execute($postCheck);
-mysqli_stmt_store_result($postCheck);
-if (mysqli_stmt_num_rows($postCheck) === 0) {
+$postRow = mysqli_fetch_assoc(mysqli_stmt_get_result($postCheck));
+if (!$postRow) {
     mysqli_stmt_close($postCheck);
     respond(false, 'Postingan tidak ditemukan.', null, 404);
 }
 mysqli_stmt_close($postCheck);
 
-$userCheck = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
+$userCheck = prepare_or_fail($conn, 'SELECT uid, name FROM users WHERE uid = ? LIMIT 1', 'like_toggle userCheck');
 mysqli_stmt_bind_param($userCheck, 's', $userUid);
 mysqli_stmt_execute($userCheck);
-mysqli_stmt_store_result($userCheck);
-if (mysqli_stmt_num_rows($userCheck) === 0) {
+$actorRow = mysqli_fetch_assoc(mysqli_stmt_get_result($userCheck));
+if (!$actorRow) {
     mysqli_stmt_close($userCheck);
     respond(false, 'user_uid tidak ditemukan di tabel users.', null, 404);
 }
@@ -82,11 +85,28 @@ if ($existing) {
 
 mysqli_commit($conn);
 
-$cntStmt = mysqli_prepare($conn, 'SELECT COUNT(*) AS like_count FROM likes WHERE post_id = ?');
+$cntStmt = prepare_or_fail($conn, 'SELECT COUNT(*) AS like_count FROM likes WHERE post_id = ?', 'like_toggle count');
 mysqli_stmt_bind_param($cntStmt, 'i', $postId);
 mysqli_stmt_execute($cntStmt);
 $cntRow = mysqli_fetch_assoc(mysqli_stmt_get_result($cntStmt));
 mysqli_stmt_close($cntStmt);
+
+if ($isLiked && !empty($postRow['user_uid']) && $postRow['user_uid'] !== $userUid) {
+    $actorName = trim((string)($actorRow['name'] ?? 'Seseorang'));
+    $caption = trim((string)($postRow['caption'] ?? ''));
+    qcumber_send_fcm_to_user(
+        $conn,
+        (string)$postRow['user_uid'],
+        $actorName . ' menyukai postingan Anda',
+        $caption !== '' ? $caption : 'Menyukai postingan Anda.',
+        [
+            'type' => 'like',
+            'targetId' => (string)$postId,
+            'postId' => (string)$postId,
+            'actorUid' => $userUid,
+        ]
+    );
+}
 
 respond(
     true,

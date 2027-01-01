@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+config/firebase-service-account.json
+*firebase-adminsdk*.json
+*service-account*.json
 
 # File gambar hasil upload lokal
 uploads/*
