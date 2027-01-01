@@ -145,8 +145,35 @@ class MenuBarDrawer extends StatelessWidget {
                         onNotificationTap!();
                       } else {
                         navigator.push(
-                          MaterialPageRoute(
-                            builder: (context) => const NotifikasiPage(),
+                          PageRouteBuilder(
+                            pageBuilder:
+                                (context, animation, secondaryAnimation) =>
+                                    const NotifikasiPage(),
+                            transitionsBuilder: (context, animation,
+                                secondaryAnimation, child) {
+                              final slide = Tween<Offset>(
+                                begin: const Offset(1.0, 0.0),
+                                end: Offset.zero,
+                              ).animate(
+                                CurvedAnimation(
+                                  parent: animation,
+                                  curve: Curves.easeOutCubic,
+                                ),
+                              );
+                              final fade = CurvedAnimation(
+                                parent: animation,
+                                curve: Curves.easeOut,
+                              );
+                              return FadeTransition(
+                                opacity: fade,
+                                child: SlideTransition(
+                                  position: slide,
+                                  child: child,
+                                ),
+                              );
+                            },
+                            transitionDuration:
+                                const Duration(milliseconds: 380),
                           ),
                         );
                       }

@@ -195,9 +195,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final primaryText = ThemeController.instance.primaryTextColor;
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        final isDark = ThemeController.instance.isDarkMode;
+        final primaryText = ThemeController.instance.primaryTextColor;
+        return Scaffold(
       backgroundColor: isDark ? const Color(0xFF25281E) : Colors.white,
       body: Container(
         decoration: BoxDecoration(
@@ -377,6 +380,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
         ),
       ),
     );
+      },
+    );
   }
 
   /// Widget Item Percakapan
@@ -410,8 +415,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     child: UserAvatarImage(
                       imageUrl: chat.avatarAsset,
                       size: 58,
-                      backgroundColor: const Color(0xFFD8E4D5),
-                      iconColor: const Color(0xFF165540),
+                      backgroundColor: ThemeController.instance.isDarkMode
+                          ? const Color(0xFF232C1F)
+                          : const Color(0xFFD8E4D5),
+                      iconColor: ThemeController.instance.primaryTextColor,
                       iconSize: 32,
                     ),
                   ),
@@ -429,7 +436,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                             ? const Color(0xFF165540) // Hijau tua aktif Figma
                             : const Color(0xFFA2B78D), // Sage muda nonaktif Figma
                         border: Border.all(
-                          color: Colors.white,
+                          color: ThemeController.instance.isDarkMode
+                              ? const Color(0xFF181E15)
+                              : Colors.white,
                           width: 2.2,
                         ),
                       ),
@@ -489,11 +498,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   /// Widget Floating Bottom Navigation Bar
   Widget _buildFloatingBottomNav() {
+    final isDark = ThemeController.instance.isDarkMode;
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? const Color(0xFF25281E) : Colors.white,
         borderRadius: BorderRadius.circular(35),
         boxShadow: [
           BoxShadow(

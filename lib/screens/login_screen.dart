@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -18,17 +19,69 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  late AnimationController _animController;
+  Timer? _startTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1850),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _startTimer = Timer(const Duration(milliseconds: 220), () {
+        if (mounted) {
+          _animController.forward();
+        }
+      });
+    });
+  }
 
   @override
   void dispose() {
+    _startTimer?.cancel();
+    _animController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  /// Helper animasi pelan dari bawah ke atas secara bertahap agar tampilan lebih estetik
+  Widget _buildSlowRise({
+    required Widget child,
+    required double start,
+    required double end,
+    double offsetY = 42.0,
+  }) {
+    final fade = CurvedAnimation(
+      parent: _animController,
+      curve: Interval(start, end, curve: Curves.easeOut),
+    );
+    final slideCurve = CurvedAnimation(
+      parent: _animController,
+      curve: Interval(start, end, curve: Curves.easeOutCubic),
+    );
+    return AnimatedBuilder(
+      animation: _animController,
+      child: FadeTransition(
+        opacity: fade,
+        child: child,
+      ),
+      builder: (context, animatedChild) {
+        return Transform.translate(
+          offset: Offset(0, offsetY * (1.0 - slideCurve.value)),
+          child: animatedChild,
+        );
+      },
+    );
   }
 
   Future<void> _handleLogin() async {
@@ -223,280 +276,313 @@ class _LoginScreenState extends State<LoginScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // 1. Logo & Judul Brand
-                Image.asset(
-                  'assets/images/logo.png',
-                  width: 165,
-                  height: 165,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Icon(
-                      Icons.eco_rounded,
-                      size: 110,
-                      color: titleColor,
-                    );
-                  },
-                ),
-                Text(
-                  'Qcumber',
-                  style: TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.bold,
-                    color: titleColor,
-                    letterSpacing: -0.5,
+                // 1. Logo & Judul Brand (animasi naik pelan)
+                _buildSlowRise(
+                  start: 0.0,
+                  end: 0.62,
+                  offsetY: 48.0,
+                  child: Column(
+                    children: [
+                      Image.asset(
+                        'assets/images/logo.png',
+                        width: 165,
+                        height: 165,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Icon(
+                            Icons.eco_rounded,
+                            size: 110,
+                            color: titleColor,
+                          );
+                        },
+                      ),
+                      Text(
+                        'Qcumber',
+                        style: TextStyle(
+                          fontSize: 34,
+                          fontWeight: FontWeight.bold,
+                          color: titleColor,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
                 const SizedBox(height: 28),
 
-                // 2. Input Email
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Masukkan Email',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: labelColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: fieldFill,
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(
-                      color: fieldBorder,
-                      width: 1.0,
-                    ),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  alignment: Alignment.center,
-                  child: TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    style: TextStyle(fontSize: 14, color: inputTextColor),
-                    decoration: InputDecoration(
-                      hintText: 'Email',
-                      hintStyle: TextStyle(fontSize: 14, color: hintColor),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ),
+                // 2-4. Input Email, Password & Lupa Password (animasi naik pelan menyusul)
+                _buildSlowRise(
+                  start: 0.14,
+                  end: 0.76,
+                  offsetY: 78.0,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Masukkan Email',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: labelColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: fieldFill,
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(
+                            color: fieldBorder,
+                            width: 1.0,
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        alignment: Alignment.center,
+                        child: TextField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          style: TextStyle(fontSize: 14, color: inputTextColor),
+                          decoration: InputDecoration(
+                            hintText: 'Email',
+                            hintStyle: TextStyle(fontSize: 14, color: hintColor),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
 
-                const SizedBox(height: 16),
+                      const SizedBox(height: 16),
 
-                // 3. Input Password
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Masukkan Password',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: labelColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: fieldFill,
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(
-                      color: fieldBorder,
-                      width: 1.0,
-                    ),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _passwordController,
-                            obscureText: _obscurePassword,
-                            style: TextStyle(fontSize: 14, color: inputTextColor),
-                            decoration: InputDecoration(
-                              hintText: 'Password',
-                              hintStyle: TextStyle(fontSize: 14, color: hintColor),
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Masukkan Password',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: labelColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: fieldFill,
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(
+                            color: fieldBorder,
+                            width: 1.0,
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _passwordController,
+                                obscureText: _obscurePassword,
+                                style: TextStyle(fontSize: 14, color: inputTextColor),
+                                decoration: InputDecoration(
+                                  hintText: 'Password',
+                                  hintStyle: TextStyle(fontSize: 14, color: hintColor),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                                color: mutedColor,
+                                size: 20,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () {
+                                setState(() {
+                                  _obscurePassword = !_obscurePassword;
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const LupaPasswordPage(),
+                              ),
+                            );
+                          },
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Lupa Password',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: accentLinkColor,
                             ),
                           ),
                         ),
-                        IconButton(
-                          icon: Icon(
-                            _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                            color: mutedColor,
-                            size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+
+                  const SizedBox(height: 20),
+
+                  // 5-6. Tombol Masuk & Pemisah (animasi naik pelan)
+                  _buildSlowRise(
+                    start: 0.28,
+                    end: 0.88,
+                    offsetY: 108.0,
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          width: 210,
+                          height: 50,
+                          child: ElevatedButton(
+                            onPressed: _isLoading ? null : _handleLogin,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF165540),
+                              foregroundColor: Colors.white,
+                              elevation: 3,
+                              shadowColor: const Color(0xFF165540).withValues(alpha: 0.4),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Masuk',
+                                    style: TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
                           ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
+                        ),
+
+                        const SizedBox(height: 36),
+
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Divider(color: dividerColor, thickness: 1),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                              child: Text(
+                                'Atau login dengan',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: mutedColor,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Divider(color: dividerColor, thickness: 1),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
 
-                  // 4. Lupa Password
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const LupaPasswordPage(),
-                          ),
-                        );
-                      },
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(
-                        'Lupa Password',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: accentLinkColor,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // 5. Tombol Masuk Utama
-                  SizedBox(
-                    width: 210,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _handleLogin,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF165540),
-                        foregroundColor: Colors.white,
-                        elevation: 3,
-                        shadowColor: const Color(0xFF165540).withValues(alpha: 0.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : const Text(
-                              'Masuk',
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 36),
-
-                  // 6. Pemisah "Atau login dengan"
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Divider(color: dividerColor, thickness: 1),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                        child: Text(
-                          'Atau login dengan',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: mutedColor,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Divider(color: dividerColor, thickness: 1),
-                      ),
-                    ],
-                  ),
-
                   const SizedBox(height: 24),
 
-                  // 7. Tombol Sosial Login (Google, Apple, HP)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // Google Icon (4 warna resmi)
-                      _socialButton(
-                        child: const GoogleLogoIcon(size: 34),
-                        onTap: _isLoading ? () {} : _handleGoogleSignIn,
-                      ),
-                      const SizedBox(width: 24),
-                      // Apple Icon
-                      _socialButton(
-                        child: Icon(
-                          Icons.apple,
-                          size: 36,
-                          color: isDark ? titleColor : Colors.black,
+                  // 7-8. Tombol Sosial Login & Tautan Daftar Akun (animasi naik pelan)
+                  _buildSlowRise(
+                    start: 0.40,
+                    end: 1.0,
+                    offsetY: 138.0,
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            // Google Icon (4 warna resmi)
+                            _socialButton(
+                              child: const GoogleLogoIcon(size: 34),
+                              onTap: _isLoading ? () {} : _handleGoogleSignIn,
+                            ),
+                            const SizedBox(width: 24),
+                            // Apple Icon
+                            _socialButton(
+                              child: Icon(
+                                Icons.apple,
+                                size: 36,
+                                color: isDark ? titleColor : Colors.black,
+                              ),
+                              onTap: () => _showComingSoon('Apple'),
+                            ),
+                            const SizedBox(width: 28),
+                            // Smartphone Icon
+                            _socialButton(
+                              child: Icon(
+                                Icons.smartphone,
+                                size: 32,
+                                color: isDark ? titleColor : Colors.black87,
+                              ),
+                              onTap: () => _showComingSoon('Nomor HP'),
+                            ),
+                          ],
                         ),
-                        onTap: () => _showComingSoon('Apple'),
-                      ),
-                      const SizedBox(width: 28),
-                      // Smartphone Icon
-                      _socialButton(
-                        child: Icon(
-                          Icons.smartphone,
-                          size: 32,
-                          color: isDark ? titleColor : Colors.black87,
-                        ),
-                        onTap: () => _showComingSoon('Nomor HP'),
-                      ),
-                    ],
-                  ),
 
-                  const SizedBox(height: 36),
+                        const SizedBox(height: 36),
 
-                  // 8. Tautan Daftar Akun
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Belum punya akun? ',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? mutedColor : const Color(0xFF334155),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Belum punya akun? ',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: isDark ? mutedColor : const Color(0xFF334155),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: _handleGoToRegister,
+                              child: Text(
+                                'Daftar',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: accentLinkColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      GestureDetector(
-                        onTap: _handleGoToRegister,
-                        child: Text(
-                          'Daftar',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: accentLinkColor,
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   if (kIsWeb) ...[
                     const SizedBox(height: 16),

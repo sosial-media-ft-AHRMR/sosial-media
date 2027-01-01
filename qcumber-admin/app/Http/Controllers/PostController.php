@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\QcumberMediaService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+class PostController extends Controller
+{
+    public function index(Request $request)
+    {
+        $search = trim((string) $request->query('q', ''));
+        $posts = [];
+        $queryError = null;
+
+        try {
+            $query = DB::table('posts as p')
+                ->leftJoin('users as u', 'p.user_uid', '=', 'u.uid')
+                ->select([
+                    'p.id',
+                    'p.user_uid',
+                    DB::raw('COALESCE(u.name, p.user_uid) AS author_name'),
+                    'u.username AS author_username',
+                    'p.caption',
+                    'p.image_url',
+                    'p.location_name',
+                    'p.created_at',
+                    DB::raw('(SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS total_likes'),
+                    DB::raw('(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS total_comments'),
+                ])
+                ->orderByDesc('p.created_at');
+
+            if ($search !== '') {
+                $like = '%' . $search . '%';
+                $query->where(static function ($q) use ($like) {
+                    $q->where('p.caption', 'like', $like)
+                        ->orWhere('p.location_name', 'like', $like)
+                        ->orWhere('u.name', 'like', $like)
+                        ->orWhere('u.username', 'like', $like);
+                });
+            }
+
+            $rows = $query->get();
+            $postIds = [];
+            foreach ($rows as $row) {
+                $postIds[] = (int) $row->id;
+            }
+
+            $likesByPost = [];
+            $commentsByPost = [];
+
+            if (!empty($postIds)) {
+                $likeRows = DB::table('likes as l')
+                    ->leftJoin('users as u', 'l.user_uid', '=', 'u.uid')
+                    ->whereIn('l.post_id', $postIds)
+                    ->orderByDesc('l.id')
+                    ->select([
+                        'l.post_id',
+                        DB::raw('COALESCE(u.name, l.user_uid) AS name'),
+                        'u.username',
+                        'l.user_uid',
+                    ])
+                    ->get();
+
+                foreach ($likeRows as $lr) {
+                    $pid = (int) $lr->post_id;
+                    $uname = ltrim((string) ($lr->username ?? ''), '@');
+                    $likesByPost[$pid][] = [
+                        'name' => (string) ($lr->name ?? '-'),
+                        'handle' => $uname !== '' ? '@' . $uname : (string) ($lr->user_uid ?? ''),
+                    ];
+                }
+
+                $commentRows = DB::table('comments as c')
+                    ->leftJoin('users as u', 'c.user_uid', '=', 'u.uid')
+                    ->whereIn('c.post_id', $postIds)
+                    ->orderBy('c.created_at', 'asc')
+                    ->orderBy('c.id', 'asc')
+                    ->select([
+                        'c.post_id',
+                        DB::raw('COALESCE(u.name, c.user_uid) AS name'),
+                        'u.username',
+                        'c.user_uid',
+                        'c.comment_text',
+                        'c.created_at',
+                    ])
+                    ->get();
+
+                foreach ($commentRows as $cr) {
+                    $pid = (int) $cr->post_id;
+                    $uname = ltrim((string) ($cr->username ?? ''), '@');
+                    $commentsByPost[$pid][] = [
+                        'name' => (string) ($cr->name ?? '-'),
+                        'handle' => $uname !== '' ? '@' . $uname : (string) ($cr->user_uid ?? ''),
+                        'comment_text' => (string) ($cr->comment_text ?? ''),
+                        'created_at' => QcumberMediaService::formatDatetime($cr->created_at ?? null),
+                    ];
+                }
+            }
+
+            foreach ($rows as $row) {
+                $pid = (int) $row->id;
+                $posts[] = [
+                    'id' => $pid,
+                    'author_name' => (string) ($row->author_name ?? '-'),
+                    'author_handle' => !empty($row->author_username)
+                        ? '@' . ltrim((string) $row->author_username, '@')
+                        : (string) ($row->user_uid ?? ''),
+                    'caption' => ($row->caption ?? '') !== '' ? (string) $row->caption : '-',
+                    'location' => !empty($row->location_name) ? (string) $row->location_name : '-',
+                    'has_location' => !empty($row->location_name),
+                    'image_url' => QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request),
+                    'created_at_formatted' => QcumberMediaService::formatDatetime($row->created_at ?? null),
+                    'total_likes' => (int) ($row->total_likes ?? 0),
+                    'total_comments' => (int) ($row->total_comments ?? 0),
+                    'likes_list' => $likesByPost[$pid] ?? [],
+                    'comments_list' => $commentsByPost[$pid] ?? [],
+                ];
+            }
+        } catch (Throwable $e) {
+            $queryError = 'Gagal memuat data postingan: ' . $e->getMessage();
+        }
+
+        return view('admin.posts', [
+            'pageTitle' => 'Data Postingan',
+            'activePage' => 'posts',
+            'search' => $search,
+            'posts' => $posts,
+            'queryError' => $queryError,
+        ]);
+    }
+
+    public function destroy(int $id)
+    {
+        if ($id <= 0) {
+            return redirect()->route('posts.index')->with('flash_error', 'ID postingan tidak valid.');
+        }
+
+        try {
+            $affected = DB::transaction(static function () use ($id): int {
+                DB::table('likes')->where('post_id', $id)->delete();
+                DB::table('comments')->where('post_id', $id)->delete();
+                return DB::table('posts')->where('id', $id)->delete();
+            });
+
+            if ($affected > 0) {
+                return redirect()->route('posts.index')->with('flash_success', 'Postingan #' . $id . ' berhasil dihapus.');
+            }
+
+            return redirect()->route('posts.index')->with('flash_error', 'Postingan gagal dihapus atau tidak ditemukan.');
+        } catch (Throwable $e) {
+            return redirect()->route('posts.index')->with('flash_error', 'Database error: ' . $e->getMessage());
+        }
+    }
+}

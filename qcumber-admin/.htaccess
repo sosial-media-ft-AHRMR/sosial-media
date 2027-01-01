@@ -1,0 +1,15 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Blokir akses langsung ke file sensitif & direktori internal Laravel
+    RewriteRule ^(\.env|composer\.json|composer\.lock|artisan|phpunit\.xml|package\.json) - [F,L]
+    RewriteRule ^(app|bootstrap|config|database|resources|routes|storage|tests|vendor)(/|$) - [F,L]
+
+    # Layani file statis dari folder public/
+    RewriteRule ^assets/(.*)$ public/assets/$1 [L]
+    RewriteRule ^(favicon\.ico|robots\.txt)$ public/$1 [L]
+
+    # Teruskan seluruh permintaan halaman ke index.php agar Base URL (/qcumber-admin) terbaca benar
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>

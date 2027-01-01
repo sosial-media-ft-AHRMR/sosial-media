@@ -33,75 +33,81 @@ class _MainScaffoldState extends State<MainScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: isDark ? const Color(0xFF10140E) : QcumberColors.white,
-      drawer: MenuBarDrawer(
-        onProfileTap: () => setState(() => _currentIndex = 4),
-      ),
-      body: Stack(
-        children: [
-          // 1. Konten Halaman sesuai Tab Aktif
-          IndexedStack(
-            index: _currentIndex,
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        final isDark = ThemeController.instance.isDarkMode;
+        return Scaffold(
+          key: _scaffoldKey,
+          backgroundColor:
+              isDark ? const Color(0xFF10140E) : QcumberColors.white,
+          drawer: MenuBarDrawer(
+            onProfileTap: () => setState(() => _currentIndex = 4),
+          ),
+          body: Stack(
             children: [
-              // Tab 0: Halaman Feed Beranda (Fixed Header tidak ikut ter-scroll)
-              FeedPage(key: _feedPageKey, scaffoldKey: _scaffoldKey),
+              // 1. Konten Halaman sesuai Tab Aktif
+              IndexedStack(
+                index: _currentIndex,
+                children: [
+                  // Tab 0: Halaman Feed Beranda (Fixed Header tidak ikut ter-scroll)
+                  FeedPage(key: _feedPageKey, scaffoldKey: _scaffoldKey),
 
-              // Tab 1: Halaman Pencarian (Aktif Penuh Sesuai Figma Searching.png)
-              const SearchPage(),
+                  // Tab 1: Halaman Pencarian (Aktif Penuh Sesuai Figma Searching.png)
+                  SearchPage(),
 
-              // Tab 2: Buat Postingan Baru
-              _buildPlaceholderPage(
-                title: 'Buat Postingan Baru',
-                icon: Icons.add_photo_alternate_rounded,
-                description: 'Bagikan momen segar hari ini kepada teman-teman',
-                actionButtonText: 'Mulai Buat Postingan',
-                onActionPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const NewSlicePage(),
-                    ),
-                  );
-                },
+                  // Tab 2: Buat Postingan Baru
+                  _buildPlaceholderPage(
+                    title: 'Buat Postingan Baru',
+                    icon: Icons.add_photo_alternate_rounded,
+                    description: 'Bagikan momen segar hari ini kepada teman-teman',
+                    actionButtonText: 'Mulai Buat Postingan',
+                    onActionPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const NewSlicePage(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  // Tab 3: Pesan & Obrolan (Terintegrasi Penuh dengan Fitur Chat & Telepon)
+                  ChatListScreen(showBottomNav: false),
+
+                  // Tab 4: Profil Saya (Sesuai Desain Figma My Profile.png)
+                  MyProfilePage(showBackButton: false),
+                ],
               ),
 
-              // Tab 3: Pesan & Obrolan (Terintegrasi Penuh dengan Fitur Chat & Telepon)
-              const ChatListScreen(showBottomNav: false),
-
-              // Tab 4: Profil Saya (Sesuai Desain Figma My Profile.png)
-              const MyProfilePage(showBackButton: false),
+              // 2. Floating Bottom Navigation Bar (Mengambang di Atas Konten)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: FloatingBottomNav(
+                  currentIndex: _currentIndex,
+                  onTabSelected: (index) {
+                    if (index == 2) {
+                      // Tombol Tambah (+) langsung membuka alur New Slice (cerita & postingan) sesuai Figma
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const NewSlicePage(),
+                        ),
+                      );
+                    } else {
+                      setState(() {
+                        _currentIndex = index;
+                      });
+                    }
+                  },
+                ),
+              ),
             ],
           ),
-
-          // 2. Floating Bottom Navigation Bar (Mengambang di Atas Konten)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: FloatingBottomNav(
-              currentIndex: _currentIndex,
-              onTabSelected: (index) {
-                if (index == 2) {
-                  // Tombol Tambah (+) langsung membuka alur New Slice (cerita & postingan) sesuai Figma
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const NewSlicePage(),
-                    ),
-                  );
-                } else {
-                  setState(() {
-                    _currentIndex = index;
-                  });
-                }
-              },
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 

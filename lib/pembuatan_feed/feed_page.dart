@@ -63,8 +63,11 @@ class FeedPageState extends State<FeedPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    return Container(
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        final isDark = ThemeController.instance.isDarkMode;
+        return Container(
       width: double.infinity,
       height: double.infinity,
       decoration: BoxDecoration(
@@ -200,6 +203,8 @@ class FeedPageState extends State<FeedPage> {
           ],
         ),
       ),
+    );
+      },
     );
   }
 
