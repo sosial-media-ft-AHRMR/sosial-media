@@ -21,22 +21,44 @@ class ChatMessage {
   final String text;
   final bool isMe;
   final String time;
+  final String type;
   final double? latitude;
   final double? longitude;
   final String? locationName;
   final String? imageAsset;
   final String? fileName;
+  final String? roomUrl;
+  final bool isVideoCall;
 
   const ChatMessage({
     required this.text,
     required this.isMe,
     required this.time,
+    this.type = 'text',
     this.latitude,
     this.longitude,
     this.locationName,
     this.imageAsset,
     this.fileName,
+    this.roomUrl,
+    this.isVideoCall = false,
   });
+
+  bool get isCall =>
+      type == 'call' ||
+      text.startsWith('📞 Panggilan') ||
+      text.startsWith('📹 Panggilan') ||
+      text.contains('https://meet.jit.si/qcumber-');
+
+  bool get resolvedIsVideoCall =>
+      isVideoCall || text.contains('Panggilan video');
+
+  String? get resolvedCallRoomUrl {
+    if (roomUrl != null && roomUrl!.trim().isNotEmpty) {
+      return roomUrl!.trim();
+    }
+    return RegExp(r'https://meet\.jit\.si/\S+').firstMatch(text)?.group(0);
+  }
 
   bool get isLocation {
     final lat = latitude;
@@ -77,6 +99,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   late List<ChatMessage> _messages;
   StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
       _messagesSub;
+  StreamSubscription<AppUserProfile?>? _peerProfileSub;
+  AppUserProfile? _peerProfile;
+  Timer? _peerStatusTimer;
 
   bool get _isRealtimeChat {
     final myUid = SocialService.instance.currentUid;
@@ -94,9 +119,30 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     if (_isRealtimeChat) {
       _messages = [];
       _subscribeMessages();
+      _subscribePeerPresence();
     } else {
       _messages = [];
     }
+  }
+
+  void _subscribePeerPresence() {
+    final peerUid = widget.peerUid;
+    if (peerUid == null || peerUid.isEmpty) return;
+    try {
+      _peerProfileSub = SocialService.instance
+          .streamUserProfile(peerUid)
+          .listen((profile) {
+        if (mounted) {
+          setState(() => _peerProfile = profile);
+        }
+      }, onError: (_) {});
+      _peerStatusTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) {
+          if (mounted) setState(() {});
+        },
+      );
+    } catch (_) {}
   }
 
   void _subscribeMessages() {
@@ -124,11 +170,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             text: (d['text'] ?? '').toString(),
             isMe: senderUid == myUid,
             time: timeStr,
+            type: (d['type'] ?? 'text').toString(),
             imageAsset: d['imageAsset']?.toString(),
             fileName: d['fileName']?.toString(),
             latitude: (d['latitude'] as num?)?.toDouble(),
             longitude: (d['longitude'] as num?)?.toDouble(),
             locationName: d['locationName']?.toString(),
+            roomUrl: d['roomUrl']?.toString(),
+            isVideoCall: d['isVideo'] == true,
           );
         }).toList();
 
@@ -159,6 +208,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     if (NotificationService.instance.activeChatPeerUid == widget.peerUid) {
       NotificationService.instance.activeChatPeerUid = null;
     }
+    _peerStatusTimer?.cancel();
+    _peerProfileSub?.cancel();
     _messagesSub?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
@@ -482,6 +533,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           callerName: widget.contactName,
           callerAvatar: widget.avatarAsset,
           roomUrl: roomUrl,
+          isOutgoing: true,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
@@ -522,6 +574,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           callerName: widget.contactName,
           callerAvatar: widget.avatarAsset,
           roomUrl: roomUrl,
+          isOutgoing: true,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
@@ -591,6 +644,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final isDark = theme.isDarkMode;
     final headerColor = theme.primaryTextColor;
     final statusColor = isDark ? QcumberColors.limeGreen : const Color(0xFF165540);
+    final isPeerActive = _peerProfile?.isEffectivelyOnline ?? false;
+    final displayName =
+        (_peerProfile != null && _peerProfile!.name.trim().isNotEmpty)
+            ? _peerProfile!.name
+            : widget.contactName;
+    final displayAvatar =
+        (_peerProfile != null && _peerProfile!.photoUrl.trim().isNotEmpty)
+            ? _peerProfile!.photoUrl
+            : widget.avatarAsset;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -618,7 +680,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               ],
             ),
             child: UserAvatarImage(
-              imageUrl: widget.avatarAsset,
+              imageUrl: displayAvatar,
               size: 48,
               backgroundColor:
                   isDark ? const Color(0xFF394631) : const Color(0xFFD8E4D5),
@@ -632,7 +694,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.contactName,
+                  displayName,
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w600,
@@ -643,20 +705,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 const SizedBox(height: 2),
                 Row(
                   children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: statusColor, // Titik online hijau Figma
+                    if (isPeerActive) ...[
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: statusColor,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
+                      const SizedBox(width: 6),
+                    ],
                     Text(
-                      'Online',
+                      isPeerActive ? 'Aktif' : 'Tidak Aktif',
                       style: TextStyle(
                         fontSize: 13,
-                        color: statusColor,
+                        color: isPeerActive
+                            ? statusColor
+                            : theme.secondaryTextColor,
                         fontWeight: FontWeight.w400,
                       ),
                     ),
@@ -721,8 +787,127 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  /// Bubble Pesan Presisi Sesuai Figma (Lokasi, Teks, Gambar Langsung Muncul, dan File)
+  /// Bubble Pesan Presisi Sesuai Figma (Riwayat Panggilan, Lokasi, Teks, Gambar, dan File)
   Widget _buildMessageBubble(ChatMessage msg) {
+    if (msg.isCall) {
+      final isVideo = msg.resolvedIsVideoCall;
+      final callTitle = isVideo ? 'Panggilan video' : 'Panggilan suara';
+      final directionLabel = msg.isMe ? 'Panggilan keluar' : 'Panggilan masuk';
+      final subLabel = msg.time.isNotEmpty
+          ? '$directionLabel  •  ${msg.time}'
+          : directionLabel;
+      final callRoomUrl = msg.resolvedCallRoomUrl;
+
+      return Align(
+        alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.74,
+          ),
+          decoration: BoxDecoration(
+            color: msg.isMe
+                ? const Color(0xFFB5DA78)
+                : const Color(0xFFD5DBD8),
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(18),
+              topRight: const Radius.circular(18),
+              bottomLeft: Radius.circular(msg.isMe ? 18 : 3),
+              bottomRight: Radius.circular(msg.isMe ? 3 : 18),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () async {
+                if (!msg.isMe && callRoomUrl != null) {
+                  await CallService.instance.openMeeting(callRoomUrl);
+                } else if (isVideo) {
+                  await _openVideoCall();
+                } else {
+                  await _openAudioCall();
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color(0xFF165540),
+                      ),
+                      child: Icon(
+                        isVideo ? Icons.videocam_rounded : Icons.call_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            callTitle,
+                            style: GoogleFonts.poppins(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF165540),
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                msg.isMe
+                                    ? Icons.call_made_rounded
+                                    : Icons.call_received_rounded,
+                                size: 13,
+                                color: const Color(0xFF165540)
+                                    .withValues(alpha: 0.75),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  subLabel,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11.5,
+                                    color: const Color(0xFF165540)
+                                        .withValues(alpha: 0.78),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     if (msg.isLocation) {
       final lat = msg.latitude!;
       final lng = msg.longitude!;
@@ -933,6 +1118,123 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final bool hasImage = msg.imageAsset != null && msg.imageAsset!.isNotEmpty;
     final bool hasFile = msg.fileName != null && msg.fileName!.isNotEmpty;
 
+    final Widget bubbleContent = (!hasImage && !hasFile)
+        ? IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (msg.text.isNotEmpty)
+                  Text(
+                    msg.text,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF165540),
+                      height: 1.3,
+                    ),
+                  ),
+                if (msg.time.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: Text(
+                      msg.time,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: const Color(0xFF165540).withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. Gambar yang Langsung Tampil di Percakapan
+              if (hasImage) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: _buildImageWidget(msg.imageAsset!),
+                ),
+                if (msg.text.isNotEmpty) const SizedBox(height: 6),
+              ],
+
+              // 2. Kartu File / Dokumen
+              if (hasFile) ...[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.insert_drive_file_rounded,
+                          color: Color(0xFF165540), size: 26),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          msg.fileName!,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF165540),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+              ],
+
+              // 3. Teks Pesan
+              if (msg.text.isNotEmpty && !hasFile)
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: hasImage ? 6 : 0,
+                    vertical: hasImage ? 4 : 0,
+                  ),
+                  child: Text(
+                    msg.text,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF165540),
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+
+              // Penanda waktu kecil
+              if (msg.time.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: 2,
+                    left: hasImage ? 6 : 0,
+                    right: hasImage ? 6 : 0,
+                  ),
+                  child: Align(
+                    alignment: Alignment.bottomRight,
+                    widthFactor: hasImage ? null : 1,
+                    child: Text(
+                      msg.time,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: const Color(0xFF165540).withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+
     return Align(
       alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -942,7 +1244,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         ),
         padding: hasImage
             ? const EdgeInsets.all(7)
-            : const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: msg.isMe ? const Color(0xFFB5DA78) : const Color(0xFFD5DBD8),
           borderRadius: BorderRadius.only(
@@ -959,87 +1261,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. Gambar yang Langsung Tampil di Percakapan
-            if (hasImage) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: _buildImageWidget(msg.imageAsset!),
-              ),
-              if (msg.text.isNotEmpty) const SizedBox(height: 6),
-            ],
-
-            // 2. Kartu File / Dokumen
-            if (hasFile) ...[
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.insert_drive_file_rounded,
-                        color: Color(0xFF165540), size: 26),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        msg.fileName!,
-                        style: GoogleFonts.poppins(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF165540),
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-            ],
-
-            // 3. Teks Pesan
-            if (msg.text.isNotEmpty && !hasFile)
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: hasImage ? 6 : 0,
-                  vertical: hasImage ? 4 : 0,
-                ),
-                child: Text(
-                  msg.text,
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF165540),
-                    height: 1.3,
-                  ),
-                ),
-              ),
-
-            // Penanda waktu kecil
-            Padding(
-              padding: EdgeInsets.only(
-                top: 2,
-                left: hasImage ? 6 : 0,
-                right: hasImage ? 6 : 0,
-              ),
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: Text(
-                  msg.time,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: const Color(0xFF165540).withValues(alpha: 0.65),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: bubbleContent,
       ),
     );
   }

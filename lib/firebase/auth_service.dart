@@ -444,6 +444,14 @@ class AuthService {
   /// Keluar / Logout
   Future<void> signOut() async {
     final currentUid = currentUser?.uid;
+    if (currentUid != null && currentUid.isNotEmpty) {
+      try {
+        await _firestore.collection('users').doc(currentUid).set({
+          'isOnline': false,
+          'lastActiveAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (_) {}
+    }
     await NotificationService.instance.clearTokenOnLogout(uid: currentUid);
     ApiService.currentUserUid = '';
     ApiService.currentUserName = 'Pengguna Qcumber';

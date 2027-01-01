@@ -61,15 +61,17 @@ class CallService {
             ? user.displayName!.trim()
             : 'Seseorang';
 
-    // Kirim tautan ke ruang chat & notifikasi secara non-blocking agar panggilan tetap berjalan
+    // Kirim riwayat panggilan ke ruang chat & notifikasi secara non-blocking
     try {
       await SocialService.instance.sendMessage(
         peerUid: peerUid,
         peerName: peerName,
         peerUsername: peerUsername,
         peerPhotoUrl: peerPhotoUrl,
-        text: '$label\nGabung panggilan: $roomUrl',
-        type: 'text',
+        text: isVideo ? 'Panggilan video' : 'Panggilan suara',
+        type: 'call',
+        roomUrl: roomUrl,
+        isVideo: isVideo,
       );
     } catch (_) {}
 

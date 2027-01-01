@@ -18,6 +18,9 @@ class AppUserProfile {
   final int followersCount;
   final int followingCount;
   final DateTime? createdAt;
+  final bool isOnline;
+  final DateTime? lastActiveAt;
+  final bool showActivityStatus;
 
   const AppUserProfile({
     required this.uid,
@@ -31,7 +34,20 @@ class AppUserProfile {
     this.followersCount = 0,
     this.followingCount = 0,
     this.createdAt,
+    this.isOnline = false,
+    this.lastActiveAt,
+    this.showActivityStatus = true,
   });
+
+  /// Status aktif real-time: wajib `isOnline == true`, `showActivityStatus == true`,
+  /// dan heartbeat `lastActiveAt` masih segar (<= 3 menit).
+  bool get isEffectivelyOnline {
+    if (!showActivityStatus || !isOnline || lastActiveAt == null) {
+      return false;
+    }
+    return DateTime.now().difference(lastActiveAt!).abs() <=
+        const Duration(minutes: 3);
+  }
 
   factory AppUserProfile.fromMap(String docId, Map<String, dynamic> map) {
     final rawName = (map['name'] ?? '').toString().trim();
@@ -72,6 +88,9 @@ class AppUserProfile {
       followersCount: parseInt(map['followersCount']),
       followingCount: parseInt(map['followingCount']),
       createdAt: parseDate(map['createdAt'] ?? map['created_at']),
+      isOnline: map['isOnline'] == true,
+      lastActiveAt: parseDate(map['lastActiveAt']),
+      showActivityStatus: map['showActivityStatus'] != false,
     );
   }
 
@@ -432,6 +451,11 @@ class SocialService {
           lastTime = rawTs.toDate();
         }
 
+        final rawLastMessage = (data['lastMessage'] ?? '').toString();
+        final cleanLastMessage = rawLastMessage.contains('meet.jit.si')
+            ? rawLastMessage.split('\n').first.trim()
+            : rawLastMessage;
+
         list.add(
           FirestoreChatSummary(
             chatId: doc.id,
@@ -439,7 +463,7 @@ class SocialService {
             peerName: (peerInfo['name'] ?? 'Teman').toString(),
             peerUsername: (peerInfo['username'] ?? '').toString(),
             peerPhotoUrl: (peerInfo['photoUrl'] ?? '').toString(),
-            lastMessage: (data['lastMessage'] ?? '').toString(),
+            lastMessage: cleanLastMessage,
             lastMessageTime: lastTime,
           ),
         );
@@ -480,6 +504,8 @@ class SocialService {
     double? latitude,
     double? longitude,
     String? locationName,
+    String? roomUrl,
+    bool? isVideo,
   }) async {
     final user = _auth.currentUser;
     if (user == null || peerUid.isEmpty || peerUid == user.uid) return;
@@ -496,7 +522,9 @@ class SocialService {
     final msgRef = chatRef.collection('messages').doc();
 
     String previewText = text.trim();
-    if (previewText.isEmpty) {
+    if (type == 'call') {
+      previewText = isVideo == true ? '📹 Panggilan video' : '📞 Panggilan suara';
+    } else if (previewText.isEmpty) {
       if (type == 'image') {
         previewText = '📷 Foto';
       } else if (type == 'file') {
@@ -542,6 +570,8 @@ class SocialService {
       'longitude': ?longitude,
       if (locationName != null && locationName.isNotEmpty)
         'locationName': locationName,
+      if (roomUrl != null && roomUrl.isNotEmpty) 'roomUrl': roomUrl,
+      if (isVideo != null) 'isVideo': isVideo,
       'createdAt': FieldValue.serverTimestamp(),
     });
 
@@ -559,6 +589,23 @@ class SocialService {
     } catch (e) {
       debugPrint('[SocialService] Gagal kirim notif chat: $e');
     }
+  }
+
+  /// Memperbarui status aktif/online pengguna yang sedang login di `users/{uid}`.
+  Future<void> setOnlineStatus({required bool isOnline}) async {
+    User? user;
+    try {
+      user = _auth.currentUser;
+    } catch (_) {
+      return;
+    }
+    if (user == null) return;
+    try {
+      await _db.collection('users').doc(user.uid).set({
+        'isOnline': isOnline,
+        if (isOnline) 'lastActiveAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {}
   }
 
   /// Mengambil riwayat pencarian akun milik [uid] dari Firestore (`users/{uid}.searchHistory`).

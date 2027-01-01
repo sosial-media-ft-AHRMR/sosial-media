@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:sosial_media/firebase/call_service.dart';
 import 'package:sosial_media/screens/call_room_video_screen.dart';
-import 'package:sosial_media/widgets/phone_frame.dart';
 import 'package:sosial_media/widgets/user_avatar_image.dart';
 
 class IncomingCallVideoScreen extends StatelessWidget {
   final String callerName;
   final String callerAvatar;
   final String? roomUrl;
+  final bool isOutgoing;
 
   const IncomingCallVideoScreen({
     super.key,
     this.callerName = 'Teman',
     this.callerAvatar = '',
     this.roomUrl,
+    this.isOutgoing = false,
   });
 
   void _declineCall(BuildContext context) {
@@ -53,10 +54,9 @@ class IncomingCallVideoScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PhoneFrame(
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Stack(
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
           fit: StackFit.expand,
           children: [
             // 1. Gambar Background Kamera Video Lokal Sesuai Figma
@@ -178,10 +178,12 @@ class IncomingCallVideoScreen extends StatelessWidget {
 
                         const SizedBox(height: 8),
 
-                        // Keterangan Panggilan Video Masuk
-                        const Text(
-                          'Panggilan Video Masuk',
-                          style: TextStyle(
+                        // Keterangan Panggilan Video
+                        Text(
+                          isOutgoing
+                              ? 'Memanggil video...'
+                              : 'Panggilan Video Masuk',
+                          style: const TextStyle(
                             fontSize: 16,
                             color: Colors.white,
                             fontWeight: FontWeight.w400,
@@ -203,65 +205,93 @@ class IncomingCallVideoScreen extends StatelessWidget {
                     left: 48,
                     right: 48,
                     bottom: 48,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        GestureDetector(
-                          onTap: () => _declineCall(context),
-                          child: Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: const Color(0xFFDE1F1F),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFFDE1F1F).withValues(alpha: 0.5),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 4),
+                    child: isOutgoing
+                        ? Center(
+                            child: GestureDetector(
+                              onTap: () => _declineCall(context),
+                              child: Container(
+                                width: 72,
+                                height: 72,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: const Color(0xFFDE1F1F),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFFDE1F1F)
+                                          .withValues(alpha: 0.5),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                                child: const Icon(
+                                  Icons.call_end,
+                                  color: Colors.white,
+                                  size: 36,
+                                ),
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.call_end,
-                              color: Colors.white,
-                              size: 36,
-                            ),
-                          ),
-                        ),
+                          )
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              GestureDetector(
+                                onTap: () => _declineCall(context),
+                                child: Container(
+                                  width: 72,
+                                  height: 72,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: const Color(0xFFDE1F1F),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFFDE1F1F)
+                                            .withValues(alpha: 0.5),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.call_end,
+                                    color: Colors.white,
+                                    size: 36,
+                                  ),
+                                ),
+                              ),
 
-                        GestureDetector(
-                          onTap: () => _acceptCall(context),
-                          child: Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: const Color(0xFF22C55E),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF22C55E).withValues(alpha: 0.5),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 4),
+                              GestureDetector(
+                                onTap: () => _acceptCall(context),
+                                child: Container(
+                                  width: 72,
+                                  height: 72,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: const Color(0xFF22C55E),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF22C55E)
+                                            .withValues(alpha: 0.5),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.call,
+                                    color: Colors.white,
+                                    size: 36,
+                                  ),
                                 ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.call,
-                              color: Colors.white,
-                              size: 36,
-                            ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
-      ),
     );
   }
 }

@@ -46,15 +46,25 @@ class _ChatListScreenState extends State<ChatListScreen> {
   final TextEditingController _searchController = TextEditingController();
   int _currentBottomNavIndex = 3; // Index 3 adalah Pesan/Chat
 
+  List<FirestoreChatSummary> _chatSummaries = [];
+  Map<String, AppUserProfile> _userProfilesByUid = {};
   List<ChatItemData> _realChats = [];
   List<ChatItemData> _filteredChats = [];
   StreamSubscription<List<FirestoreChatSummary>>? _chatsSub;
+  StreamSubscription<List<AppUserProfile>>? _usersSub;
+  Timer? _presenceRefreshTimer;
 
   @override
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
     _subscribeRealChats();
+    _presenceRefreshTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) {
+        if (mounted) _rebuildChats();
+      },
+    );
   }
 
   void _subscribeRealChats() {
@@ -64,30 +74,65 @@ class _ChatListScreenState extends State<ChatListScreen> {
       _chatsSub = SocialService.instance.streamUserChats(myUid).listen(
         (summaries) {
           if (!mounted) return;
-          _realChats = summaries
-              .map(
-                (s) => ChatItemData(
-                  id: s.chatId,
-                  name: s.peerName,
-                  lastMessage: s.lastMessage,
-                  time: s.formattedTime,
-                  isAktif: true,
-                  avatarAsset: s.peerPhotoUrl,
-                  peerUid: s.peerUid,
-                  peerUsername: s.peerUsername,
-                ),
-              )
-              .toList();
-          _applyFilter();
+          _chatSummaries = summaries;
+          _rebuildChats();
+        },
+        onError: (_) {},
+      );
+      _usersSub = SocialService.instance.streamAllUsers().listen(
+        (users) {
+          if (!mounted) return;
+          _userProfilesByUid = {for (final u in users) u.uid: u};
+          _rebuildChats();
         },
         onError: (_) {},
       );
     } catch (_) {}
   }
 
+  void _rebuildChats() {
+    final myUid = SocialService.instance.currentUid;
+    final myShowStatus =
+        (myUid != null && _userProfilesByUid[myUid] != null)
+            ? _userProfilesByUid[myUid]!.showActivityStatus
+            : true;
+
+    _realChats = _chatSummaries.map((s) {
+      final peerProfile = _userProfilesByUid[s.peerUid];
+      final isPeerActive =
+          myShowStatus && (peerProfile?.isEffectivelyOnline ?? false);
+      final resolvedName =
+          (peerProfile != null && peerProfile.name.trim().isNotEmpty)
+              ? peerProfile.name
+              : s.peerName;
+      final resolvedAvatar =
+          (peerProfile != null && peerProfile.photoUrl.trim().isNotEmpty)
+              ? peerProfile.photoUrl
+              : s.peerPhotoUrl;
+      final resolvedUsername =
+          (peerProfile != null && peerProfile.username.trim().isNotEmpty)
+              ? peerProfile.username
+              : s.peerUsername;
+
+      return ChatItemData(
+        id: s.chatId,
+        name: resolvedName,
+        lastMessage: s.lastMessage,
+        time: s.formattedTime,
+        isAktif: isPeerActive,
+        avatarAsset: resolvedAvatar,
+        peerUid: s.peerUid,
+        peerUsername: resolvedUsername,
+      );
+    }).toList();
+    _applyFilter();
+  }
+
   @override
   void dispose() {
+    _presenceRefreshTimer?.cancel();
     _chatsSub?.cancel();
+    _usersSub?.cancel();
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     super.dispose();
@@ -373,27 +418,26 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     ),
                   ),
 
-                  // Indicator Dot (Aktif: Hijau Tua #165540, Nonaktif: Sage Muda #A2B78D)
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      width: 16,
-                      height: 16,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: chat.isAktif
-                            ? const Color(0xFF165540) // Hijau tua aktif Figma
-                            : const Color(0xFFA2B78D), // Sage muda nonaktif Figma
-                        border: Border.all(
-                          color: ThemeController.instance.isDarkMode
-                              ? const Color(0xFF181E15)
-                              : Colors.white,
-                          width: 2.2,
+                  // Titik hijau hanya tampil saat akun sedang aktif
+                  if (chat.isAktif)
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFF165540),
+                          border: Border.all(
+                            color: ThemeController.instance.isDarkMode
+                                ? const Color(0xFF181E15)
+                                : Colors.white,
+                            width: 2.2,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
 
@@ -415,9 +459,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      chat.isAktif
-                          ? '${chat.lastMessage}  •  Aktif'
-                          : chat.lastMessage,
+                      chat.lastMessage.trim().isNotEmpty
+                          ? '${chat.lastMessage}  •  ${chat.isAktif ? 'Aktif' : 'Tidak Aktif'}'
+                          : (chat.isAktif ? 'Aktif' : 'Tidak Aktif'),
                       style: TextStyle(
                         fontSize: 14,
                         color: ThemeController.instance.secondaryTextColor,

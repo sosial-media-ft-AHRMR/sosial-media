@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -21,18 +23,45 @@ class MainScaffold extends StatefulWidget {
   State<MainScaffold> createState() => _MainScaffoldState();
 }
 
-class _MainScaffoldState extends State<MainScaffold> {
+class _MainScaffoldState extends State<MainScaffold>
+    with WidgetsBindingObserver {
   int _currentIndex = 0;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GlobalKey<FeedPageState> _feedPageKey = GlobalKey<FeedPageState>();
+  Timer? _presenceTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     SocialService.instance.syncAllUsersToApi();
+    unawaited(SocialService.instance.setOnlineStatus(isOnline: true));
+    _presenceTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      unawaited(SocialService.instance.setOnlineStatus(isOnline: true));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationService.instance.markMainUiReadyAndConsumePending();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(SocialService.instance.setOnlineStatus(isOnline: true));
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden) {
+      unawaited(SocialService.instance.setOnlineStatus(isOnline: false));
+    }
+  }
+
+  @override
+  void dispose() {
+    _presenceTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(SocialService.instance.setOnlineStatus(isOnline: false));
+    super.dispose();
   }
 
   @override
