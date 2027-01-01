@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../firebase/auth_service.dart';
 import '../../firebase/notification_service.dart';
+import '../../fitur pendukung/aktivitas_page.dart';
 import '../../fitur pendukung/disimpan_page.dart';
 import '../../fitur pendukung/notifikasi_page.dart';
 import '../../fitur pendukung/pengaturan_page.dart';
@@ -16,6 +17,7 @@ class MenuBarDrawer extends StatelessWidget {
   final VoidCallback? onProfileTap;
   final VoidCallback? onNotificationTap;
   final VoidCallback? onSavedTap;
+  final VoidCallback? onActivityTap;
   final VoidCallback? onSettingsTap;
   final VoidCallback? onLogoutTap;
 
@@ -24,6 +26,7 @@ class MenuBarDrawer extends StatelessWidget {
     this.onProfileTap,
     this.onNotificationTap,
     this.onSavedTap,
+    this.onActivityTap,
     this.onSettingsTap,
     this.onLogoutTap,
   });
@@ -193,6 +196,27 @@ class MenuBarDrawer extends StatelessWidget {
                     navigator.push(
                       MaterialPageRoute(
                         builder: (context) => const DisimpanPage(),
+                      ),
+                    );
+                  }
+                },
+              ),
+
+              const SizedBox(height: 24),
+
+              _buildDrawerItem(
+                iconAsset: 'assets/feed/icon_drawer_aktivitas.png',
+                fallbackIcon: Icons.history_rounded,
+                title: 'Aktivitas Anda',
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  if (onActivityTap != null) {
+                    onActivityTap!();
+                  } else {
+                    navigator.push(
+                      MaterialPageRoute(
+                        builder: (context) => const AktivitasPage(),
                       ),
                     );
                   }

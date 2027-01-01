@@ -147,8 +147,6 @@ class NotificationService extends ChangeNotifier {
 
   int get unreadNotificationCount =>
       _incomingNotifications.where((item) => !item.isRead).length;
-  int get unreadActivityCount =>
-      _activities.where((item) => !item.isRead).length;
 
   /// Badge merah di ikon lonceng hanya menghitung Notifikasi dari orang lain yang belum dibaca.
   int get unreadCount => unreadNotificationCount;
@@ -569,7 +567,7 @@ class NotificationService extends ChangeNotifier {
           body: body,
           type: type,
           targetId: targetId,
-          isRead: false,
+          isRead: true,
           receivedAt: DateTime.now(),
         ),
       );
@@ -589,7 +587,7 @@ class NotificationService extends ChangeNotifier {
           'body': body,
           'type': type,
           if (targetId != null && targetId.isNotEmpty) 'targetId': targetId,
-          'isRead': false,
+          'isRead': true,
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
@@ -747,54 +745,6 @@ class NotificationService extends ChangeNotifier {
           .collection('notifications')
           .doc(id)
           .delete();
-    } catch (_) {}
-  }
-
-  /// Menandai satu aktivitas sebagai sudah dibaca.
-  Future<void> markActivityAsRead(String id) async {
-    final index = _activities.indexWhere((item) => item.id == id);
-    if (index != -1 && !_activities[index].isRead) {
-      _activities[index] = _activities[index].copyWith(isRead: true);
-      notifyListeners();
-    }
-
-    try {
-      final user = _auth.currentUser;
-      if (user == null) return;
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .collection('activities')
-          .doc(id)
-          .update({'isRead': true});
-    } catch (_) {}
-  }
-
-  /// Menandai seluruh aktivitas sebagai sudah dibaca.
-  Future<void> markAllActivitiesAsRead() async {
-    final unreadIds =
-        _activities.where((item) => !item.isRead).map((item) => item.id).toList();
-    if (unreadIds.isEmpty) return;
-
-    for (var i = 0; i < _activities.length; i++) {
-      if (!_activities[i].isRead) {
-        _activities[i] = _activities[i].copyWith(isRead: true);
-      }
-    }
-    notifyListeners();
-
-    try {
-      final user = _auth.currentUser;
-      if (user == null) return;
-      final batch = _firestore.batch();
-      final col = _firestore
-          .collection('users')
-          .doc(user.uid)
-          .collection('activities');
-      for (final id in unreadIds) {
-        batch.update(col.doc(id), {'isRead': true});
-      }
-      await batch.commit();
     } catch (_) {}
   }
 

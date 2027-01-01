@@ -547,7 +547,7 @@ class SocialService {
 
     await batch.commit();
 
-    // Kirim notifikasi ke penerima & catat ke Aktivitas Saya (terpisah agar pesan tetap terkirim sukses)
+    // Kirim notifikasi ke penerima (terpisah agar pesan tetap terkirim sukses)
     try {
       await NotificationService.instance.sendNotificationToUser(
         targetUid: peerUid,
@@ -556,14 +556,8 @@ class SocialService {
         type: 'chat',
         targetId: peerUid,
       );
-      await NotificationService.instance.recordActivity(
-        title: 'Pesan ke $peerName',
-        body: previewText,
-        type: 'chat',
-        targetId: peerUid,
-      );
     } catch (e) {
-      debugPrint('[SocialService] Gagal kirim notif/aktivitas chat: $e');
+      debugPrint('[SocialService] Gagal kirim notif chat: $e');
     }
   }
 }

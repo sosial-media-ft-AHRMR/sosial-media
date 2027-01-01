@@ -81,12 +81,6 @@ class CallService {
         type: 'call',
         targetId: myUid,
       );
-      await NotificationService.instance.recordActivity(
-        title: '$label ke $peerName',
-        body: 'Memulai panggilan dengan $peerName.',
-        type: 'call',
-        targetId: peerUid,
-      );
     } catch (_) {}
 
     return roomUrl;

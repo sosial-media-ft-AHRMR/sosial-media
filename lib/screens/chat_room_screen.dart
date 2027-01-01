@@ -235,14 +235,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       });
     }
 
-    if (!_isRealtimeChat) {
-      NotificationService.instance.recordActivity(
-        title: 'Pesan ke ${widget.contactName}',
-        body: text,
-        type: 'chat',
-      );
-    }
-
     _scrollToBottom();
   }
 
