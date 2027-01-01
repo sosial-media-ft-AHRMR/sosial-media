@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\FirebaseUserSyncService;
 use App\Services\QcumberMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -9,8 +10,9 @@ use Throwable;
 
 class PostController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, FirebaseUserSyncService $syncService)
     {
+        $syncService->sync($request);
         $search = trim((string) $request->query('q', ''));
         $posts = [];
         $queryError = null;
@@ -132,13 +134,14 @@ class PostController extends Controller
         ]);
     }
 
-    public function destroy(int $id)
+    public function destroy(int $id, FirebaseUserSyncService $syncService)
     {
         if ($id <= 0) {
             return redirect()->route('posts.index')->with('flash_error', 'ID postingan tidak valid.');
         }
 
         try {
+            $postRow = DB::table('posts')->where('id', $id)->first();
             $affected = DB::transaction(static function () use ($id): int {
                 DB::table('likes')->where('post_id', $id)->delete();
                 DB::table('comments')->where('post_id', $id)->delete();
@@ -146,12 +149,83 @@ class PostController extends Controller
             });
 
             if ($affected > 0) {
+                if ($postRow && property_exists($postRow, 'firebase_id') && !empty($postRow->firebase_id)) {
+                    $syncService->deleteFirestoreDocument('posts', (string) $postRow->firebase_id);
+                }
                 return redirect()->route('posts.index')->with('flash_success', 'Postingan #' . $id . ' berhasil dihapus.');
             }
 
             return redirect()->route('posts.index')->with('flash_error', 'Postingan gagal dihapus atau tidak ditemukan.');
         } catch (Throwable $e) {
             return redirect()->route('posts.index')->with('flash_error', 'Database error: ' . $e->getMessage());
+        }
+    }
+
+    public function stories(Request $request, FirebaseUserSyncService $syncService)
+    {
+        $syncService->sync($request);
+        $stories = [];
+        $queryError = null;
+
+        try {
+            $rows = DB::table('stories as s')
+                ->leftJoin('users as u', 's.user_uid', '=', 'u.uid')
+                ->select([
+                    's.id',
+                    's.user_uid',
+                    DB::raw('COALESCE(u.name, s.user_uid) AS author_name'),
+                    'u.username AS author_username',
+                    's.image_url',
+                    's.caption',
+                    's.created_at',
+                    's.expires_at',
+                ])
+                ->orderByDesc('s.created_at')
+                ->get();
+
+            foreach ($rows as $row) {
+                $stories[] = [
+                    'id' => (int) $row->id,
+                    'author_name' => (string) ($row->author_name ?? '-'),
+                    'author_handle' => !empty($row->author_username)
+                        ? '@' . ltrim((string) $row->author_username, '@')
+                        : (string) ($row->user_uid ?? ''),
+                    'caption' => ($row->caption ?? '') !== '' ? (string) $row->caption : '-',
+                    'image_url' => QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request),
+                    'created_at_formatted' => QcumberMediaService::formatDatetime($row->created_at ?? null),
+                    'expires_at_formatted' => QcumberMediaService::formatDatetime($row->expires_at ?? null),
+                ];
+            }
+        } catch (Throwable $e) {
+            $queryError = 'Gagal memuat data cerita (stories): ' . $e->getMessage();
+        }
+
+        return view('admin.stories', [
+            'pageTitle' => 'Data Cerita (Stories 24 Jam)',
+            'activePage' => 'stories',
+            'stories' => $stories,
+            'queryError' => $queryError,
+        ]);
+    }
+
+    public function destroyStory(int $id, FirebaseUserSyncService $syncService)
+    {
+        if ($id <= 0) {
+            return redirect()->route('stories.index')->with('flash_error', 'ID story tidak valid.');
+        }
+
+        try {
+            $storyRow = DB::table('stories')->where('id', $id)->first();
+            $affected = DB::table('stories')->where('id', $id)->delete();
+            if ($affected > 0) {
+                if ($storyRow && property_exists($storyRow, 'firebase_id') && !empty($storyRow->firebase_id)) {
+                    $syncService->deleteFirestoreDocument('stories', (string) $storyRow->firebase_id);
+                }
+                return redirect()->route('stories.index')->with('flash_success', 'Story #' . $id . ' berhasil dihapus.');
+            }
+            return redirect()->route('stories.index')->with('flash_error', 'Story tidak ditemukan.');
+        } catch (Throwable $e) {
+            return redirect()->route('stories.index')->with('flash_error', 'Database error: ' . $e->getMessage());
         }
     }
 }

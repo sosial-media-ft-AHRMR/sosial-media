@@ -15,13 +15,18 @@ class UserController extends Controller
         $syncService->sync($request);
 
         $search = trim((string) $request->query('q', ''));
+        $onlyFcm = $request->query('fcm') === '1';
         $users = [];
         $queryError = null;
 
         try {
             $query = DB::table('users')
-                ->select(['uid', 'name', 'username', 'email', 'created_at'])
+                ->select(['uid', 'name', 'username', 'email', 'photo_url', 'bio', 'fcm_token', 'created_at'])
                 ->orderByDesc('created_at');
+
+            if ($onlyFcm) {
+                $query->whereNotNull('fcm_token')->where('fcm_token', '!=', '');
+            }
 
             if ($search !== '') {
                 $like = '%' . $search . '%';
@@ -35,11 +40,16 @@ class UserController extends Controller
 
             $rows = $query->get();
             foreach ($rows as $row) {
+                $name = (string) ($row->name ?? '-');
                 $users[] = [
                     'uid' => (string) ($row->uid ?? ''),
-                    'name' => (string) ($row->name ?? '-'),
+                    'name' => $name,
+                    'initial' => mb_strtoupper(mb_substr($name, 0, 1)),
                     'handle' => '@' . ltrim((string) ($row->username ?? ''), '@'),
                     'email' => (string) ($row->email ?? '-'),
+                    'bio' => trim((string) ($row->bio ?? '')),
+                    'photo_url' => QcumberMediaService::resolveMediaUrl($row->photo_url ?? null, $request),
+                    'has_fcm' => trim((string) ($row->fcm_token ?? '')) !== '',
                     'created_at_formatted' => QcumberMediaService::formatDatetime($row->created_at ?? null),
                 ];
             }
@@ -48,9 +58,10 @@ class UserController extends Controller
         }
 
         return view('admin.users', [
-            'pageTitle' => 'Data Users',
-            'activePage' => 'users',
+            'pageTitle' => $onlyFcm ? 'Perangkat & Token FCM' : 'Data Users',
+            'activePage' => $onlyFcm ? 'fcm' : 'users',
             'search' => $search,
+            'onlyFcm' => $onlyFcm,
             'users' => $users,
             'queryError' => $queryError,
         ]);

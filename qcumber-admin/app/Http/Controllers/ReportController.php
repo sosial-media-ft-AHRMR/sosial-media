@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\FirebaseUserSyncService;
 use App\Services\QcumberMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,8 +12,9 @@ class ReportController extends Controller
 {
     public const ALLOWED_STATUSES = ['Pending', 'Diproses', 'Selesai'];
 
-    public function index(Request $request)
+    public function index(Request $request, FirebaseUserSyncService $syncService)
     {
+        $syncService->sync($request);
         $statusFilter = trim((string) $request->query('status', ''));
         if (!in_array($statusFilter, self::ALLOWED_STATUSES, true)) {
             $statusFilter = '';

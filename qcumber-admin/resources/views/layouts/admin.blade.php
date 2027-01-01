@@ -103,18 +103,31 @@
             justify-content: center;
         }
 
+        .qc-nav-section-label {
+            font-size: 0.66rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: rgba(199, 227, 159, 0.72);
+            padding: 0.55rem 0.75rem 0.25rem;
+            position: relative;
+            z-index: 1;
+        }
+
         .sidebar .nav {
             position: relative;
             z-index: 1;
         }
         .sidebar .nav-link {
-            color: rgba(255, 255, 255, 0.85);
+            color: rgba(255, 255, 255, 0.86);
             border-radius: 12px;
-            padding: 0.72rem 0.95rem;
+            padding: 0.56rem 0.82rem;
             font-weight: 500;
-            font-size: 0.92rem;
+            font-size: 0.83rem;
             display: flex;
             align-items: center;
+            justify-content: space-between;
+            gap: 0.45rem;
             transition: transform 0.22s ease, background-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
         }
         .sidebar .nav-link i {
@@ -123,10 +136,10 @@
         .sidebar .nav-link:hover {
             background-color: rgba(255, 255, 255, 0.13);
             color: #FFFFFF;
-            transform: translateX(5px);
+            transform: translateX(4px);
         }
         .sidebar .nav-link:hover i {
-            transform: scale(1.12);
+            transform: scale(1.1);
         }
         .sidebar .nav-link.active {
             background: linear-gradient(135deg, var(--qc-lime) 0%, var(--qc-light-sage) 100%);
@@ -135,24 +148,83 @@
             box-shadow: 0 6px 16px rgba(19, 77, 57, 0.24);
         }
 
+        .qc-nav-count {
+            font-size: 0.68rem;
+            font-weight: 600;
+            padding: 0.12rem 0.48rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.16);
+            color: #FFFFFF;
+        }
+        .sidebar .nav-link.active .qc-nav-count {
+            background: rgba(19, 77, 57, 0.14);
+            color: var(--qc-dark);
+        }
+
+        .qc-project-card {
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(199, 227, 159, 0.22);
+            border-radius: 14px;
+            padding: 0.72rem 0.85rem;
+            position: relative;
+            z-index: 1;
+        }
+
         .topbar {
-            background: rgba(255, 255, 255, 0.82);
+            background: rgba(255, 255, 255, 0.84);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--qc-border);
             position: sticky;
             top: 0;
-            z-index: 10;
+            z-index: 20;
+        }
+
+        .qc-global-search {
+            background: var(--qc-soft-surface);
+            border: 1px solid var(--qc-border);
+            border-radius: 12px;
+            padding: 0.3rem 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-width: 260px;
+            max-width: 420px;
+            flex: 1;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .qc-global-search:focus-within {
+            background: #FFFFFF;
+            border-color: var(--qc-cucumber);
+            box-shadow: 0 0 0 0.2rem rgba(130, 168, 108, 0.2);
+        }
+        .qc-global-search input {
+            border: none;
+            background: transparent;
+            outline: none;
+            width: 100%;
+            font-size: 0.82rem;
+            color: var(--qc-dark);
+        }
+        .qc-kbd {
+            font-size: 0.68rem;
+            color: var(--qc-sage-text);
+            background: #FFFFFF;
+            border: 1px solid var(--qc-border);
+            border-radius: 6px;
+            padding: 0.1rem 0.38rem;
+            white-space: nowrap;
         }
 
         .qc-status-pill {
             display: inline-flex;
             align-items: center;
-            gap: 0.45rem;
-            padding: 0.45rem 0.9rem;
+            gap: 0.42rem;
+            padding: 0.38rem 0.8rem;
             border-radius: 999px;
-            font-size: 0.8rem;
+            font-size: 0.76rem;
             font-weight: 600;
+            white-space: nowrap;
         }
         .qc-status-pill.online {
             background-color: var(--qc-tint);
@@ -181,7 +253,7 @@
         }
 
         .stat-card {
-            background: rgba(255, 255, 255, 0.92);
+            background: rgba(255, 255, 255, 0.94);
             backdrop-filter: blur(8px);
             border: 1px solid var(--qc-border);
             border-radius: 18px;
@@ -203,7 +275,7 @@
             transition: transform 0.3s ease;
         }
         .stat-card:hover {
-            transform: translateY(-5px);
+            transform: translateY(-4px);
             box-shadow: 0 16px 34px rgba(22, 85, 64, 0.12);
             border-color: var(--qc-cucumber);
         }
@@ -212,17 +284,18 @@
         }
 
         .stat-icon {
-            width: 52px;
-            height: 52px;
-            border-radius: 15px;
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.4rem;
+            font-size: 1.2rem;
             transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+            flex-shrink: 0;
         }
         .stat-card:hover .stat-icon {
-            transform: scale(1.1) rotate(-4deg);
+            transform: scale(1.08) rotate(-4deg);
         }
 
         .table-card {
@@ -237,12 +310,12 @@
             background: linear-gradient(180deg, #EAF4E4 0%, #E1EED8 100%);
             color: var(--qc-dark);
             font-weight: 600;
-            font-size: 0.84rem;
+            font-size: 0.78rem;
             text-transform: uppercase;
             letter-spacing: 0.03em;
             border-bottom: 1px solid var(--qc-border);
-            padding-top: 0.9rem;
-            padding-bottom: 0.9rem;
+            padding-top: 0.85rem;
+            padding-bottom: 0.85rem;
             white-space: nowrap;
         }
         .table tbody tr {
@@ -302,6 +375,20 @@
             transform: translateY(0);
         }
 
+        .btn-qc-soft {
+            background-color: var(--qc-tint);
+            color: var(--qc-primary);
+            border: 1px solid var(--qc-border);
+            font-weight: 600;
+            border-radius: 10px;
+            transition: background-color 0.18s ease, transform 0.18s ease;
+        }
+        .btn-qc-soft:hover {
+            background-color: var(--qc-lime);
+            color: var(--qc-dark);
+            transform: translateY(-1px);
+        }
+
         .form-control:focus,
         .form-select:focus {
             border-color: var(--qc-cucumber);
@@ -313,10 +400,55 @@
             color: var(--qc-primary);
             border: 1px solid rgba(174, 208, 155, 0.65);
             border-radius: 999px;
-            padding: 0.25rem 0.65rem;
-            font-size: 0.78rem;
+            padding: 0.22rem 0.65rem;
+            font-size: 0.76rem;
             font-weight: 500;
             display: inline-block;
+            text-decoration: none;
+            transition: background-color 0.18s ease, transform 0.18s ease;
+        }
+        a.qc-chip:hover {
+            background-color: var(--qc-lime);
+            color: var(--qc-dark);
+            transform: translateY(-1px);
+        }
+
+        .qc-badge-high {
+            background-color: #FEECEC;
+            color: #B42318;
+            border: 1px solid #FECDCA;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.22rem 0.6rem;
+            border-radius: 999px;
+        }
+        .qc-badge-mid {
+            background-color: #FDF3DC;
+            color: #9A6700;
+            border: 1px solid #F7D89C;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.22rem 0.6rem;
+            border-radius: 999px;
+        }
+        .qc-badge-low {
+            background-color: var(--qc-tint);
+            color: var(--qc-primary);
+            border: 1px solid var(--qc-light-sage);
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.22rem 0.6rem;
+            border-radius: 999px;
+        }
+
+        .qc-admin-pill {
+            background: var(--qc-soft-surface);
+            border: 1px solid var(--qc-border);
+            border-radius: 999px;
+            padding: 0.25rem 0.75rem 0.25rem 0.32rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
         }
 
         @keyframes qcFadeSlideUp {
@@ -349,9 +481,9 @@
         .qc-table-animate tbody tr:nth-child(n+6) { animation-delay: 0.24s; }
 
         .qc-bell-btn {
-            width: 42px;
-            height: 42px;
-            border-radius: 12px;
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
             background-color: var(--qc-tint);
             color: var(--qc-primary);
             border: 1px solid var(--qc-border);
@@ -382,13 +514,13 @@
             position: absolute;
             top: -5px;
             right: -5px;
-            min-width: 20px;
-            height: 20px;
+            min-width: 19px;
+            height: 19px;
             padding: 0 5px;
             border-radius: 999px;
             background: #DC3545;
             color: #FFFFFF;
-            font-size: 0.68rem;
+            font-size: 0.66rem;
             font-weight: 700;
             display: inline-flex;
             align-items: center;
@@ -429,61 +561,120 @@
 <body>
 <div class="container-fluid">
     <div class="row">
-        <aside class="col-lg-2 col-md-3 px-3 py-4 sidebar d-flex flex-column">
-            <div class="brand-box pb-3 mb-3 d-flex align-items-center gap-2">
-                <span class="qc-logo-ring">
-                    <span class="qc-logo-inner">
-                        <img src="{{ asset('assets/logo.png') }}" alt="Logo Qcumber" style="width: 100%; height: 100%; object-fit: contain;">
+        <aside class="col-lg-2 col-md-3 px-3 py-3 sidebar d-flex flex-column">
+            <div class="brand-box pb-3 mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="qc-logo-ring">
+                        <span class="qc-logo-inner">
+                            <img src="{{ asset('assets/logo.png') }}" alt="Logo Qcumber" style="width: 100%; height: 100%; object-fit: contain;">
+                        </span>
                     </span>
-                </span>
-                <div>
-                    <div class="fw-bold fs-5 lh-1">Qcumber</div>
-                    <small class="text-white-50" style="font-size: 0.72rem;">Web Admin Panel</small>
+                    <div>
+                        <div class="fw-bold lh-1" style="font-size: 1.04rem; letter-spacing: 0.02em;">QCUMBER ADMIN</div>
+                        <small class="text-white-50" style="font-size: 0.7rem;">Web Admin Panel</small>
+                    </div>
                 </div>
             </div>
 
-            <nav class="nav flex-column gap-2 mb-auto">
+            <div class="qc-nav-section-label">Navigasi Utama</div>
+            <nav class="nav flex-column gap-1 mb-1">
                 <a class="nav-link {{ ($activePage ?? '') === 'dashboard' ? 'active' : '' }}" href="{{ route('dashboard') }}">
-                    <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                    <span><i class="bi bi-grid-1x2-fill me-2"></i>Dashboard Overview</span>
                 </a>
+                <a class="nav-link" href="{{ route('dashboard') }}#analytics-section">
+                    <span><i class="bi bi-graph-up-arrow me-2"></i>Real-Time Analytics</span>
+                </a>
+            </nav>
+
+            <div class="qc-nav-section-label">Manajemen Pengguna</div>
+            <nav class="nav flex-column gap-1 mb-1">
                 <a class="nav-link {{ ($activePage ?? '') === 'users' ? 'active' : '' }}" href="{{ route('users.index') }}">
-                    <i class="bi bi-people me-2"></i>Data Users
+                    <span><i class="bi bi-people-fill me-2"></i>Direktori User</span>
+                    <span class="qc-nav-count">{{ number_format($navUsersCount ?? 0) }}</span>
                 </a>
+                <a class="nav-link {{ ($activePage ?? '') === 'fcm' ? 'active' : '' }}" href="{{ route('users.index', ['fcm' => 1]) }}">
+                    <span><i class="bi bi-phone-vibrate me-2"></i>Perangkat &amp; FCM</span>
+                </a>
+            </nav>
+
+            <div class="qc-nav-section-label">Konten &amp; Moderasi</div>
+            <nav class="nav flex-column gap-1 mb-1">
                 <a class="nav-link {{ ($activePage ?? '') === 'posts' ? 'active' : '' }}" href="{{ route('posts.index') }}">
-                    <i class="bi bi-images me-2"></i>Data Postingan
+                    <span><i class="bi bi-images me-2"></i>Postingan &amp; Media</span>
+                    <span class="qc-nav-count">{{ number_format($navPostsCount ?? 0) }}</span>
+                </a>
+                <a class="nav-link {{ ($activePage ?? '') === 'stories' ? 'active' : '' }}" href="{{ route('stories.index') }}">
+                    <span><i class="bi bi-play-circle-fill me-2"></i>Cerita (Stories)</span>
+                    <span class="qc-nav-count">{{ number_format($navStoriesCount ?? 0) }}</span>
                 </a>
                 <a class="nav-link {{ ($activePage ?? '') === 'reports' ? 'active' : '' }}" href="{{ route('reports.index') }}">
-                    <i class="bi bi-flag me-2"></i>Laporan Masalah
-                </a>
-                <a class="nav-link {{ ($activePage ?? '') === 'notifications' ? 'active' : '' }} justify-content-between" href="{{ route('notifications.index') }}">
-                    <span><i class="bi bi-bell me-2"></i>Notifikasi</span>
-                    @if ($unreadNotifCount > 0)
-                        <span class="badge rounded-pill {{ ($activePage ?? '') === 'notifications' ? 'bg-dark text-white' : 'bg-danger' }}" style="font-size: 0.7rem;">
-                            {{ $unreadNotifCount > 99 ? '99+' : $unreadNotifCount }}
-                        </span>
+                    <span><i class="bi bi-flag-fill me-2"></i>Laporan Konten</span>
+                    @if (($navPendingReportsCount ?? 0) > 0)
+                        <span class="badge rounded-pill bg-danger" style="font-size: 0.68rem;">{{ $navPendingReportsCount }}</span>
                     @endif
                 </a>
             </nav>
 
-            <div class="pt-3 mt-4 border-top border-white border-opacity-10 position-relative" style="z-index: 1;">
-                <div class="small text-white-50 mb-2">
-                    <i class="bi bi-person-circle me-1"></i>Login: <strong class="text-white">{{ $adminName }}</strong>
-                </div>
+            <div class="qc-nav-section-label">Kontrol Aplikasi Mobile</div>
+            <nav class="nav flex-column gap-1 mb-auto">
+                <a class="nav-link {{ ($activePage ?? '') === 'notifications' ? 'active' : '' }}" href="{{ route('notifications.index') }}">
+                    <span><i class="bi bi-bell-fill me-2"></i>Notifikasi &amp; Push</span>
+                    @if ($unreadNotifCount > 0)
+                        <span class="badge rounded-pill {{ ($activePage ?? '') === 'notifications' ? 'bg-dark text-white' : 'bg-danger' }}" style="font-size: 0.68rem;">
+                            {{ $unreadNotifCount > 99 ? '99+' : $unreadNotifCount }}
+                        </span>
+                    @endif
+                </a>
+                <a class="nav-link {{ ($activePage ?? '') === 'system' ? 'active' : '' }}" href="{{ route('admin.system') }}">
+                    <span><i class="bi bi-hdd-rack-fill me-2"></i>Status Server &amp; DB</span>
+                </a>
+            </nav>
+
+            <div class="pt-3 mt-3 border-top border-white border-opacity-10 position-relative" style="z-index: 1;">
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="btn btn-outline-light btn-sm w-100 rounded-3">
-                        <i class="bi bi-box-arrow-right me-1"></i>Logout
+                        <i class="bi bi-box-arrow-right me-1"></i>Logout ({{ $adminName }})
                     </button>
                 </form>
             </div>
         </aside>
 
         <main class="col-lg-10 col-md-9 px-0 d-flex flex-column min-vh-100">
-            <header class="topbar px-4 py-3 d-flex justify-content-between align-items-center">
-                <div>
-                    <h1 class="h4 mb-0 fw-bold" style="color: var(--qc-dark);">{{ $pageTitle ?? 'Dashboard Admin' }}</h1>
-                </div>
+            <header class="topbar px-4 py-2 d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div class="d-flex align-items-center gap-3">
+                    <h1 class="h5 mb-0 fw-bold" style="color: var(--qc-dark);">{{ $pageTitle ?? 'Dashboard Admin' }}</h1>
+                </div>
+
+                <form method="GET" action="{{ route('admin.search') }}" class="qc-global-search">
+                    <i class="bi bi-search" style="color: var(--qc-sage-text); font-size: 0.85rem;"></i>
+                    <input
+                        type="text"
+                        id="qcGlobalSearchInput"
+                        name="q"
+                        value="{{ request()->routeIs('admin.search') ? request('q', '') : '' }}"
+                        placeholder="Cari user, postingan, laporan, atau lokasi..."
+                        autocomplete="off"
+                    >
+                    <span class="qc-kbd d-none d-md-inline">Ctrl + K</span>
+                </form>
+
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-qc px-3 py-2 d-inline-flex align-items-center gap-1"
+                        data-bs-toggle="modal"
+                        data-bs-target="#qcQuickBroadcastModal"
+                    >
+                        <i class="bi bi-send-plus-fill"></i>
+                        <span class="d-none d-xl-inline">Kirim Push Notifikasi</span>
+                    </button>
+
+                    <a href="{{ route('reports.index', ['status' => 'Pending']) }}" class="btn btn-sm btn-qc-soft px-3 py-2 d-none d-lg-inline-flex align-items-center gap-1">
+                        <i class="bi bi-eye-fill"></i>
+                        <span>Live Moderasi</span>
+                    </a>
+
                     <div class="dropdown">
                         <button
                             class="qc-bell-btn"
@@ -577,11 +768,15 @@
                         </div>
                     </div>
 
-                    <span class="qc-status-pill {{ $dbError ? 'offline' : 'online' }}">
-                        <span class="qc-pulse-dot"></span>
-                        <i class="bi bi-database"></i>
-                        {{ $dbError ? 'DB Offline' : 'DB Terhubung' }}
-                    </span>
+                    <div class="qc-admin-pill d-none d-md-inline-flex">
+                        <span class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold text-white" style="width: 28px; height: 28px; background: linear-gradient(135deg, var(--qc-primary), var(--qc-teal)); font-size: 0.75rem;">
+                            {{ mb_strtoupper(mb_substr($adminName, 0, 1)) }}
+                        </span>
+                        <div class="lh-1">
+                            <div class="fw-semibold" style="font-size: 0.75rem; color: var(--qc-dark);">{{ $adminName }}</div>
+                            <small style="font-size: 0.63rem; color: var(--qc-sage-text);">Super Admin</small>
+                        </div>
+                    </div>
                 </div>
             </header>
 
@@ -602,15 +797,71 @@
             <footer class="px-4 py-3 small border-top" style="background: rgba(255, 255, 255, 0.72); border-color: var(--qc-border) !important; color: var(--qc-sage-text);">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <span><strong style="color: var(--qc-primary);">Qcumber</strong> Web Admin &mdash; A fresh slice of life</span>
-                    <span>Laravel 9 + MySQL + Bootstrap 5</span>
                 </div>
             </footer>
         </main>
     </div>
 </div>
+
+<!-- Modal Kirim Push Notifikasi Cepat -->
+<div class="modal fade" id="qcQuickBroadcastModal" tabindex="-1" aria-labelledby="qcQuickBroadcastModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+            <div class="modal-header text-white" style="background: linear-gradient(135deg, var(--qc-dark) 0%, var(--qc-teal) 100%);">
+                <h2 class="modal-title h6 fw-bold mb-0" id="qcQuickBroadcastModalLabel">
+                    <i class="bi bi-broadcast-pin me-2"></i>Kirim Push Notifikasi ke Pengguna Mobile
+                </h2>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <form method="POST" action="{{ route('notifications.broadcast') }}">
+                @csrf
+                <input type="hidden" name="redirect_to" value="{{ ($activePage ?? '') === 'notifications' ? 'notifications' : 'dashboard' }}">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" style="color: var(--qc-dark);">Target Penerima</label>
+                        <select name="target_uid" class="form-select rounded-3">
+                            <option value="all">Semua Pengguna Terdaftar</option>
+                            @foreach ($navBroadcastUsers ?? [] as $bu)
+                                <option value="{{ $bu['uid'] }}">
+                                    {{ $bu['name'] }} ({{ $bu['handle'] }}){{ $bu['has_token'] ? ' - FCM Siap' : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" style="color: var(--qc-dark);">Judul Notifikasi</label>
+                        <input type="text" name="title" class="form-control rounded-3" placeholder="Contoh: Pembaruan Fitur Baru Qcumber" required>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-semibold" style="color: var(--qc-dark);">Pesan Notifikasi</label>
+                        <textarea name="body" rows="3" class="form-control rounded-3" placeholder="Tulis pesan singkat untuk tampil di layar HP pengguna..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-0 px-4 py-3">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-qc px-4">
+                        <i class="bi bi-send-fill me-1"></i>Kirim Sekarang
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('qcGlobalSearchInput');
+    document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            if (searchInput) {
+                e.preventDefault();
+                searchInput.focus();
+                searchInput.select();
+            }
+        }
+    });
+
     const counters = document.querySelectorAll('.qc-counter[data-target]');
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
