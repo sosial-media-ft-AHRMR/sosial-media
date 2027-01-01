@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
+import 'package:sosial_media/widgets/user_avatar_image.dart';
 
 /// Halaman Kirim Gambar (Preview & Kirim Foto ke Percakapan)
 /// Mengikuti gaya desain media sosial Qcumber dengan palet warna resmi Figma
@@ -11,8 +12,8 @@ class KirimGambarScreen extends StatefulWidget {
 
   const KirimGambarScreen({
     super.key,
-    this.contactName = 'shawn',
-    this.avatarAsset = 'assets/images/Shawn PP.jpg',
+    this.contactName = 'Teman',
+    this.avatarAsset = '',
     this.initialImage,
     this.initialCaption,
   });
@@ -119,10 +120,11 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
             onPressed: () => Navigator.of(context).pop(),
           ),
           const SizedBox(width: 4),
-          CircleAvatar(
-            radius: 17,
-            backgroundImage: AssetImage(widget.avatarAsset),
+          UserAvatarImage(
+            imageUrl: widget.avatarAsset,
+            size: 34,
             backgroundColor: QcumberColors.primaryGreen,
+            iconColor: Colors.white,
           ),
           const SizedBox(width: 10),
           Expanded(

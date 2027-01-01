@@ -48,8 +48,19 @@ class CommentItemData {
 class ApiService {
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String _envApiToken = String.fromEnvironment('API_TOKEN');
+  static String? _runtimeBaseUrl;
+  static String? lastConnectionError;
+
+  /// Mengubah URL server `qcumber-api` saat runtime (berguna untuk uji HP fisik via Wi-Fi / USB).
+  static void setCustomBaseUrl(String? url) {
+    final cleaned = (url ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+    _runtimeBaseUrl = cleaned.isEmpty ? null : cleaned;
+  }
 
   static String get baseUrl {
+    if (_runtimeBaseUrl != null && _runtimeBaseUrl!.isNotEmpty) {
+      return _runtimeBaseUrl!;
+    }
     if (_envBaseUrl.isNotEmpty) {
       return _envBaseUrl.replaceAll(RegExp(r'/+$'), '');
     }
@@ -508,6 +519,162 @@ class ApiService {
       return false;
     } catch (e) {
       debugPrint('ApiService.sendPushNotification fallback (server offline): $e');
+      return false;
+    }
+  }
+
+  /// 11. Mengecek status kesiapan pengirim FCM HTTP v1 di server qcumber-api (index.php).
+  /// Jika di Android fisik URL default `10.0.2.2` tidak terjangkau dan `adb reverse` aktif,
+  /// otomatis mencoba fallback ke `http://127.0.0.1/qcumber-api`.
+  static Future<bool?> checkBackendFcmReady() async {
+    lastConnectionError = null;
+
+    Future<bool?> probe(String targetBase) async {
+      try {
+        final response = await http
+            .get(Uri.parse('$targetBase/index.php'))
+            .timeout(const Duration(seconds: 4));
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map && decoded['data'] is Map) {
+            lastConnectionError = null;
+            return decoded['data']['fcm_ready'] == true;
+          }
+          lastConnectionError = 'Respons bukan JSON qcumber-api.';
+          return null;
+        }
+        lastConnectionError = 'HTTP ${response.statusCode} (pastikan URL berakhiran /qcumber-api)';
+        return null;
+      } catch (e) {
+        lastConnectionError = 'Gagal terhubung: $e';
+        return null;
+      }
+    }
+
+    final primary = await probe(baseUrl);
+    if (primary != null) return primary;
+
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        _runtimeBaseUrl == null &&
+        _envBaseUrl.isEmpty) {
+      for (final usbReverseBase in const [
+        'http://127.0.0.1:8080/qcumber-api',
+        'http://127.0.0.1/qcumber-api',
+      ]) {
+        final usbResult = await probe(usbReverseBase);
+        if (usbResult != null) {
+          _runtimeBaseUrl = usbReverseBase;
+          return usbResult;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /// 12. Menghapus postingan di MySQL (posts_delete.php)
+  static Future<bool> deletePost({
+    required String postId,
+    String? userUid,
+  }) async {
+    if (int.tryParse(postId) == null) return false;
+    try {
+      final headers = await _mutationHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/posts_delete.php'),
+            headers: headers,
+            body: {
+              'post_id': postId,
+              'user_uid': userUid ?? currentUserUid,
+            },
+          )
+          .timeout(_timeout);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data is Map && data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.deletePost fallback (server offline): $e');
+      return false;
+    }
+  }
+
+  /// 13. Mengambil daftar stories aktif dari MySQL (stories_get.php)
+  static Future<List<Map<String, dynamic>>?> fetchStories() async {
+    try {
+      final response = await http
+          .get(Uri.parse('$baseUrl/stories_get.php'))
+          .timeout(_timeout);
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> &&
+            decoded['status'] == true &&
+            decoded['data'] is List) {
+          return List<Map<String, dynamic>>.from(decoded['data']);
+        }
+      }
+      return null;
+    } catch (e) {
+      debugPrint('ApiService.fetchStories fallback (server offline): $e');
+      return null;
+    }
+  }
+
+  /// 14. Membuat story ("Slice") baru di MySQL (stories_create.php)
+  static Future<bool> createStory({
+    required String imagePath,
+    String caption = '',
+    String? userUid,
+  }) async {
+    final trimmed = imagePath.trim();
+    final uid = (userUid ?? currentUserUid).trim();
+    if (trimmed.isEmpty || uid.isEmpty) return false;
+
+    try {
+      final headers = await _mutationHeaders();
+      final isRemoteOrAsset =
+          trimmed.startsWith('http://') ||
+          trimmed.startsWith('https://') ||
+          trimmed.startsWith('assets/');
+
+      if (!isRemoteOrAsset && !kIsWeb && !trimmed.startsWith('data:image/')) {
+        final req = http.MultipartRequest(
+          'POST',
+          Uri.parse('$baseUrl/stories_create.php'),
+        );
+        req.headers.addAll(headers);
+        req.fields['user_uid'] = uid;
+        if (caption.trim().isNotEmpty) {
+          req.fields['caption'] = caption.trim();
+        }
+        req.files.add(await http.MultipartFile.fromPath('image', trimmed));
+        final streamed = await req.send().timeout(_timeout);
+        return streamed.statusCode == 200 || streamed.statusCode == 201;
+      }
+
+      if (!isRemoteOrAsset) return false;
+
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/stories_create.php'),
+            headers: headers,
+            body: {
+              'user_uid': uid,
+              'image_url': trimmed,
+              if (caption.trim().isNotEmpty) 'caption': caption.trim(),
+            },
+          )
+          .timeout(_timeout);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        return data is Map && data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.createStory fallback (server offline): $e');
       return false;
     }
   }

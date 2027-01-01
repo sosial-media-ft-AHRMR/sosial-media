@@ -14,24 +14,8 @@ class DiblokirHelpPage extends StatefulWidget {
 }
 
 class _DiblokirHelpPageState extends State<DiblokirHelpPage> {
-  // Daftar akun yang diblokir sesuai desain Figma
-  final List<Map<String, String>> _blockedUsers = [
-    {
-      'name': 'Gisela Anastasia',
-      'username': 'gisel_la',
-      'avatar': 'assets/feed/avatar_shawn.png',
-    },
-    {
-      'name': 'Amanda Manopo',
-      'username': 'amandamanopo',
-      'avatar': 'assets/feed/avatar_your_idol.png',
-    },
-    {
-      'name': 'Raffi Ahmad',
-      'username': 'raffinagita1717',
-      'avatar': 'assets/feed/avatar_peter.png',
-    },
-  ];
+  // Daftar akun yang diblokir dimulai kosong (tidak memakai akun dummy)
+  final List<Map<String, String>> _blockedUsers = [];
 
   void _unblockUser(int index) {
     final user = _blockedUsers[index];

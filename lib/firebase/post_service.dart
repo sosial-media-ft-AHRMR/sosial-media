@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -91,7 +92,7 @@ class PostService {
 
   /// Mengubah path gambar lokal menjadi data URI base64 agar tampil di semua perangkat teman
   /// tanpa memerlukan Firebase Storage berbayar atau localhost laptop masing-masing.
-  Future<String> _prepareShareableImage(String rawPath) async {
+  static Future<String> prepareShareableImage(String rawPath) async {
     final trimmed = rawPath.trim();
     if (trimmed.isEmpty ||
         trimmed.startsWith('http://') ||
@@ -136,7 +137,7 @@ class PostService {
       throw StateError('Silakan login terlebih dahulu untuk membuat postingan.');
     }
 
-    final shareableImage = await _prepareShareableImage(imagePath);
+    final shareableImage = await prepareShareableImage(imagePath);
     final authorName =
         (user.displayName != null && user.displayName!.trim().isNotEmpty)
             ? user.displayName!.trim()
@@ -182,9 +183,10 @@ class PostService {
     return docRef.id;
   }
 
-  /// Menghapus postingan milik sendiri di Firestore.
+  /// Menghapus postingan milik sendiri di Firestore + sinkron non-blocking ke MySQL.
   Future<void> deletePost(String postId) async {
     await _db.collection('posts').doc(postId).delete();
+    unawaited(ApiService.deletePost(postId: postId, userUid: _auth.currentUser?.uid));
   }
 
   /// Toggle like secara atomik di Firestore + kirim notif ke pemilik post (jika bukan diri sendiri).

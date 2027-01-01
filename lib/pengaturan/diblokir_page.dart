@@ -14,13 +14,8 @@ class DiblokirPage extends StatefulWidget {
 }
 
 class _DiblokirPageState extends State<DiblokirPage> {
-  // Daftar akun yang diblokir (Sesuai Figma: William)
-  final List<Map<String, String>> _blockedAccounts = [
-    {
-      'name': 'William',
-      'avatar': 'assets/feed/avatar_william.png',
-    },
-  ];
+  // Daftar akun yang diblokir dimulai kosong (tidak memakai akun dummy)
+  final List<Map<String, String>> _blockedAccounts = [];
 
   @override
   Widget build(BuildContext context) {

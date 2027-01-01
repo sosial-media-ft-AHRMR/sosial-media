@@ -902,7 +902,7 @@ class NotificationService extends ChangeNotifier {
     return null;
   }
 
-  Future<PostItem?> _findOrFetchPost(String postId) async {
+  Future<PostItem?> findOrFetchPost(String postId) async {
     final localMatches = PostRepository.postsNotifier.value
         .where((p) => p.id == postId)
         .toList();
@@ -980,7 +980,7 @@ class NotificationService extends ChangeNotifier {
         final postId =
             (data['postId'] ?? data['targetId'])?.toString().trim() ?? '';
         if (postId.isNotEmpty) {
-          final post = await _findOrFetchPost(postId);
+          final post = await findOrFetchPost(postId);
           if (post != null) {
             navigatorKey.currentState?.push(
               MaterialPageRoute(

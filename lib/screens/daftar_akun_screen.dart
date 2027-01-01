@@ -215,7 +215,7 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
                       _inputGroup(
                         label: 'Masukkan nama lengkap',
                         controller: _namaController,
-                        hint: 'Alex Humber',
+                        hint: 'Nama lengkap Anda',
                       ),
 
                       const SizedBox(height: 14),
@@ -224,7 +224,7 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
                       _inputGroup(
                         label: 'Masukkan Email',
                         controller: _emailController,
-                        hint: 'alexumber@gmail.com',
+                        hint: 'nama@email.com',
                         keyboardType: TextInputType.emailAddress,
                       ),
 

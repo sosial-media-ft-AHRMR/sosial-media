@@ -129,6 +129,15 @@ service cloud.firestore {
       }
     }
 
+    // Stories ("Slice") aktif 24 jam lintas perangkat
+    match /stories/{storyId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
     // Ruang chat real-time: hanya participant yang boleh membaca/menulis metadata chat & pesan
     match /chats/{chatId} {
       allow read: if isSignedIn()

@@ -11,6 +11,7 @@ import '../mode_gelap_terang/theme_controller.dart';
 import '../pembuatan_feed/post_detail_page.dart';
 import '../profil/user_profil_page.dart';
 import '../screens/chat_room_screen.dart';
+import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 
 /// Halaman Riwayat Notifikasi Qcumber
@@ -41,11 +42,15 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
       final matches = PostRepository.postsNotifier.value
           .where((p) => p.id == targetId)
           .toList();
-      if (matches.isNotEmpty) {
+      final post = matches.isNotEmpty
+          ? matches.first
+          : await NotificationService.instance.findOrFetchPost(targetId);
+      if (!mounted) return;
+      if (post != null) {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => PostDetailPage(post: matches.first),
+            builder: (_) => PostDetailPage(post: post),
           ),
         );
       }
@@ -135,7 +140,7 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Header: Back + Judul + Tes Notif + Token
+                    // 1. Header: Back + Judul (tekan lama untuk diagnostik developer) + Tes Pop-up
                     Padding(
                       padding: const EdgeInsets.only(
                           left: 16.0, right: 16.0, top: 12.0, bottom: 8.0),
@@ -152,12 +157,15 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                             constraints: const BoxConstraints(),
                           ),
                           const SizedBox(width: 14),
-                          Text(
-                            'Notifikasi',
-                            style: GoogleFonts.poppins(
-                              fontSize: 25,
-                              fontWeight: FontWeight.w700,
-                              color: primaryText,
+                          GestureDetector(
+                            onLongPress: _showFcmTokenDialog,
+                            child: Text(
+                              'Notifikasi',
+                              style: GoogleFonts.poppins(
+                                fontSize: 25,
+                                fontWeight: FontWeight.w700,
+                                color: primaryText,
+                              ),
                             ),
                           ),
                           const Spacer(),
@@ -196,15 +204,6 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
                                   horizontal: 8, vertical: 4),
                               minimumSize: Size.zero,
                             ),
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              Icons.key_rounded,
-                              color: primaryText,
-                              size: 20,
-                            ),
-                            tooltip: 'Lihat FCM Token',
-                            onPressed: _showFcmTokenDialog,
                           ),
                         ],
                       ),
@@ -428,44 +427,207 @@ class _NotifikasiPageState extends State<NotifikasiPage> {
     final token =
         NotificationService.instance.fcmToken ??
         await NotificationService.instance.refreshToken();
+    bool? backendFcmReady = await ApiService.checkBackendFcmReady();
+    final permissionOk = NotificationService.instance.permissionGranted;
     if (!mounted) return;
-    showDialog<void>(
+
+    final urlController = TextEditingController(text: ApiService.baseUrl);
+    bool isChecking = false;
+    String? checkNote;
+
+    String describeBackend(bool? ready) {
+      if (ready == true) {
+        return 'Siap (Service Account JSON terpasang)';
+      }
+      if (ready == false) {
+        return 'Belum siap (firebase-service-account.json belum ada di qcumber-api/config/)';
+      }
+      final err = ApiService.lastConnectionError;
+      if (err != null && err.isNotEmpty) {
+        return 'Tidak terjangkau ($err)';
+      }
+      return 'Tidak terjangkau (pastikan Wi-Fi sama / adb reverse & URL benar)';
+    }
+
+    Future<void> runCheck(StateSetter setDialogState) async {
+      setDialogState(() {
+        isChecking = true;
+        checkNote = 'Menghubungi server...';
+      });
+      ApiService.setCustomBaseUrl(urlController.text);
+      final ready = await ApiService.checkBackendFcmReady();
+      if (!mounted) return;
+      urlController.text = ApiService.baseUrl;
+      final now = DateTime.now();
+      final hh = now.hour.toString().padLeft(2, '0');
+      final mm = now.minute.toString().padLeft(2, '0');
+      final ss = now.second.toString().padLeft(2, '0');
+      setDialogState(() {
+        backendFcmReady = ready;
+        isChecking = false;
+        checkNote = ready == true
+            ? 'Terhubung & FCM siap! ($hh:$mm:$ss)'
+            : (ready == false
+                ? 'Terhubung ke API, tapi SA JSON belum ada ($hh:$mm:$ss)'
+                : 'Gagal terhubung ($hh:$mm:$ss)');
+      });
+    }
+
+    await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'FCM Token Perangkat',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.w700,
-            color: QcumberColors.primaryGreen,
-            fontSize: 16,
-          ),
-        ),
-        content: SelectableText(
-          token ?? 'Token belum tersedia (pastikan Google Play Services aktif).',
-          style: GoogleFonts.poppins(fontSize: 12),
-        ),
-        actions: [
-          if (token != null)
-            TextButton(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: token));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('FCM Token disalin ke clipboard!'),
-                    backgroundColor: QcumberColors.primaryGreen,
-                  ),
-                );
-              },
-              child: const Text('Salin Token'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            'Status & FCM Token Perangkat',
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.w700,
+              color: QcumberColors.primaryGreen,
+              fontSize: 16,
             ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Tutup'),
           ),
-        ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Izin Notifikasi HP: ${permissionOk ? "Aktif" : "Belum aktif"}',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Pengirim FCM Server: ${describeBackend(backendFcmReady)}',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    color: backendFcmReady == true
+                        ? QcumberColors.primaryGreen
+                        : null,
+                    fontWeight:
+                        backendFcmReady == true ? FontWeight.w600 : null,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'URL Server qcumber-api:',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                TextField(
+                  controller: urlController,
+                  style: GoogleFonts.poppins(fontSize: 11.5),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    hintText: 'http://127.0.0.1:8080/qcumber-api',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  children: [
+                    TextButton(
+                      onPressed: isChecking
+                          ? null
+                          : () {
+                              urlController.text =
+                                  'http://127.0.0.1:8080/qcumber-api';
+                              runCheck(setDialogState);
+                            },
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        'Pakai USB 8080',
+                        style: GoogleFonts.poppins(fontSize: 11),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed:
+                          isChecking ? null : () => runCheck(setDialogState),
+                      icon: isChecking
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.sync_rounded, size: 16),
+                      label: Text(
+                        isChecking ? 'Mengecek...' : 'Cek Koneksi',
+                        style: GoogleFonts.poppins(fontSize: 11.5),
+                      ),
+                    ),
+                  ],
+                ),
+                if (checkNote != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    checkNote!,
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      color: backendFcmReady == true
+                          ? QcumberColors.primaryGreen
+                          : Colors.redAccent,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Text(
+                  'FCM Token:',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  token ??
+                      'Token belum tersedia (pastikan Google Play Services aktif).',
+                  style: GoogleFonts.poppins(fontSize: 11.5),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            if (token != null)
+              TextButton(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: token));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('FCM Token disalin ke clipboard!'),
+                      backgroundColor: QcumberColors.primaryGreen,
+                    ),
+                  );
+                },
+                child: const Text('Salin Token'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Tutup'),
+            ),
+          ],
+        ),
       ),
     );
+    urlController.dispose();
   }
 
   IconData _iconForType(String type) {

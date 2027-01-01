@@ -33,6 +33,8 @@ class FeedPageState extends State<FeedPage> {
     super.initState();
     PostRepository.startFirestoreListener();
     PostRepository.loadFromApi();
+    StoryRepository.startFirestoreListener();
+    StoryRepository.loadFromApi();
   }
 
   @override
@@ -99,6 +101,7 @@ class FeedPageState extends State<FeedPage> {
                 onRefresh: () async {
                   await Future.wait([
                     PostRepository.loadFromApi(),
+                    StoryRepository.loadFromApi(),
                     SocialService.instance.syncAllUsersToApi(),
                   ]);
                   if (mounted) setState(() {});

@@ -29,16 +29,23 @@ qcumber-api/
 ├── stories_get.php        # GET : Ambil stories ("Slice") aktif dikelompokkan per user
 ├── stories_create.php     # POST: Tambah story baru (aktif 24 jam)
 ├── report_create.php      # POST: Kirim laporan masalah (status default 'Pending')
-└── reports_get.php        # GET : Daftar laporan (?status=&user_uid=)
+├── reports_get.php        # GET : Daftar laporan (?status=&user_uid=)
+└── push_send.php          # POST: Kirim push notification FCM HTTP v1 API
 ```
 
-## 2. Base URL
+## 2. Konfigurasi FCM HTTP v1 (Gratis Tanpa Blaze Plan)
+
+1. Unduh Service Account JSON dari **Firebase Console -> Project Settings -> Service accounts -> Generate new private key**.
+2. Simpan sebagai `qcumber-api/config/firebase-service-account.json` (file ini otomatis diabaikan Git lewat `.gitignore`).
+3. Cek `GET /qcumber-api/index.php` untuk memastikan `"fcm_ready": true`.
+
+## 3. Base URL
 
 - **Browser / Postman di laptop**: `http://localhost/qcumber-api`
 - **Android Emulator**: `http://10.0.2.2/qcumber-api`
 - **HP Fisik (1 WiFi)**: `http://<IP_WIFI_LAPTOP>/qcumber-api`
 
-## 3. Format Respons JSON Standar
+## 4. Format Respons JSON Standar
 
 ```json
 {

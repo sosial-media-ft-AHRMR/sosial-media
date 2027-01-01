@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:sosial_media/widgets/user_avatar_image.dart';
 
 class CallRoomVideoScreen extends StatefulWidget {
   final String callerName;
@@ -7,8 +8,8 @@ class CallRoomVideoScreen extends StatefulWidget {
 
   const CallRoomVideoScreen({
     super.key,
-    this.callerName = 'shawn',
-    this.callerAvatar = 'assets/images/Shawn PP.jpg',
+    this.callerName = 'Teman',
+    this.callerAvatar = '',
   });
 
   @override
@@ -70,15 +71,12 @@ class _CallRoomVideoScreenState extends State<CallRoomVideoScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ClipOval(
-                          child: Image.asset(
-                            widget.callerAvatar,
-                            width: 120,
-                            height: 120,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Icon(Icons.person, size: 80, color: Colors.white54),
-                          ),
+                        UserAvatarImage(
+                          imageUrl: widget.callerAvatar,
+                          size: 120,
+                          backgroundColor: const Color(0xFF1F2937),
+                          iconColor: Colors.white54,
+                          iconSize: 64,
                         ),
                         const SizedBox(height: 16),
                         const Text(

@@ -4,21 +4,57 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../mode_gelap_terang/theme_controller.dart';
 import '../models/story_item.dart';
+import '../services/api_service.dart';
+import '../widgets/user_avatar_image.dart';
 
 /// Halaman Pratinjau Cerita (Story) Sesuai 100% dengan Figma New Post.png
 /// Fitur:
 /// - Pratinjau foto layar penuh (Foto kue angsa Figma atau foto yang dipilih)
 /// - Tombol kembali (<) di pojok kiri atas
 /// - Bilah aksi bawah dengan tombol "Batalkan" dan tombol "cerita anda" lengkap dengan avatar pengguna
-class StoryPreviewPage extends StatelessWidget {
+class StoryPreviewPage extends StatefulWidget {
   final String imagePath;
   final String userAvatarUrl;
 
   const StoryPreviewPage({
     super.key,
     this.imagePath = 'assets/feed/cake_swan.png',
-    this.userAvatarUrl = 'assets/feed/avatar_qcumber.jpg',
+    this.userAvatarUrl = '',
   });
+
+  @override
+  State<StoryPreviewPage> createState() => _StoryPreviewPageState();
+}
+
+class _StoryPreviewPageState extends State<StoryPreviewPage> {
+  bool _isSubmitting = false;
+
+  Future<void> _submitStory() async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+
+    try {
+      await StoryRepository.addStory(imagePath: widget.imagePath);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cerita Anda berhasil dibagikan!'),
+          backgroundColor: Color(0xFF165540),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membagikan cerita: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +63,9 @@ class StoryPreviewPage extends StatelessWidget {
     final Color barBg = isDark ? const Color(0xFF181E15) : Colors.white;
     final Color cancelBg = theme.softSurfaceColor;
     final Color fgColor = theme.primaryTextColor;
+    final effectiveAvatar = widget.userAvatarUrl.trim().isNotEmpty
+        ? widget.userAvatarUrl.trim()
+        : ApiService.currentUserPhotoUrl;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -34,7 +73,7 @@ class StoryPreviewPage extends StatelessWidget {
         children: [
           // 1. Tampilan Foto Cerita Layar Penuh (Mendukung Aset & File Kamera/Galeri)
           Positioned.fill(
-            child: _buildPreviewImage(imagePath),
+            child: _buildPreviewImage(widget.imagePath),
           ),
 
           // 2. Tombol Kembali (<) di Kiri Atas
@@ -91,7 +130,7 @@ class StoryPreviewPage extends StatelessWidget {
                     child: SizedBox(
                       height: 42,
                       child: ElevatedButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: _isSubmitting ? null : () => Navigator.pop(context),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: cancelBg,
                           foregroundColor: fgColor,
@@ -117,24 +156,7 @@ class StoryPreviewPage extends StatelessWidget {
                     child: SizedBox(
                       height: 42,
                       child: ElevatedButton(
-                        onPressed: () {
-                          // Menambahkan cerita ke daftar story aktif secara terpusat
-                          StoryRepository.addMyStory(
-                            imagePath: imagePath,
-                            username: 'Cerita Anda',
-                            avatarUrl: userAvatarUrl,
-                          );
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Cerita Anda berhasil dibagikan!'),
-                              backgroundColor: Color(0xFF165540),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                          // Navigasi kembali ke halaman utama
-                          Navigator.of(context).popUntil((route) => route.isFirst);
-                        },
+                        onPressed: _isSubmitting ? null : _submitStory,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFBBD3B1),
                           foregroundColor: const Color(0xFF165540),
@@ -147,29 +169,23 @@ class StoryPreviewPage extends StatelessWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            // Lingkaran Avatar Pengguna
-                            Container(
-                              width: 24,
-                              height: 24,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                              ),
-                              child: ClipOval(
-                                child: Image.asset(
-                                  userAvatarUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      const Icon(
-                                    Icons.person,
-                                    size: 16,
-                                    color: Color(0xFF165540),
-                                  ),
+                            if (_isSubmitting)
+                              const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFF165540),
                                 ),
+                              )
+                            else
+                              UserAvatarImage(
+                                imageUrl: effectiveAvatar,
+                                size: 24,
                               ),
-                            ),
                             const SizedBox(width: 8),
                             Text(
-                              'cerita anda',
+                              _isSubmitting ? 'Mengunggah...' : 'cerita anda',
                               style: GoogleFonts.poppins(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,

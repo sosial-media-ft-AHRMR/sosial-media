@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/story_item.dart';
+import '../widgets/user_avatar_image.dart';
 
 /// Halaman Penampil Story Layar Penuh (Story Viewer)
 /// Sesuai 99% dengan Desain Figma Story.png & Story 2.png:
@@ -435,62 +437,65 @@ class _StoryViewerPageState extends State<StoryViewerPage>
 }
 
   Widget _buildSlideImage(String path) {
+    final errorFallback = Container(
+      color: const Color(0xFF0F1E17),
+      child: const Center(
+        child: Icon(
+          Icons.broken_image_rounded,
+          color: Colors.white54,
+          size: 64,
+        ),
+      ),
+    );
+
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          errorBuilder: (context, error, stackTrace) => errorFallback,
+        );
+      } catch (_) {
+        return errorFallback;
+      }
+    }
+
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Image.network(
+        path,
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        errorBuilder: (context, error, stackTrace) => errorFallback,
+      );
+    }
+
     if (path.startsWith('assets/')) {
       return Image.asset(
         path,
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
-        errorBuilder: (context, error, stackTrace) {
-          // Fallback ke story_snow_bg.png
-          return Image.asset(
-            'assets/feed/story_snow_bg.png',
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            errorBuilder: (context, error, stackTrace) => Container(
-              color: const Color(0xFF0F1E17),
-              child: const Center(
-                child: Icon(Icons.broken_image_rounded,
-                    color: Colors.white54, size: 64),
-              ),
-            ),
-          );
-        },
-      );
-    } else {
-      return Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        alignment: Alignment.topCenter,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: const Color(0xFF0F1E17),
-          child: const Center(
-            child: Icon(Icons.broken_image_rounded,
-                color: Colors.white54, size: 64),
-          ),
-        ),
+        errorBuilder: (context, error, stackTrace) => errorFallback,
       );
     }
+
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      errorBuilder: (context, error, stackTrace) => errorFallback,
+    );
   }
 
   Widget _buildAvatar(String path) {
-    if (path.startsWith('assets/')) {
-      return Image.asset(
-        path,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: const Color(0xFF165540),
-          child: const Icon(Icons.person, color: Colors.white, size: 24),
-        ),
-      );
-    } else {
-      return Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: const Color(0xFF165540),
-          child: const Icon(Icons.person, color: Colors.white, size: 24),
-        ),
-      );
-    }
+    return UserAvatarImage(
+      imageUrl: path,
+      size: 44,
+      backgroundColor: const Color(0xFF165540),
+      iconColor: Colors.white,
+      iconSize: 24,
+    );
   }
 }

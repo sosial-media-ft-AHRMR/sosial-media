@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sosial_media/firebase/call_service.dart';
 import 'package:sosial_media/screens/call_room_video_screen.dart';
 import 'package:sosial_media/widgets/phone_frame.dart';
+import 'package:sosial_media/widgets/user_avatar_image.dart';
 
 class IncomingCallVideoScreen extends StatelessWidget {
   final String callerName;
@@ -10,8 +11,8 @@ class IncomingCallVideoScreen extends StatelessWidget {
 
   const IncomingCallVideoScreen({
     super.key,
-    this.callerName = 'shawn',
-    this.callerAvatar = 'assets/images/Shawn PP.jpg',
+    this.callerName = 'Teman',
+    this.callerAvatar = '',
     this.roomUrl,
   });
 
@@ -144,21 +145,12 @@ class IncomingCallVideoScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            child: ClipOval(
-                              child: Image.asset(
-                                callerAvatar,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Container(
-                                    color: const Color(0xFF1B4D3E),
-                                    child: const Icon(
-                                      Icons.person,
-                                      color: Colors.white,
-                                      size: 80,
-                                    ),
-                                  );
-                                },
-                              ),
+                            child: UserAvatarImage(
+                              imageUrl: callerAvatar,
+                              size: 172,
+                              backgroundColor: const Color(0xFF1B4D3E),
+                              iconColor: Colors.white,
+                              iconSize: 80,
                             ),
                           ),
                         ),

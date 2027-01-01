@@ -273,6 +273,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       name: name,
       username: handle,
       bio: bio,
+      photoUrl: _avatarPath,
       email: email,
       alamat: alamat,
     );

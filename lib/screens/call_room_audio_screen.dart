@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sosial_media/screens/call_room_video_screen.dart';
+import 'package:sosial_media/widgets/user_avatar_image.dart';
 
 class CallRoomAudioScreen extends StatefulWidget {
   final String callerName;
@@ -8,8 +9,8 @@ class CallRoomAudioScreen extends StatefulWidget {
 
   const CallRoomAudioScreen({
     super.key,
-    this.callerName = 'shawn',
-    this.callerAvatar = 'assets/images/Shawn PP.jpg',
+    this.callerName = 'Teman',
+    this.callerAvatar = '',
   });
 
   @override
@@ -147,28 +148,12 @@ class _CallRoomAudioScreenState extends State<CallRoomAudioScreen> {
                         stops: const [0.45, 0.72, 1.0],
                       ),
                     ),
-                    child: Container(
-                      width: 172,
-                      height: 172,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          widget.callerAvatar,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: const Color(0xFF165540),
-                              child: const Icon(
-                                Icons.person,
-                                color: Colors.white,
-                                size: 80,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
+                    child: UserAvatarImage(
+                      imageUrl: widget.callerAvatar,
+                      size: 172,
+                      backgroundColor: const Color(0xFF165540),
+                      iconColor: Colors.white,
+                      iconSize: 80,
                     ),
                   ),
 

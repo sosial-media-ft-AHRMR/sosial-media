@@ -59,8 +59,8 @@ class ChatRoomScreen extends StatefulWidget {
 
   const ChatRoomScreen({
     super.key,
-    this.contactName = 'shawn',
-    this.avatarAsset = 'assets/images/Shawn PP.jpg',
+    this.contactName = 'Teman',
+    this.avatarAsset = '',
     this.peerUid,
     this.peerUsername = '',
   });
@@ -95,23 +95,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       _messages = [];
       _subscribeMessages();
     } else {
-      _messages = [
-        const ChatMessage(
-          text: 'Hai, Alex!',
-          isMe: false,
-          time: '01.00',
-        ),
-        const ChatMessage(
-          text: 'Halo, Shawn!',
-          isMe: true,
-          time: '01.01',
-        ),
-        const ChatMessage(
-          text: 'How are you?',
-          isMe: false,
-          time: '01.02',
-        ),
-      ];
+      _messages = [];
     }
   }
 

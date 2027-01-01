@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/config/koneksi.php';
 require_once __DIR__ . '/config/helpers.php';
+require_once __DIR__ . '/config/fcm_helper.php';
 
 $tables = ['users', 'posts', 'comments', 'likes', 'reports', 'stories'];
 $counts = [];
@@ -22,6 +23,7 @@ foreach ($tables as $table) {
 respond(true, 'Qcumber REST API (mysqli) berjalan normal.', [
     'service' => 'qcumber-api',
     'database' => $db_name,
+    'fcm_ready' => qcumber_fcm_find_service_account() !== null,
     'counts' => $counts,
     'endpoints' => [
         'POST   /auth_sync.php'        => 'Simpan / perbarui user Firebase & fcm_token',
