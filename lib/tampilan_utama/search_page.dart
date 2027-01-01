@@ -40,15 +40,108 @@ class _SearchPageState extends State<SearchPage> {
   final Set<String> _pendingFollowUids = {};
   String? _firestoreWarning;
 
+  static final Map<String, List<Map<String, dynamic>>> _sessionHistoryCache =
+      {};
+  List<Map<String, dynamic>> _searchHistory = [];
+
   StreamSubscription<List<AppUserProfile>>? _usersSub;
   StreamSubscription<Set<String>>? _followingSub;
+
+  String? get _safeMyUid {
+    try {
+      return SocialService.instance.currentUid;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
+    _loadSearchHistory();
     _subscribeFirestore();
     _loadApiUsers();
+  }
+
+  Future<void> _loadSearchHistory() async {
+    final uid = _safeMyUid;
+    final cacheKey = (uid != null && uid.isNotEmpty) ? uid : '_guest';
+    final cached = _sessionHistoryCache[cacheKey];
+    if (cached != null) {
+      _searchHistory = List<Map<String, dynamic>>.from(cached);
+    }
+    if (uid == null || uid.isEmpty) return;
+
+    final remote = await SocialService.instance.fetchSearchHistory(uid);
+    if (!mounted) return;
+    if (remote.isNotEmpty || _searchHistory.isEmpty) {
+      setState(() {
+        _searchHistory = remote;
+        _sessionHistoryCache[cacheKey] =
+            List<Map<String, dynamic>>.from(remote);
+      });
+    }
+  }
+
+  String _historyEntryKey(Map<String, dynamic> entry) {
+    final uid = (entry['uid'] ?? '').toString().trim();
+    if (uid.isNotEmpty) return 'uid:$uid';
+    final handle = (entry['handle'] ?? '').toString().trim().toLowerCase();
+    final name = (entry['username'] ?? '').toString().trim().toLowerCase();
+    return 'name:$handle|$name';
+  }
+
+  Map<String, dynamic> _toCompactHistoryEntry(Map<String, dynamic> creator) {
+    final avatar = (creator['avatarUrl'] ?? '').toString();
+    return <String, dynamic>{
+      'uid': (creator['uid'] ?? '').toString(),
+      'username': (creator['username'] ?? 'Pengguna').toString(),
+      'handle': (creator['handle'] ?? '').toString(),
+      'subtitle': (creator['subtitle'] ?? '').toString(),
+      'email': (creator['email'] ?? '').toString(),
+      'followers': (creator['followers'] ?? '0').toString(),
+      'isRealUser': creator['isRealUser'] == true,
+      'isVerified': creator['isVerified'] == true,
+      if (!avatar.startsWith('data:image/')) 'avatarUrl': avatar,
+    };
+  }
+
+  void _persistSearchHistory() {
+    final uid = _safeMyUid;
+    final cacheKey = (uid != null && uid.isNotEmpty) ? uid : '_guest';
+    _sessionHistoryCache[cacheKey] =
+        List<Map<String, dynamic>>.from(_searchHistory);
+    if (uid != null && uid.isNotEmpty) {
+      unawaited(SocialService.instance.saveSearchHistory(uid, _searchHistory));
+    }
+  }
+
+  void _recordSearchHistory(Map<String, dynamic> creator) {
+    final compact = _toCompactHistoryEntry(creator);
+    final key = _historyEntryKey(compact);
+    final updated = List<Map<String, dynamic>>.from(_searchHistory)
+      ..removeWhere((item) => _historyEntryKey(item) == key)
+      ..insert(0, compact);
+    if (updated.length > 15) {
+      updated.removeRange(15, updated.length);
+    }
+    setState(() => _searchHistory = updated);
+    _persistSearchHistory();
+  }
+
+  void _removeSearchHistoryItem(Map<String, dynamic> entry) {
+    final key = _historyEntryKey(entry);
+    setState(() {
+      _searchHistory = List<Map<String, dynamic>>.from(_searchHistory)
+        ..removeWhere((item) => _historyEntryKey(item) == key);
+    });
+    _persistSearchHistory();
+  }
+
+  void _clearAllSearchHistory() {
+    setState(() => _searchHistory = []);
+    _persistSearchHistory();
   }
 
   Future<void> _loadApiUsers() async {
@@ -131,10 +224,7 @@ class _SearchPageState extends State<SearchPage> {
     setState(() {});
   }
 
-  List<Map<String, dynamic>> _buildVisibleResults() {
-    final query = _searchController.text.trim().toLowerCase();
-    final myUid = SocialService.instance.currentUid;
-
+  Map<String, AppUserProfile> _buildMergedUserMap() {
     final mergedByUid = <String, AppUserProfile>{};
     for (final u in _apiUsers) {
       mergedByUid[u.uid] = u;
@@ -142,6 +232,13 @@ class _SearchPageState extends State<SearchPage> {
     for (final u in _realUsers) {
       mergedByUid[u.uid] = u;
     }
+    return mergedByUid;
+  }
+
+  List<Map<String, dynamic>> _buildVisibleResults() {
+    final query = _searchController.text.trim().toLowerCase();
+    final myUid = _safeMyUid;
+    final mergedByUid = _buildMergedUserMap();
 
     final mergedList = mergedByUid.values.toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -152,7 +249,7 @@ class _SearchPageState extends State<SearchPage> {
         .toList();
 
     if (query.isEmpty) {
-      // Jangan tampilkan daftar nama sebelum pengguna mengetik kata kunci pencarian
+      // Jangan tampilkan daftar semua pengguna sebelum pengguna mengetik kata kunci
       return const [];
     }
 
@@ -170,8 +267,22 @@ class _SearchPageState extends State<SearchPage> {
     return realMapped.where(matches).toList();
   }
 
+  List<Map<String, dynamic>> _resolveHistoryEntries() {
+    if (_searchHistory.isEmpty) return const [];
+    final mergedByUid = _buildMergedUserMap();
+    return _searchHistory.map((item) {
+      final uid = (item['uid'] ?? '').toString().trim();
+      final live = uid.isNotEmpty ? mergedByUid[uid] : null;
+      if (live != null) {
+        return live.toCreatorMap(isFollowing: _followingIds.contains(uid));
+      }
+      return item;
+    }).toList();
+  }
+
   void _openProfile(Map<String, dynamic> creator) {
-    final myUid = SocialService.instance.currentUid;
+    _recordSearchHistory(creator);
+    final myUid = _safeMyUid;
     final targetUid = (creator['uid'] ?? '').toString();
     final isReal = creator['isRealUser'] == true;
 
@@ -194,6 +305,9 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Future<void> _handleToggleFollow(Map<String, dynamic> creator) async {
+    if (_searchController.text.trim().isNotEmpty) {
+      _recordSearchHistory(creator);
+    }
     final isReal = creator['isRealUser'] == true;
     final name = (creator['username'] ?? 'Pengguna').toString();
 
@@ -239,7 +353,8 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void _openChatWith(Map<String, dynamic> creator) {
-    final myUid = SocialService.instance.currentUid;
+    _recordSearchHistory(creator);
+    final myUid = _safeMyUid;
     final targetUid = (creator['uid'] ?? '').toString();
     final isReal = creator['isRealUser'] == true &&
         myUid != null &&
@@ -282,6 +397,8 @@ class _SearchPageState extends State<SearchPage> {
         final primaryText = ThemeController.instance.primaryTextColor;
         final query = _searchController.text.trim();
         final results = _buildVisibleResults();
+        final historyEntries =
+            query.isEmpty ? _resolveHistoryEntries() : const <Map<String, dynamic>>[];
 
         return Container(
       width: double.infinity,
@@ -405,74 +522,138 @@ class _SearchPageState extends State<SearchPage> {
                 ),
               ),
 
-            if (query.isEmpty && results.isNotEmpty)
+            if (query.isEmpty && historyEntries.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Text(
-                  'Teman di Qcumber',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? QcumberColors.limeGreen
-                        : QcumberColors.sageText,
-                  ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Riwayat Pencarian',
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? QcumberColors.limeGreen
+                            : QcumberColors.sageText,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: _clearAllSearchHistory,
+                      child: Text(
+                        'Hapus semua',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? QcumberColors.limeGreen
+                              : QcumberColors.primaryGreen,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
-            // 3. Daftar Hasil Pencarian / Teman Terdaftar
+            // 3. Riwayat Pencarian (saat kosong) / Daftar Hasil Pencarian (saat mengetik)
             Expanded(
               child: RefreshIndicator(
                 color: QcumberColors.primaryGreen,
                 onRefresh: _refreshAllUsers,
-                child: results.isEmpty
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        padding: const EdgeInsets.fromLTRB(20, 48, 20, 110),
-                        children: [
-                          Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  query.isEmpty
-                                      ? Icons.person_search_rounded
-                                      : Icons.search_off_rounded,
-                                  size: 48,
-                                  color: ThemeController.instance.secondaryTextColor
-                                      .withValues(alpha: 0.7),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  query.isEmpty
-                                      ? 'Cari teman berdasarkan nama,\n@username, atau email'
-                                      : 'Akun "$query" tidak ditemukan',
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color:
-                                        ThemeController.instance.secondaryTextColor,
-                                  ),
-                                ),
-                              ],
+                child: query.isEmpty
+                    ? (historyEntries.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
                             ),
-                          ),
-                        ],
-                      )
-                    : ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
-                        itemCount: results.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 16),
-                        itemBuilder: (context, index) {
-                          return _buildCreatorItem(results[index], isDark);
-                        },
-                      ),
+                            padding: const EdgeInsets.fromLTRB(20, 48, 20, 110),
+                            children: [
+                              Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.person_search_rounded,
+                                      size: 48,
+                                      color: ThemeController
+                                          .instance.secondaryTextColor
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'Cari teman berdasarkan nama,\n@username, atau email',
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        color: ThemeController
+                                            .instance.secondaryTextColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+                            itemCount: historyEntries.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(height: 14),
+                            itemBuilder: (context, index) {
+                              return _buildHistoryItem(
+                                historyEntries[index],
+                                isDark,
+                              );
+                            },
+                          ))
+                    : (results.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            padding: const EdgeInsets.fromLTRB(20, 48, 20, 110),
+                            children: [
+                              Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.search_off_rounded,
+                                      size: 48,
+                                      color: ThemeController
+                                          .instance.secondaryTextColor
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'Akun "$query" tidak ditemukan',
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        color: ThemeController
+                                            .instance.secondaryTextColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+                            itemCount: results.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(height: 16),
+                            itemBuilder: (context, index) {
+                              return _buildCreatorItem(results[index], isDark);
+                            },
+                          )),
               ),
             ),
           ],
@@ -480,6 +661,76 @@ class _SearchPageState extends State<SearchPage> {
       ),
     );
       },
+    );
+  }
+
+  Widget _buildHistoryItem(Map<String, dynamic> entry, bool isDark) {
+    final nameColor = ThemeController.instance.primaryTextColor;
+    final subColor = ThemeController.instance.secondaryTextColor;
+    final name = (entry['username'] ?? 'Pengguna').toString();
+    final handle = (entry['handle'] ?? '').toString().trim();
+    final subtitle = (entry['subtitle'] ?? '').toString().trim();
+    final subText = handle.isNotEmpty ? handle : subtitle;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: GestureDetector(
+            onTap: () => _openProfile(entry),
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              children: [
+                UserAvatarImage(
+                  imageUrl: (entry['avatarUrl'] ?? '').toString(),
+                  size: 50,
+                  backgroundColor: isDark
+                      ? const Color(0xFF394631)
+                      : const Color(0xFFE2E8F0),
+                  iconColor: nameColor,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: nameColor,
+                        ),
+                      ),
+                      if (subText.isNotEmpty)
+                        Text(
+                          subText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.poppins(
+                            fontSize: 12.5,
+                            color: subColor,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Hapus dari riwayat',
+          onPressed: () => _removeSearchHistoryItem(entry),
+          icon: Icon(
+            Icons.close_rounded,
+            size: 20,
+            color: subColor,
+          ),
+        ),
+      ],
     );
   }
 

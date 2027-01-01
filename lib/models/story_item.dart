@@ -112,19 +112,25 @@ class StoryRepository {
   }
 
   static String _safeCurrentName() {
+    final apiName = ApiService.currentUserName.trim();
+    if (apiName.isNotEmpty && apiName != 'Pengguna Qcumber') {
+      return apiName;
+    }
     try {
       final name = AuthService.instance.currentUser?.displayName?.trim() ?? '';
       if (name.isNotEmpty) return name;
     } catch (_) {}
-    return ApiService.currentUserName;
+    return apiName;
   }
 
   static String _safeCurrentAvatar() {
+    final apiAvatar = ApiService.currentUserPhotoUrl.trim();
+    if (apiAvatar.isNotEmpty) return apiAvatar;
     try {
       final url = AuthService.instance.currentUser?.photoURL?.trim() ?? '';
       if (url.isNotEmpty) return url;
     } catch (_) {}
-    return ApiService.currentUserPhotoUrl;
+    return '';
   }
 
   static void _pruneExpiredSlides(List<StoryItem> list, DateTime now) {
@@ -211,15 +217,16 @@ class StoryRepository {
           (currentUid.isNotEmpty && raw.id == currentUid);
       var item = raw.copyWith(isMyStory: isMine);
       if (isMine) {
-        final resolvedName =
-            (item.username.trim().isEmpty || item.username == 'Cerita Anda') &&
-                    currentName.isNotEmpty
+        final hasFreshName =
+            currentName.isNotEmpty && currentName != 'Pengguna Qcumber';
+        final resolvedName = hasFreshName
+            ? currentName
+            : ((item.username.trim().isEmpty || item.username == 'Cerita Anda')
                 ? currentName
-                : item.username;
-        final resolvedAvatar =
-            (item.userAvatarUrl == null || item.userAvatarUrl!.trim().isEmpty)
-                ? currentAvatar
-                : item.userAvatarUrl;
+                : item.username);
+        final resolvedAvatar = currentAvatar.isNotEmpty
+            ? currentAvatar
+            : (item.userAvatarUrl ?? '');
         item = item.copyWith(
           username: resolvedName,
           userAvatarUrl: resolvedAvatar,
@@ -452,6 +459,37 @@ class StoryRepository {
     removeFromList(_firestoreStories);
     removeFromList(_localStories);
     removeFromList(_apiStories);
+    _emitMergedStories();
+  }
+
+  /// Memperbarui nama & foto profil pemilik pada seluruh story aktif di memori.
+  static void updateAuthorInfo({
+    String? ownerUid,
+    String? oldName,
+    required String newName,
+    String? newAvatarUrl,
+  }) {
+    void updateList(List<StoryItem> list) {
+      for (var i = 0; i < list.length; i++) {
+        final item = list[i];
+        final matchesUid =
+            ownerUid != null && ownerUid.isNotEmpty && item.id == ownerUid;
+        final matchesOldName =
+            oldName != null && oldName.isNotEmpty && item.username == oldName;
+        if (item.isMyStory || matchesUid || matchesOldName) {
+          list[i] = item.copyWith(
+            username: newName,
+            userAvatarUrl: (newAvatarUrl != null && newAvatarUrl.isNotEmpty)
+                ? newAvatarUrl
+                : item.userAvatarUrl,
+          );
+        }
+      }
+    }
+
+    updateList(_firestoreStories);
+    updateList(_localStories);
+    updateList(_apiStories);
     _emitMergedStories();
   }
 

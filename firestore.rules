@@ -134,7 +134,7 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
         && request.resource.data.ownerUid == request.auth.uid;
-      allow delete: if isSignedIn()
+      allow update, delete: if isSignedIn()
         && resource.data.ownerUid == request.auth.uid;
     }
 

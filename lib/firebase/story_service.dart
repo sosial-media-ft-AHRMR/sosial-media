@@ -106,14 +106,17 @@ class StoryService {
     }
 
     final shareableImage = await PostService.prepareShareableImage(imagePath);
+    final apiName = ApiService.currentUserName.trim();
     var authorName =
-        (user.displayName != null && user.displayName!.trim().isNotEmpty)
-            ? user.displayName!.trim()
-            : ApiService.currentUserName;
-    var authorAvatar =
-        (user.photoURL != null && user.photoURL!.trim().isNotEmpty)
-            ? user.photoURL!.trim()
-            : ApiService.currentUserPhotoUrl;
+        (apiName.isNotEmpty && apiName != 'Pengguna Qcumber')
+            ? apiName
+            : ((user.displayName != null && user.displayName!.trim().isNotEmpty)
+                ? user.displayName!.trim()
+                : apiName);
+    final apiAvatar = ApiService.currentUserPhotoUrl.trim();
+    var authorAvatar = apiAvatar.isNotEmpty
+        ? apiAvatar
+        : (user.photoURL ?? '').trim();
 
     if (authorAvatar.isEmpty || authorName.isEmpty) {
       try {

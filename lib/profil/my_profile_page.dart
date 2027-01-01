@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
+import '../models/story_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../pembuatan_feed/post_detail_page.dart';
 import '../services/api_service.dart';
@@ -104,6 +105,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   }
 
   void _applyProfileData(Map<String, dynamic> profile) {
+    final prevName = _name;
     setState(() {
       if (profile['name'] != null && profile['name'].toString().isNotEmpty) {
         _name = profile['name'];
@@ -131,6 +133,34 @@ class _MyProfilePageState extends State<MyProfilePage> {
       }
       _initializePosts();
     });
+
+    final user = AuthService.instance.currentUser;
+    ApiService.currentUserName = _name;
+    ApiService.currentUsername = _handle;
+    if (_avatarUrl.isNotEmpty) {
+      ApiService.currentUserPhotoUrl = _avatarUrl;
+    }
+    PostRepository.updateAuthorInfo(
+      ownerUid: user?.uid,
+      oldName: prevName,
+      newName: _name,
+      newAvatarUrl: _avatarUrl,
+    );
+    StoryRepository.updateAuthorInfo(
+      ownerUid: user?.uid,
+      oldName: prevName,
+      newName: _name,
+      newAvatarUrl: _avatarUrl,
+    );
+    if (user != null && (_name.isNotEmpty || _avatarUrl.isNotEmpty)) {
+      unawaited(
+        AuthService.instance.syncAuthorContentInFirestore(
+          uid: user.uid,
+          name: _name,
+          photoUrl: _avatarUrl,
+        ),
+      );
+    }
   }
 
   void _initializePosts() {
@@ -178,8 +208,15 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
       final user = AuthService.instance.currentUser;
       ApiService.currentUserName = _name;
+      ApiService.currentUsername = _handle;
       ApiService.currentUserPhotoUrl = _avatarUrl;
       PostRepository.updateAuthorInfo(
+        ownerUid: user?.uid,
+        oldName: oldName,
+        newName: _name,
+        newAvatarUrl: _avatarUrl,
+      );
+      StoryRepository.updateAuthorInfo(
         ownerUid: user?.uid,
         oldName: oldName,
         newName: _name,

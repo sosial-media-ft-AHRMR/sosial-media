@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -239,6 +241,7 @@ class AuthService {
     }
 
     if (name != null && name.trim().isNotEmpty) {
+      ApiService.currentUserName = name.trim();
       try {
         final user = _auth.currentUser;
         if (user != null && user.uid == uid) {
@@ -246,6 +249,71 @@ class AuthService {
         }
       } catch (_) {}
     }
+    if (username != null && username.trim().isNotEmpty) {
+      ApiService.currentUsername = username.trim();
+    }
+    if (photoUrl != null && photoUrl.trim().isNotEmpty) {
+      ApiService.currentUserPhotoUrl = photoUrl.trim();
+    }
+
+    unawaited(
+      syncAuthorContentInFirestore(
+        uid: uid,
+        name: name?.trim(),
+        photoUrl: photoUrl?.trim(),
+      ),
+    );
+  }
+
+  /// Menyinkronkan perubahan nama & foto profil ke seluruh postingan & story milik [uid] di Firestore.
+  Future<void> syncAuthorContentInFirestore({
+    required String uid,
+    String? name,
+    String? photoUrl,
+  }) async {
+    final trimmedUid = uid.trim();
+    final trimmedName = (name ?? '').trim();
+    final trimmedAvatar = (photoUrl ?? '').trim();
+    if (trimmedUid.isEmpty || (trimmedName.isEmpty && trimmedAvatar.isEmpty)) {
+      return;
+    }
+
+    Future<void> syncCollection(String collectionName) async {
+      try {
+        final snap = await _firestore
+            .collection(collectionName)
+            .where('ownerUid', isEqualTo: trimmedUid)
+            .get();
+        if (snap.docs.isEmpty) return;
+
+        final batch = _firestore.batch();
+        var hasChanges = false;
+        for (final doc in snap.docs) {
+          final d = doc.data();
+          final updates = <String, dynamic>{};
+          if (trimmedName.isNotEmpty &&
+              (d['username'] ?? '').toString().trim() != trimmedName) {
+            updates['username'] = trimmedName;
+          }
+          if (trimmedAvatar.isNotEmpty &&
+              (d['userAvatarUrl'] ?? '').toString().trim() != trimmedAvatar) {
+            updates['userAvatarUrl'] = trimmedAvatar;
+          }
+          if (updates.isNotEmpty) {
+            batch.update(doc.reference, updates);
+            hasChanges = true;
+          }
+        }
+        if (hasChanges) {
+          await batch.commit();
+        }
+      } catch (_) {}
+    }
+
+    await Future.wait([
+      syncCollection('posts'),
+      syncCollection('stories'),
+    ]);
   }
 
   /// Memulihkan state sesi lokal (`ApiService`) dari Firebase Auth & Firestore saat aplikasi dibuka kembali
@@ -284,11 +352,26 @@ class AuthService {
         final photoUrl = (data['photoUrl'] ?? '').toString().trim();
         final bio = (data['bio'] ?? '').toString().trim();
 
-        if (name.isNotEmpty) ApiService.currentUserName = name;
+        if (name.isNotEmpty) {
+          ApiService.currentUserName = name;
+          if ((user.displayName ?? '').trim() != name) {
+            unawaited(user.updateDisplayName(name).catchError((_) {}));
+          }
+        }
         if (username.isNotEmpty) ApiService.currentUsername = username;
         if (email.isNotEmpty) ApiService.currentUserEmail = email;
         if (photoUrl.isNotEmpty) ApiService.currentUserPhotoUrl = photoUrl;
         if (bio.isNotEmpty) ApiService.currentUserBio = bio;
+
+        if (name.isNotEmpty || photoUrl.isNotEmpty) {
+          unawaited(
+            syncAuthorContentInFirestore(
+              uid: user.uid,
+              name: name,
+              photoUrl: photoUrl,
+            ),
+          );
+        }
       }
     } catch (_) {}
   }

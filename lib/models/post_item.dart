@@ -269,11 +269,57 @@ class PostRepository {
   static List<PostItem> _firestorePosts = [];
   static List<PostItem> _apiPosts = [];
 
+  static String _safeCurrentUid() {
+    try {
+      final uid = AuthService.instance.currentUser?.uid ?? '';
+      if (uid.isNotEmpty) return uid;
+    } catch (_) {}
+    return ApiService.currentUserUid;
+  }
+
+  static String _safeCurrentName() {
+    final apiName = ApiService.currentUserName.trim();
+    if (apiName.isNotEmpty && apiName != 'Pengguna Qcumber') {
+      return apiName;
+    }
+    try {
+      final name = AuthService.instance.currentUser?.displayName?.trim() ?? '';
+      if (name.isNotEmpty) return name;
+    } catch (_) {}
+    return apiName;
+  }
+
+  static String _safeCurrentAvatar() {
+    final apiAvatar = ApiService.currentUserPhotoUrl.trim();
+    if (apiAvatar.isNotEmpty) return apiAvatar;
+    try {
+      final url = AuthService.instance.currentUser?.photoURL?.trim() ?? '';
+      if (url.isNotEmpty) return url;
+    } catch (_) {}
+    return '';
+  }
+
   static void _emitMergedPosts() {
-    postsNotifier.value = [
-      ..._firestorePosts,
-      ..._apiPosts,
-    ];
+    final currentUid = _safeCurrentUid();
+    final currentName = _safeCurrentName();
+    final currentAvatar = _safeCurrentAvatar();
+    final hasFreshName =
+        currentName.isNotEmpty && currentName != 'Pengguna Qcumber';
+
+    final merged = [..._firestorePosts, ..._apiPosts];
+    if (currentUid.isNotEmpty) {
+      for (final p in merged) {
+        if (p.ownerUid == currentUid) {
+          if (hasFreshName) {
+            p.username = currentName;
+          }
+          if (currentAvatar.isNotEmpty) {
+            p.userAvatarUrl = currentAvatar;
+          }
+        }
+      }
+    }
+    postsNotifier.value = merged;
   }
 
   static String _formatRelativeTime(DateTime dt) {
@@ -392,23 +438,28 @@ class PostRepository {
     required String newName,
     String? newAvatarUrl,
   }) {
-    final currentList = List<PostItem>.from(postsNotifier.value);
-    bool changed = false;
-    for (final p in currentList) {
-      final matchesUid =
-          ownerUid != null && ownerUid.isNotEmpty && p.ownerUid == ownerUid;
-      final matchesOldName =
-          oldName != null && oldName.isNotEmpty && p.username == oldName;
-      if (matchesUid || matchesOldName) {
-        p.username = newName;
-        if (newAvatarUrl != null && newAvatarUrl.isNotEmpty) {
-          p.userAvatarUrl = newAvatarUrl;
+    bool apply(List<PostItem> list) {
+      bool changed = false;
+      for (final p in list) {
+        final matchesUid =
+            ownerUid != null && ownerUid.isNotEmpty && p.ownerUid == ownerUid;
+        final matchesOldName =
+            oldName != null && oldName.isNotEmpty && p.username == oldName;
+        if (matchesUid || matchesOldName) {
+          p.username = newName;
+          if (newAvatarUrl != null && newAvatarUrl.isNotEmpty) {
+            p.userAvatarUrl = newAvatarUrl;
+          }
+          changed = true;
         }
-        changed = true;
       }
+      return changed;
     }
-    if (changed) {
-      postsNotifier.value = currentList;
+
+    final c1 = apply(_firestorePosts);
+    final c2 = apply(_apiPosts);
+    if (c1 || c2) {
+      _emitMergedPosts();
     }
   }
 

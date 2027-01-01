@@ -624,7 +624,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
                         for (final p in _userFirestorePosts) {
                           if (p.id.isNotEmpty && seenIds.add(p.id)) {
-                            posts.add(p);
+                            posts.add(
+                              _liveProfile != null
+                                  ? p.copyWith(
+                                      username: _liveProfile!.name,
+                                      userAvatarUrl:
+                                          _liveProfile!.photoUrl.isNotEmpty
+                                              ? _liveProfile!.photoUrl
+                                              : p.userAvatarUrl,
+                                    )
+                                  : p,
+                            );
                           }
                         }
 
@@ -636,7 +646,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                   username.trim().toLowerCase();
                           if ((matchesUid || matchesName) &&
                               seenIds.add(p.id)) {
-                            posts.add(p);
+                            posts.add(
+                              _liveProfile != null
+                                  ? p.copyWith(
+                                      username: _liveProfile!.name,
+                                      userAvatarUrl:
+                                          _liveProfile!.photoUrl.isNotEmpty
+                                              ? _liveProfile!.photoUrl
+                                              : p.userAvatarUrl,
+                                    )
+                                  : p,
+                            );
                           }
                         }
 

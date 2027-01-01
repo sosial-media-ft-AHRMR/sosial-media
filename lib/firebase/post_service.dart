@@ -161,14 +161,17 @@ class PostService {
     }
 
     final shareableImage = await prepareShareableImage(imagePath);
+    final apiName = ApiService.currentUserName.trim();
     final authorName =
-        (user.displayName != null && user.displayName!.trim().isNotEmpty)
-            ? user.displayName!.trim()
-            : ApiService.currentUserName;
-    final authorAvatar =
-        (user.photoURL != null && user.photoURL!.trim().isNotEmpty)
-            ? user.photoURL!.trim()
-            : ApiService.currentUserPhotoUrl;
+        (apiName.isNotEmpty && apiName != 'Pengguna Qcumber')
+            ? apiName
+            : ((user.displayName != null && user.displayName!.trim().isNotEmpty)
+                ? user.displayName!.trim()
+                : apiName);
+    final apiAvatar = ApiService.currentUserPhotoUrl.trim();
+    final authorAvatar = apiAvatar.isNotEmpty
+        ? apiAvatar
+        : (user.photoURL ?? '').trim();
 
     final docRef = _db.collection('posts').doc();
     await docRef.set({

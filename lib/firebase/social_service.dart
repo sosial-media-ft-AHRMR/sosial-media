@@ -560,4 +560,34 @@ class SocialService {
       debugPrint('[SocialService] Gagal kirim notif chat: $e');
     }
   }
+
+  /// Mengambil riwayat pencarian akun milik [uid] dari Firestore (`users/{uid}.searchHistory`).
+  Future<List<Map<String, dynamic>>> fetchSearchHistory(String uid) async {
+    if (uid.trim().isEmpty) return const [];
+    try {
+      final doc = await _db.collection('users').doc(uid.trim()).get();
+      final raw = doc.data()?['searchHistory'];
+      if (raw is! List) return const [];
+      return raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Menyimpan daftar riwayat pencarian akun milik [uid] ke Firestore (`users/{uid}.searchHistory`).
+  Future<void> saveSearchHistory(
+    String uid,
+    List<Map<String, dynamic>> history,
+  ) async {
+    if (uid.trim().isEmpty) return;
+    try {
+      await _db.collection('users').doc(uid.trim()).set({
+        'searchHistory': history,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {}
+  }
 }
