@@ -14,40 +14,61 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _fadeController;
-  late Animation<double> _fadeAnimation;
+  late AnimationController _animController;
+  late Animation<double> _logoFadeAnimation;
+  late Animation<double> _logoRiseCurve;
+  late Animation<double> _taglineFadeAnimation;
+  late Animation<double> _taglineRiseCurve;
+  Timer? _startTimer;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
 
-    // Animasi Fade-In logo dan teks
-    _fadeController = AnimationController(
+    // Animasi halus & jelas dari bawah ke atas (slow bottom-to-top) pada logo & slogan
+    _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 2000),
     );
 
-    _fadeAnimation = CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeIn,
+    _logoFadeAnimation = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.0, 0.72, curve: Curves.easeOut),
+    );
+    _logoRiseCurve = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.0, 0.80, curve: Curves.easeOutCubic),
     );
 
-    _fadeController.forward();
+    _taglineFadeAnimation = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.22, 0.92, curve: Curves.easeOut),
+    );
+    _taglineRiseCurve = CurvedAnimation(
+      parent: _animController,
+      curve: const Interval(0.22, 1.0, curve: Curves.easeOutCubic),
+    );
 
-    // Munculkan dialog izin notifikasi sistem HP saat aplikasi baru dibuka di splash screen
+    // Munculkan dialog izin notifikasi sistem HP & tunggu frame pertama selesai digambar
+    // agar animasi slow bottom-to-top tidak terlewati saat startup
     WidgetsBinding.instance.addPostFrameCallback((_) {
       NotificationService.instance.requestNotificationPermission();
-    });
-
-    // Otomatis lanjut ke Beranda (jika sudah login) atau Halaman Login setelah 2.2 detik
-    _timer = Timer(const Duration(milliseconds: 2200), () {
-      _proceedFromSplash();
+      if (!mounted) return;
+      _startTimer = Timer(const Duration(milliseconds: 180), () {
+        if (mounted) {
+          _animController.forward();
+        }
+      });
+      _timer = Timer(const Duration(milliseconds: 3000), () {
+        _proceedFromSplash();
+      });
     });
   }
 
   Future<void> _proceedFromSplash() async {
     if (!mounted) return;
+    _startTimer?.cancel();
     _timer?.cancel();
 
     final user = AuthService.instance.currentUser;
@@ -62,17 +83,34 @@ class _SplashScreenState extends State<SplashScreen>
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) => targetScreen,
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(opacity: animation, child: child);
+          final slide = Tween<Offset>(
+            begin: const Offset(0.0, 0.22),
+            end: Offset.zero,
+          ).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+          );
+          final fade = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOut,
+          );
+          return FadeTransition(
+            opacity: fade,
+            child: SlideTransition(
+              position: slide,
+              child: child,
+            ),
+          );
         },
-        transitionDuration: const Duration(milliseconds: 300),
+        transitionDuration: const Duration(milliseconds: 900),
       ),
     );
   }
 
   @override
   void dispose() {
+    _startTimer?.cancel();
     _timer?.cancel();
-    _fadeController.dispose();
+    _animController.dispose();
     super.dispose();
   }
 
@@ -98,56 +136,77 @@ class _SplashScreenState extends State<SplashScreen>
             ),
           ),
           child: SafeArea(
-            child: FadeTransition(
-              opacity: _fadeAnimation,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const SizedBox(height: 40),
-                  // Bagian Tengah: Logo & Nama Aplikasi
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset(
-                        'assets/images/logo.png',
-                        width: 200,
-                        height: 200,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.eco_rounded,
-                            size: 140,
-                            color: Color(0xFF165540),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Qcumber',
-                        style: TextStyle(
-                          fontSize: 42,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF165540),
-                          letterSpacing: -0.5,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const SizedBox(height: 40),
+                // Bagian Tengah: Logo & Nama Aplikasi (animasi naik pelan dari bawah ke atas)
+                AnimatedBuilder(
+                  animation: _animController,
+                  builder: (context, animatedChild) {
+                    return Transform.translate(
+                      offset: Offset(0, 140.0 * (1.0 - _logoRiseCurve.value)),
+                      child: animatedChild,
+                    );
+                  },
+                  child: FadeTransition(
+                    opacity: _logoFadeAnimation,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/images/logo.png',
+                          width: 200,
+                          height: 200,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(
+                              Icons.eco_rounded,
+                              size: 140,
+                              color: Color(0xFF165540),
+                            );
+                          },
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Qcumber',
+                          style: TextStyle(
+                            fontSize: 42,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF165540),
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  // Bagian Bawah: Slogan
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 36.0),
-                    child: Text(
-                      'A fresh slice of life',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w400,
-                        color: Color(0xFF1E4D3E),
-                        letterSpacing: 0.2,
+                ),
+                // Bagian Bawah: Slogan (animasi naik pelan menyusul)
+                AnimatedBuilder(
+                  animation: _animController,
+                  builder: (context, animatedChild) {
+                    return Transform.translate(
+                      offset: Offset(0, 180.0 * (1.0 - _taglineRiseCurve.value)),
+                      child: animatedChild,
+                    );
+                  },
+                  child: FadeTransition(
+                    opacity: _taglineFadeAnimation,
+                    child: const Padding(
+                      padding: EdgeInsets.only(bottom: 36.0),
+                      child: Text(
+                        'A fresh slice of life',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w400,
+                          color: Color(0xFF1E4D3E),
+                          letterSpacing: 0.2,
+                        ),
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

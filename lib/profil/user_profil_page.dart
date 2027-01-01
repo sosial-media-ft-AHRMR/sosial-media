@@ -215,7 +215,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final data = widget.creatorData ?? {};
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        final data = widget.creatorData ?? {};
     final String username =
         _liveProfile?.name ?? (data['username'] ?? 'Qcumber').toString();
     final String handle =
@@ -626,6 +629,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }

@@ -541,7 +541,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        return Scaffold(
       backgroundColor: ThemeController.instance.isDarkMode
           ? const Color(0xFF25281E)
           : Colors.white,
@@ -585,6 +588,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           ),
         ),
       ),
+    );
+      },
     );
   }
 

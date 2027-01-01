@@ -275,12 +275,15 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    final primaryText = ThemeController.instance.primaryTextColor;
-    final query = _searchController.text.trim();
-    final results = _buildVisibleResults();
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        final isDark = ThemeController.instance.isDarkMode;
+        final primaryText = ThemeController.instance.primaryTextColor;
+        final query = _searchController.text.trim();
+        final results = _buildVisibleResults();
 
-    return Container(
+        return Container(
       width: double.infinity,
       height: double.infinity,
       decoration: BoxDecoration(
@@ -475,6 +478,8 @@ class _SearchPageState extends State<SearchPage> {
           ],
         ),
       ),
+    );
+      },
     );
   }
 

@@ -247,8 +247,11 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeController.instance.isDarkMode;
-    return Scaffold(
+    return ListenableBuilder(
+      listenable: ThemeController.instance,
+      builder: (context, _) {
+        final isDark = ThemeController.instance.isDarkMode;
+        return Scaffold(
       body: Container(
         width: double.infinity,
         height: double.infinity,
@@ -355,7 +358,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: const Color(0xFFD8E8D1),
+                            color: isDark
+                                ? const Color(0xFF82A86C)
+                                : const Color(0xFFD8E8D1),
                             width: 4,
                           ),
                           boxShadow: [
@@ -370,11 +375,15 @@ class _MyProfilePageState extends State<MyProfilePage> {
                           child: _buildProfileImage(
                             _avatarUrl,
                             fallback: Container(
-                              color: const Color(0xFFDEEBCE),
-                              child: const Icon(
+                              color: isDark
+                                  ? const Color(0xFF232C1F)
+                                  : const Color(0xFFDEEBCE),
+                              child: Icon(
                                 Icons.person,
                                 size: 54,
-                                color: Color(0xFF165540),
+                                color: isDark
+                                    ? ThemeController.instance.primaryTextColor
+                                    : const Color(0xFF165540),
                               ),
                             ),
                           ),
@@ -619,6 +628,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
         ),
         ),
       ),
+        );
+      },
     );
   }
 }
