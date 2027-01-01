@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -31,7 +32,7 @@ class CommentItemData {
       avatarUrl: (json['user_photo_url'] ??
               json['photo_url'] ??
               json['user_avatar_url'] ??
-              'assets/feed/alexumber_avatar.jpg')
+              '')
           .toString(),
       commentText: (json['comment_text'] ?? '').toString(),
       createdAt: (json['created_at'] ?? 'Baru saja').toString(),
@@ -63,15 +64,40 @@ class ApiService {
     return {'X-API-Token': _envApiToken};
   }
 
+  /// Menyertakan header API token opsional serta Firebase ID Token (`X-Firebase-Auth`)
+  /// secara aman & non-blocking untuk verifikasi kepemilikan UID di backend PHP.
+  static Future<Map<String, String>> _mutationHeaders({
+    Map<String, String>? extra,
+  }) async {
+    final headers = <String, String>{
+      ..._authHeaders(),
+      ...?extra,
+    };
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final idToken = await user
+            .getIdToken()
+            .timeout(const Duration(seconds: 2), onTimeout: () => null);
+        if (idToken != null && idToken.isNotEmpty) {
+          headers['X-Firebase-Auth'] = idToken;
+        }
+      }
+    } catch (_) {
+      // Aman diabaikan bila Firebase belum terinisialisasi (mis. unit test)
+    }
+    return headers;
+  }
+
   static const Duration _timeout = Duration(seconds: 8);
 
   /// Menyimpan UID pengguna aktif saat ini setelah login/sync
-  static String currentUserUid = 'uid_alexumber';
-  static String currentUserName = 'Alexumber';
-  static String currentUsername = 'Alexumber';
-  static String currentUserEmail = 'alexumber@gmail.com';
-  static String currentUserBio = 'A fresh slice of life on Qcumber.';
-  static String currentUserPhotoUrl = 'assets/feed/alexumber_avatar.jpg';
+  static String currentUserUid = '';
+  static String currentUserName = 'Pengguna Qcumber';
+  static String currentUsername = '@pengguna';
+  static String currentUserEmail = '';
+  static String currentUserBio = '';
+  static String currentUserPhotoUrl = '';
 
   /// 1. Sinkronisasi data user saat Login / Register (auth_sync.php)
   static Future<bool> syncUser({
@@ -84,10 +110,11 @@ class ApiService {
     String fcmToken = '',
   }) async {
     try {
+      final headers = await _mutationHeaders();
       final response = await http
           .post(
             Uri.parse('$baseUrl/auth_sync.php'),
-            headers: _authHeaders(),
+            headers: headers,
             body: {
               'uid': uid,
               'name': name,
@@ -123,13 +150,13 @@ class ApiService {
   static Future<bool> syncUsersBatch(List<Map<String, dynamic>> users) async {
     if (users.isEmpty) return true;
     try {
+      final headers = await _mutationHeaders(
+        extra: {'Content-Type': 'application/json'},
+      );
       final response = await http
           .post(
             Uri.parse('$baseUrl/users_sync_batch.php'),
-            headers: {
-              ..._authHeaders(),
-              'Content-Type': 'application/json',
-            },
+            headers: headers,
             body: jsonEncode({'users': users}),
           )
           .timeout(_timeout);
@@ -208,10 +235,11 @@ class ApiService {
     String? userUid,
   }) async {
     try {
+      final headers = await _mutationHeaders();
       final response = await http
           .post(
             Uri.parse('$baseUrl/posts_create.php'),
-            headers: _authHeaders(),
+            headers: headers,
             body: {
               'user_uid': userUid ?? currentUserUid,
               'caption': caption,
@@ -240,10 +268,11 @@ class ApiService {
     String? userUid,
   }) async {
     try {
+      final headers = await _mutationHeaders();
       final response = await http
           .post(
             Uri.parse('$baseUrl/like_toggle.php'),
-            headers: _authHeaders(),
+            headers: headers,
             body: {
               'post_id': postId,
               'user_uid': userUid ?? currentUserUid,
@@ -303,10 +332,11 @@ class ApiService {
     String? userUid,
   }) async {
     try {
+      final headers = await _mutationHeaders();
       final response = await http
           .post(
             Uri.parse('$baseUrl/comments_create.php'),
-            headers: _authHeaders(),
+            headers: headers,
             body: {
               'post_id': postId,
               'user_uid': userUid ?? currentUserUid,
@@ -334,20 +364,26 @@ class ApiService {
     required String name,
     required String username,
     required String bio,
+    String? photoUrl,
     String? email,
     String? alamat,
     String? userUid,
   }) async {
     try {
+      final headers = await _mutationHeaders();
+      final cleanPhoto = (photoUrl ?? '').trim();
+      final canSendPhoto =
+          cleanPhoto.isNotEmpty && !cleanPhoto.startsWith('data:image/');
       final response = await http
           .post(
             Uri.parse('$baseUrl/user_update.php'),
-            headers: _authHeaders(),
+            headers: headers,
             body: {
               'uid': userUid ?? currentUserUid,
               'name': name,
               'username': username,
               'bio': bio,
+              if (canSendPhoto) 'photo_url': cleanPhoto,
             },
           )
           .timeout(_timeout);
@@ -375,10 +411,11 @@ class ApiService {
     String? userUid,
   }) async {
     try {
+      final headers = await _mutationHeaders();
       final response = await http
           .post(
             Uri.parse('$baseUrl/report_create.php'),
-            headers: _authHeaders(),
+            headers: headers,
             body: {
               'user_uid': userUid ?? currentUserUid,
               'category': category,
@@ -394,6 +431,83 @@ class ApiService {
       return false;
     } catch (e) {
       debugPrint('ApiService.submitReport fallback (server offline): $e');
+      return false;
+    }
+  }
+
+  /// 9. Memperbarui atau mengosongkan fcm_token pengguna di MySQL (user_update.php)
+  static Future<bool> updateFcmToken({
+    required String uid,
+    required String fcmToken,
+  }) async {
+    if (uid.trim().isEmpty) return false;
+    try {
+      final headers = await _mutationHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/user_update.php'),
+            headers: headers,
+            body: {
+              'uid': uid.trim(),
+              'fcm_token': fcmToken,
+            },
+          )
+          .timeout(const Duration(seconds: 5));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data is Map && data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.updateFcmToken fallback (server offline): $e');
+      return false;
+    }
+  }
+
+  /// 10. Mengirim push notification nyata via FCM HTTP v1 API di backend PHP (push_send.php)
+  /// Bersifat non-blocking dan aman bila server offline / Service Account JSON belum tersedia.
+  static Future<bool> sendPushNotification({
+    required String targetUid,
+    required String title,
+    required String body,
+    String type = 'fcm',
+    String? targetId,
+    String? actorUid,
+    String? chatId,
+    String? peerUid,
+    String? postId,
+  }) async {
+    if (targetUid.trim().isEmpty) return false;
+    try {
+      final payload = <String, dynamic>{
+        'target_uid': targetUid.trim(),
+        'title': title,
+        'body': body,
+        'type': type,
+        if (targetId != null && targetId.isNotEmpty) 'target_id': targetId,
+        if (actorUid != null && actorUid.isNotEmpty) 'actor_uid': actorUid,
+        if (chatId != null && chatId.isNotEmpty) 'chat_id': chatId,
+        if (peerUid != null && peerUid.isNotEmpty) 'peer_uid': peerUid,
+        if (postId != null && postId.isNotEmpty) 'post_id': postId,
+      };
+      final headers = await _mutationHeaders(
+        extra: {'Content-Type': 'application/json'},
+      );
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/push_send.php'),
+            headers: headers,
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 5));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data is Map && data['status'] == true;
+      }
+      return false;
+    } catch (e) {
+      debugPrint('ApiService.sendPushNotification fallback (server offline): $e');
       return false;
     }
   }

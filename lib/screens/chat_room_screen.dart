@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -1063,6 +1064,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   Widget _buildImageWidget(String path) {
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        return Image.memory(
+          base64Decode(b64),
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: 180,
+          errorBuilder: (context, error, stackTrace) => Container(
+            height: 150,
+            color: Colors.black12,
+            alignment: Alignment.center,
+            child: const Icon(Icons.broken_image, size: 40, color: Color(0xFF165540)),
+          ),
+        );
+      } catch (_) {}
+    }
     if (path.startsWith('assets/')) {
       return Image.asset(
         path,

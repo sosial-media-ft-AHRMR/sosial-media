@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:sosial_media/firebase/auth_service.dart';
 import 'package:sosial_media/firebase/notification_service.dart';
+import 'package:sosial_media/main_scaffold.dart';
 import 'package:sosial_media/screens/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -38,19 +40,27 @@ class _SplashScreenState extends State<SplashScreen>
       NotificationService.instance.requestNotificationPermission();
     });
 
-    // Otomatis pindah ke Halaman Login setelah 2.2 detik (sesuai prototipe Figma)
+    // Otomatis lanjut ke Beranda (jika sudah login) atau Halaman Login setelah 2.2 detik
     _timer = Timer(const Duration(milliseconds: 2200), () {
-      _goToLogin();
+      _proceedFromSplash();
     });
   }
 
-  void _goToLogin() {
+  Future<void> _proceedFromSplash() async {
     if (!mounted) return;
     _timer?.cancel();
+
+    final user = AuthService.instance.currentUser;
+    Widget targetScreen = const LoginScreen();
+    if (user != null) {
+      await AuthService.instance.restoreSessionProfile();
+      if (!mounted) return;
+      targetScreen = const MainScaffold();
+    }
+
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            const LoginScreen(),
+        pageBuilder: (context, animation, secondaryAnimation) => targetScreen,
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
@@ -71,7 +81,7 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _goToLogin, // Ketuk layar untuk langsung lanjut
+        onTap: _proceedFromSplash, // Ketuk layar untuk langsung lanjut
         child: Container(
           width: double.infinity,
           height: double.infinity,

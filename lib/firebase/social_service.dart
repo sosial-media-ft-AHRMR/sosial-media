@@ -14,6 +14,7 @@ class AppUserProfile {
   final String photoUrl;
   final String coverUrl;
   final String bio;
+  final String fcmToken;
   final int followersCount;
   final int followingCount;
   final DateTime? createdAt;
@@ -26,6 +27,7 @@ class AppUserProfile {
     this.photoUrl = '',
     this.coverUrl = '',
     this.bio = '',
+    this.fcmToken = '',
     this.followersCount = 0,
     this.followingCount = 0,
     this.createdAt,
@@ -66,6 +68,7 @@ class AppUserProfile {
       photoUrl: (map['photoUrl'] ?? map['photo_url'] ?? '').toString().trim(),
       coverUrl: (map['coverUrl'] ?? map['cover_url'] ?? '').toString().trim(),
       bio: (map['bio'] ?? 'Halo! Saya bergabung di Qcumber.').toString().trim(),
+      fcmToken: (map['fcmToken'] ?? map['fcm_token'] ?? '').toString().trim(),
       followersCount: parseInt(map['followersCount']),
       followingCount: parseInt(map['followingCount']),
       createdAt: parseDate(map['createdAt'] ?? map['created_at']),
@@ -80,6 +83,7 @@ class AppUserProfile {
       'email': email,
       if (photoUrl.isNotEmpty) 'photo_url': photoUrl,
       if (bio.isNotEmpty) 'bio': bio,
+      if (fcmToken.isNotEmpty) 'fcm_token': fcmToken,
       if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
     };
   }

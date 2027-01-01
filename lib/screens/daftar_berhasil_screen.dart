@@ -13,7 +13,7 @@ class DaftarBerhasilScreen extends StatelessWidget {
     final user = AuthService.instance.currentUser;
     final displayName = (user?.displayName != null && user!.displayName!.isNotEmpty)
         ? user.displayName!
-        : 'Alexumber';
+        : 'Pengguna Qcumber';
 
     final theme = ThemeController.instance;
     final isDark = theme.isDarkMode;

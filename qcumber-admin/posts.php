@@ -25,6 +25,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     } elseif (!$postId || $postId <= 0) {
         $_SESSION['flash_error'] = 'ID postingan tidak valid.';
     } else {
+        $deletedImageUrl = null;
+        $stmtGetImg = @mysqli_prepare($conn, 'SELECT image_url FROM posts WHERE id = ? LIMIT 1');
+        if ($stmtGetImg) {
+            mysqli_stmt_bind_param($stmtGetImg, 'i', $postId);
+            mysqli_stmt_execute($stmtGetImg);
+            $imgRow = mysqli_fetch_assoc(mysqli_stmt_get_result($stmtGetImg));
+            $deletedImageUrl = $imgRow['image_url'] ?? null;
+            mysqli_stmt_close($stmtGetImg);
+        }
+
         mysqli_begin_transaction($conn);
         $ok = true;
 
@@ -33,6 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
             mysqli_stmt_bind_param($stmtLikes, 'i', $postId);
             $ok = $ok && mysqli_stmt_execute($stmtLikes);
             mysqli_stmt_close($stmtLikes);
+        } else {
+            $ok = false;
         }
 
         $stmtComments = @mysqli_prepare($conn, 'DELETE FROM comments WHERE post_id = ?');
@@ -40,6 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
             mysqli_stmt_bind_param($stmtComments, 'i', $postId);
             $ok = $ok && mysqli_stmt_execute($stmtComments);
             mysqli_stmt_close($stmtComments);
+        } else {
+            $ok = false;
         }
 
         $stmtPost = @mysqli_prepare($conn, 'DELETE FROM posts WHERE id = ?');
@@ -55,6 +69,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
 
         if ($ok && $affected > 0) {
             mysqli_commit($conn);
+            if (is_string($deletedImageUrl) && str_starts_with($deletedImageUrl, 'uploads/') && !str_contains($deletedImageUrl, '..')) {
+                $uploadsRoot = realpath(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'qcumber-api' . DIRECTORY_SEPARATOR . 'uploads');
+                $candidate = realpath(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'qcumber-api' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $deletedImageUrl));
+                if ($uploadsRoot !== false && $candidate !== false) {
+                    $prefix = rtrim($uploadsRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+                    if (str_starts_with($candidate, $prefix) && is_file($candidate)) {
+                        @unlink($candidate);
+                    }
+                }
+            }
             $_SESSION['flash_success'] = 'Postingan #' . $postId . ' berhasil dihapus.';
         } else {
             mysqli_rollback($conn);

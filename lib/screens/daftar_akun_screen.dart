@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
 import 'package:sosial_media/screens/daftar_berhasil_screen.dart';
+import 'package:sosial_media/firebase/notification_service.dart';
 import 'package:sosial_media/services/api_service.dart';
 import 'package:sosial_media/services/auth_service.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
@@ -76,11 +77,14 @@ class _DaftarAkunScreenState extends State<DaftarAkunScreen> {
 
       final user = credential.user;
       if (user != null) {
+        final fcmToken =
+            await NotificationService.instance.getTokenSafe() ?? '';
         await ApiService.syncUser(
           uid: user.uid,
           name: nama,
           username: '@${nama.replaceAll(RegExp(r'\s+'), '').toLowerCase()}',
           email: email,
+          fcmToken: fcmToken,
         );
       }
 

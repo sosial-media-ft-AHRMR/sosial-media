@@ -232,85 +232,9 @@ class PostItem {
     );
   }
 
-  /// 5 Postingan mock dengan gambar asli lokal hasil ekspor Figma
+  /// Daftar postingan awal kosong (hanya menampilkan postingan asli dari Firestore/API)
   static List<PostItem> getMockPosts() {
-    return [
-      PostItem(
-        id: 'post_1',
-        username: 'thv',
-        location: 'Seoul, South Korea',
-        latitude: 37.5665,
-        longitude: 126.9780,
-        isVerified: true,
-        userAvatarUrl: 'assets/feed/avatar_thv.png',
-        postImageUrl: 'assets/feed/post_thv.png',
-        timeAgo: '24 jam yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 2540,
-        isSaved: false,
-      ),
-      PostItem(
-        id: 'post_2',
-        username: 'Shawn',
-        location: 'New York, Amerika Serikat',
-        latitude: 40.7128,
-        longitude: -74.0060,
-        isVerified: false,
-        userAvatarUrl: 'assets/feed/avatar_shawn.png',
-        postImageUrl: 'assets/feed/post_shawn.png',
-        timeAgo: '1 hari yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 915,
-        isSaved: true,
-      ),
-      PostItem(
-        id: 'post_3',
-        username: 'Your.Idol',
-        location: 'Bali, Indonesia',
-        latitude: -8.4095,
-        longitude: 115.1889,
-        isVerified: true,
-        userAvatarUrl: 'assets/feed/avatar_your_idol.png',
-        postImageUrl: 'assets/feed/post_bali.png',
-        timeAgo: '24 jam yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 4210,
-        isSaved: true,
-      ),
-      PostItem(
-        id: 'post_4',
-        username: 'Peter',
-        location: 'Pinewood, Inggris',
-        latitude: 51.5480,
-        longitude: -0.5335,
-        isVerified: true,
-        userAvatarUrl: 'assets/feed/avatar_peter.png',
-        postImageUrl: 'assets/feed/post_peter.png',
-        timeAgo: '30 menit yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 380,
-        isSaved: false,
-      ),
-      PostItem(
-        id: 'post_5',
-        username: 'Mr.Shadow',
-        location: 'Amsterdam, Belanda',
-        latitude: 52.3676,
-        longitude: 4.9041,
-        isVerified: false,
-        userAvatarUrl: 'assets/feed/avatar_mrshadow.png',
-        postImageUrl: 'assets/feed/post_amsterdam.png',
-        timeAgo: '5 hari yang lalu',
-        caption:
-            'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-        likeCount: 1650,
-        isSaved: false,
-      ),
-    ];
+    return const [];
   }
 }
 
@@ -318,17 +242,19 @@ class PostItem {
 /// Menghubungkan form Buat Postingan (CreatePostPage) dengan FeedPage
 class PostRepository {
   static final ValueNotifier<List<PostItem>> postsNotifier =
-      ValueNotifier<List<PostItem>>(PostItem.getMockPosts());
+      ValueNotifier<List<PostItem>>(const []);
 
   static StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
       _firestoreSub;
+  static StreamSubscription<dynamic>? _authSub;
+  static String? _boundAuthUid;
   static List<PostItem> _firestorePosts = [];
-  static List<PostItem> _apiOrMockPosts = PostItem.getMockPosts();
+  static List<PostItem> _apiPosts = [];
 
   static void _emitMergedPosts() {
     postsNotifier.value = [
       ..._firestorePosts,
-      ..._apiOrMockPosts,
+      ..._apiPosts,
     ];
   }
 
@@ -340,8 +266,15 @@ class PostRepository {
     return '${diff.inDays} hari yang lalu';
   }
 
-  /// Mulai mendengarkan postingan real-time dari Cloud Firestore
-  static void startFirestoreListener() {
+  /// Melepas listener Firestore & membersihkan cache postingan saat logout / ganti akun
+  static Future<void> resetFirestoreListener() async {
+    await _firestoreSub?.cancel();
+    _firestoreSub = null;
+    _firestorePosts = [];
+    _emitMergedPosts();
+  }
+
+  static void _subscribePostsStream() {
     if (_firestoreSub != null) return;
     try {
       _firestoreSub = PostService.instance.streamPosts().listen(
@@ -381,12 +314,30 @@ class PostRepository {
     } catch (_) {}
   }
 
-  /// Mengambil data postingan terbaru dari API MySQL (fallback ke mock Figma).
+  /// Mulai mendengarkan postingan real-time dari Cloud Firestore
+  static void startFirestoreListener() {
+    try {
+      if (_authSub == null) {
+        _boundAuthUid = AuthService.instance.currentUser?.uid;
+        _authSub = AuthService.instance.authStateChanges.listen((user) async {
+          final nextUid = user?.uid;
+          if (_boundAuthUid == nextUid) return;
+          _boundAuthUid = nextUid;
+          await resetFirestoreListener();
+          if (nextUid != null) {
+            _subscribePostsStream();
+          }
+        });
+      }
+    } catch (_) {}
+    _subscribePostsStream();
+  }
+
+  /// Mengambil data postingan terbaru dari API MySQL.
   static Future<void> loadFromApi() async {
     final rawPosts = await ApiService.fetchPosts();
-    if (rawPosts != null && rawPosts.isNotEmpty) {
-      _apiOrMockPosts =
-          rawPosts.map((json) => PostItem.fromJson(json)).toList();
+    if (rawPosts != null) {
+      _apiPosts = rawPosts.map((json) => PostItem.fromJson(json)).toList();
       _emitMergedPosts();
     }
   }

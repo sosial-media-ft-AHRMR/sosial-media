@@ -13,7 +13,6 @@ import '../tampilan_utama/feed_header.dart';
 import '../pembuatan_feed/post_detail_page.dart';
 import '../tampilan_utama/slice_story_bar.dart';
 import '../tampilan_utama/story_viewer_page.dart';
-import '../screens/mrshadow_story_screen.dart';
 
 /// Halaman Feed Utama Qcumber
 /// Header banner di bagian atas dibuat TETAP (FIXED) dan tidak ikut ter-scroll
@@ -121,22 +120,13 @@ class FeedPageState extends State<FeedPage> {
                           stories: stories,
                           onAddSlice: showAddSliceDialog,
                           onStoryTap: (story) {
-                            if (story.username.toLowerCase().contains('mrshadow') || story.id == 'slice_2') {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const MrShadowStoryScreen(),
-                                ),
-                              );
-                            } else {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      StoryViewerPage(story: story),
-                                ),
-                              );
-                            }
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    StoryViewerPage(story: story),
+                              ),
+                            );
                           },
                         );
                       },
@@ -145,10 +135,49 @@ class FeedPageState extends State<FeedPage> {
 
                   const SliverToBoxAdapter(child: SizedBox(height: 10)),
 
-                  // Daftar Postingan Feed dengan Aset Asli dan Notched Notch Tab (Otomatis terupdate saat posting baru)
+                  // Daftar Postingan Feed (hanya data asli Firestore/API, dengan empty state bersih)
                   ValueListenableBuilder<List<PostItem>>(
                     valueListenable: PostRepository.postsNotifier,
                     builder: (context, posts, child) {
+                      if (posts.isEmpty) {
+                        return SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(28, 72, 28, 120),
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.dynamic_feed_outlined,
+                                    size: 54,
+                                    color: ThemeController.instance.secondaryTextColor
+                                        .withValues(alpha: 0.7),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    'Belum ada postingan',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: ThemeController.instance.primaryTextColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Tarik ke bawah untuk menyegarkan atau ketuk tombol + untuk membagikan momen pertamamu.',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 13,
+                                      color: ThemeController.instance.secondaryTextColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+
                       return SliverList.builder(
                         itemCount: posts.length,
                         itemBuilder: (context, index) {

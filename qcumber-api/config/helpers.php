@@ -231,3 +231,259 @@ function handle_image_upload(string $fieldName, string $prefix = 'img'): ?array
         'path' => 'uploads/' . $safeName,
     ];
 }
+
+/**
+ * Mengecek apakah suatu kolom ada di tabel MySQL (dengan cache per request).
+ * Berguna agar fcm_token bersifat opsional aman bila skema DB belum dimigrasi.
+ */
+function has_table_column(?mysqli $conn, string $table, string $column): bool
+{
+    static $cache = [];
+    if (!$conn) {
+        return false;
+    }
+    $key = $table . '.' . $column;
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
+
+    $safeTable = preg_replace('/[^a-zA-Z0-9_]/', '', $table);
+    $safeCol = preg_replace('/[^a-zA-Z0-9_]/', '', $column);
+    if ($safeTable === '' || $safeCol === '') {
+        $cache[$key] = false;
+        return false;
+    }
+
+    $escapedCol = mysqli_real_escape_string($conn, $safeCol);
+    $res = @mysqli_query($conn, "SHOW COLUMNS FROM `$safeTable` LIKE '$escapedCol'");
+    $exists = $res instanceof mysqli_result && mysqli_num_rows($res) > 0;
+    if ($res instanceof mysqli_result) {
+        mysqli_free_result($res);
+    }
+    $cache[$key] = $exists;
+    return $exists;
+}
+
+/**
+ * Menyiapkan mysqli_stmt atau menghentikan request dengan JSON 500 yang aman (tanpa bocor detail SQL).
+ */
+function prepare_or_fail(mysqli $conn, string $sql, string $context): mysqli_stmt
+{
+    $stmt = @mysqli_prepare($conn, $sql);
+    if (!$stmt) {
+        server_error($context, mysqli_error($conn));
+    }
+    return $stmt;
+}
+
+function get_firebase_auth_token_header(): string
+{
+    $fbHeader = trim((string)($_SERVER['HTTP_X_FIREBASE_AUTH'] ?? ''));
+    if ($fbHeader !== '') {
+        return preg_replace('/^Bearer\s+/i', '', $fbHeader) ?? '';
+    }
+
+    // Jika API_TOKEN tidak dipakai, izinkan juga Bearer JWT standar pada Authorization header
+    $apiToken = getenv('API_TOKEN');
+    if ($apiToken === false || trim($apiToken) === '') {
+        $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+        if ($authHeader === '' && function_exists('getallheaders')) {
+            foreach (getallheaders() as $name => $val) {
+                if (strcasecmp($name, 'Authorization') === 0) {
+                    $authHeader = $val;
+                    break;
+                }
+            }
+        }
+        if (preg_match('/^Bearer\s+([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/', trim($authHeader), $m)) {
+            return $m[1];
+        }
+    }
+
+    return '';
+}
+
+function decode_base64url_json(string $part): ?array
+{
+    $remainder = strlen($part) % 4;
+    if ($remainder > 0) {
+        $part .= str_repeat('=', 4 - $remainder);
+    }
+    $decoded = base64_decode(strtr($part, '-_', '+/'), true);
+    if (!is_string($decoded)) {
+        return null;
+    }
+    $json = json_decode($decoded, true);
+    return is_array($json) ? $json : null;
+}
+
+function fetch_firebase_securetoken_certs(): array
+{
+    $cacheFile = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'qcumber_firebase_certs.json';
+    if (is_file($cacheFile)) {
+        $cached = json_decode((string)@file_get_contents($cacheFile), true);
+        if (is_array($cached) && !empty($cached['certs']) && ((int)($cached['expires_at'] ?? 0) > time())) {
+            return $cached['certs'];
+        }
+    }
+
+    $url = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+    $raw = null;
+    $maxAge = 3600;
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 5,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_HEADER => true,
+        ]);
+        $resp = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $headerSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        curl_close($ch);
+        if (is_string($resp) && $code >= 200 && $code < 300) {
+            $headersStr = substr($resp, 0, $headerSize);
+            $raw = substr($resp, $headerSize);
+            if (preg_match('/cache-control:[^\r\n]*max-age=(\d+)/i', $headersStr, $m)) {
+                $maxAge = max(300, (int)$m[1]);
+            }
+        }
+    } else {
+        $ctx = stream_context_create(['http' => ['timeout' => 5]]);
+        $resp = @file_get_contents($url, false, $ctx);
+        if (is_string($resp)) {
+            $raw = $resp;
+        }
+    }
+
+    $certs = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($certs) || empty($certs)) {
+        return [];
+    }
+
+    @file_put_contents($cacheFile, json_encode([
+        'certs' => $certs,
+        'expires_at' => time() + $maxAge,
+    ]));
+
+    return $certs;
+}
+
+/**
+ * Memverifikasi Firebase ID Token (RS256 JWT) tanpa dependensi eksternal.
+ * Mengembalikan UID (`sub`) jika valid, atau null jika tidak valid.
+ */
+function verify_firebase_id_token(string $idToken, string $projectId = 'qcumber-508fa'): ?string
+{
+    $segments = explode('.', trim($idToken));
+    if (count($segments) !== 3) {
+        return null;
+    }
+
+    [$headerB64, $payloadB64, $sigB64] = $segments;
+    $header = decode_base64url_json($headerB64);
+    $payload = decode_base64url_json($payloadB64);
+    if (!$header || !$payload) {
+        return null;
+    }
+
+    if (($header['alg'] ?? '') !== 'RS256' || empty($header['kid'])) {
+        return null;
+    }
+
+    $now = time();
+    $issExpected = 'https://securetoken.google.com/' . $projectId;
+    if (
+        ($payload['aud'] ?? '') !== $projectId ||
+        ($payload['iss'] ?? '') !== $issExpected ||
+        ((int)($payload['exp'] ?? 0) <= $now) ||
+        ((int)($payload['iat'] ?? 0) > $now + 300) ||
+        empty($payload['sub']) ||
+        !is_string($payload['sub'])
+    ) {
+        return null;
+    }
+
+    if (!function_exists('openssl_verify') || !function_exists('openssl_pkey_get_public')) {
+        return null;
+    }
+
+    $certs = fetch_firebase_securetoken_certs();
+    $kid = (string)$header['kid'];
+    if (empty($certs[$kid])) {
+        return null;
+    }
+
+    $remainder = strlen($sigB64) % 4;
+    if ($remainder > 0) {
+        $sigB64 .= str_repeat('=', 4 - $remainder);
+    }
+    $signature = base64_decode(strtr($sigB64, '-_', '+/'), true);
+    if (!is_string($signature)) {
+        return null;
+    }
+
+    $pubKey = @openssl_pkey_get_public($certs[$kid]);
+    if ($pubKey === false) {
+        return null;
+    }
+
+    $verified = openssl_verify($headerB64 . '.' . $payloadB64, $signature, $pubKey, OPENSSL_ALGO_SHA256);
+    if ($verified !== 1) {
+        return null;
+    }
+
+    return (string)$payload['sub'];
+}
+
+/**
+ * Validasi kepemilikan UID menggunakan Firebase ID Token bila header dikirim
+ * atau bila env REQUIRE_FIREBASE_AUTH=1 aktif.
+ */
+function require_uid_authorization(?string $claimedUid, bool $allowApiTokenBypass = false): ?string
+{
+    $projectId = trim((string)(getenv('QCUMBER_FIREBASE_PROJECT_ID') ?: 'qcumber-508fa'));
+    $rawToken = get_firebase_auth_token_header();
+
+    if ($rawToken !== '') {
+        $verifiedUid = verify_firebase_id_token($rawToken, $projectId);
+        if ($verifiedUid === null) {
+            respond(false, 'Firebase ID Token tidak valid atau telah kedaluwarsa.', null, 401);
+        }
+        if ($claimedUid !== null && $claimedUid !== '' && !hash_equals($verifiedUid, $claimedUid)) {
+            respond(false, 'Anda tidak berhak melakukan aksi atas nama UID pengguna lain.', null, 403);
+        }
+        return $verifiedUid;
+    }
+
+    $requireAuth = trim((string)(getenv('REQUIRE_FIREBASE_AUTH') ?: '0')) === '1';
+    if ($requireAuth) {
+        if ($allowApiTokenBypass) {
+            $apiToken = trim((string)(getenv('API_TOKEN') ?: ''));
+            $provided = get_provided_token();
+            if ($apiToken !== '' && $provided !== '' && hash_equals($apiToken, $provided)) {
+                return null;
+            }
+        }
+        respond(false, 'Autentikasi Firebase ID Token (X-Firebase-Auth) wajib disertakan.', null, 401);
+    }
+
+    return null;
+}
+
+/**
+ * Mengecek apakah request menyertakan ADMIN_TOKEN atau API_TOKEN yang valid.
+ */
+function has_valid_admin_or_api_token(): bool
+{
+    $adminTokenEnv = trim((string)(getenv('ADMIN_TOKEN') ?: ''));
+    $sharedTokenEnv = trim((string)(getenv('API_TOKEN') ?: ''));
+    $requiredToken = $adminTokenEnv !== '' ? $adminTokenEnv : $sharedTokenEnv;
+    if ($requiredToken === '') {
+        return false;
+    }
+    $provided = get_provided_token();
+    return $provided !== '' && hash_equals($requiredToken, $provided);
+}

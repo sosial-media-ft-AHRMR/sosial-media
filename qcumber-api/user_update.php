@@ -15,7 +15,9 @@ if ($uid === null) {
     respond(false, 'Field uid wajib diisi.', null, 400);
 }
 
-$checkStmt = mysqli_prepare($conn, 'SELECT uid, photo_url FROM users WHERE uid = ? LIMIT 1');
+require_uid_authorization($uid);
+
+$checkStmt = prepare_or_fail($conn, 'SELECT uid, photo_url FROM users WHERE uid = ? LIMIT 1', 'user_update check');
 mysqli_stmt_bind_param($checkStmt, 's', $uid);
 mysqli_stmt_execute($checkStmt);
 $existingUser = mysqli_fetch_assoc(mysqli_stmt_get_result($checkStmt));
@@ -53,7 +55,7 @@ if (array_key_exists('bio', $input)) {
     $params[] = nullable_string($input['bio']);
 }
 
-if (array_key_exists('fcm_token', $input)) {
+if (array_key_exists('fcm_token', $input) && has_table_column($conn, 'users', 'fcm_token')) {
     $fields[] = 'fcm_token = ?';
     $types .= 's';
     $params[] = nullable_string($input['fcm_token']);
@@ -81,6 +83,9 @@ if ($upload !== null) {
 }
 
 if (empty($fields)) {
+    if (array_key_exists('fcm_token', $input)) {
+        respond(true, 'Kolom fcm_token belum tersedia di tabel users; pembaruan dilewati.', $existingUser);
+    }
     respond(false, 'Tidak ada field profil yang diperbarui.', null, 400);
 }
 
@@ -106,10 +111,11 @@ if ($newPhotoPath !== null && $oldPhotoPath !== null && $oldPhotoPath !== $newPh
     delete_local_upload($oldPhotoPath);
 }
 
-$getStmt = mysqli_prepare(
+$getStmt = prepare_or_fail(
     $conn,
     'SELECT uid, name, username, email, photo_url, bio, created_at
-     FROM users WHERE uid = ? LIMIT 1'
+     FROM users WHERE uid = ? LIMIT 1',
+    'user_update get'
 );
 mysqli_stmt_bind_param($getStmt, 's', $uid);
 mysqli_stmt_execute($getStmt);

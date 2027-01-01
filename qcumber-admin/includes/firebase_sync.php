@@ -141,14 +141,24 @@ function sync_firebase_users_to_mysql(?mysqli $conn, bool $force = false): void
     $projectId = trim((string) (getenv('QCUMBER_FIREBASE_PROJECT_ID') ?: 'qcumber-508fa'));
     $baseUrl = 'https://firestore.googleapis.com/v1/projects/' . rawurlencode($projectId) . '/databases/(default)/documents/users';
 
+    $colRes = @mysqli_query($conn, "SHOW COLUMNS FROM `users` LIKE 'fcm_token'");
+    $hasFcmColumn = $colRes instanceof mysqli_result && mysqli_num_rows($colRes) > 0;
+    if ($colRes instanceof mysqli_result) {
+        mysqli_free_result($colRes);
+    }
+
     $existsStmt = @mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
     $insertStmt = @mysqli_prepare(
         $conn,
-        'INSERT INTO users (uid, name, username, email, photo_url, bio, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        $hasFcmColumn
+            ? 'INSERT INTO users (uid, name, username, email, photo_url, bio, fcm_token, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            : 'INSERT INTO users (uid, name, username, email, photo_url, bio, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
     );
     $updateStmt = @mysqli_prepare(
         $conn,
-        'UPDATE users SET email = ?, name = COALESCE(?, name), username = COALESCE(?, username), photo_url = COALESCE(?, photo_url), bio = COALESCE(?, bio) WHERE uid = ?'
+        $hasFcmColumn
+            ? 'UPDATE users SET email = ?, name = COALESCE(?, name), username = COALESCE(?, username), photo_url = COALESCE(?, photo_url), bio = COALESCE(?, bio), fcm_token = COALESCE(?, fcm_token) WHERE uid = ?'
+            : 'UPDATE users SET email = ?, name = COALESCE(?, name), username = COALESCE(?, username), photo_url = COALESCE(?, photo_url), bio = COALESCE(?, bio) WHERE uid = ?'
     );
     if (!$existsStmt || !$insertStmt || !$updateStmt) {
         return;
@@ -182,6 +192,7 @@ function sync_firebase_users_to_mysql(?mysqli $conn, bool $force = false): void
             $username = qcumber_firestore_field_string($fields, 'username') ?? '@' . preg_replace('/\s+/', '', strtolower($name));
             $photoUrl = qcumber_firestore_field_string($fields, 'photoUrl') ?? qcumber_firestore_field_string($fields, 'photo_url');
             $bio = qcumber_firestore_field_string($fields, 'bio');
+            $fcmToken = qcumber_firestore_field_string($fields, 'fcmToken') ?? qcumber_firestore_field_string($fields, 'fcm_token');
             $createdRaw = qcumber_firestore_field_string($fields, 'createdAt') ?? ($doc['createTime'] ?? null);
             $createdAt = ($createdRaw && strtotime((string) $createdRaw) !== false)
                 ? date('Y-m-d H:i:s', strtotime((string) $createdRaw))
@@ -193,10 +204,18 @@ function sync_firebase_users_to_mysql(?mysqli $conn, bool $force = false): void
             $exists = mysqli_stmt_num_rows($existsStmt) > 0;
 
             if ($exists) {
-                mysqli_stmt_bind_param($updateStmt, 'ssssss', $email, $name, $username, $photoUrl, $bio, $uid);
+                if ($hasFcmColumn) {
+                    mysqli_stmt_bind_param($updateStmt, 'sssssss', $email, $name, $username, $photoUrl, $bio, $fcmToken, $uid);
+                } else {
+                    mysqli_stmt_bind_param($updateStmt, 'ssssss', $email, $name, $username, $photoUrl, $bio, $uid);
+                }
                 @mysqli_stmt_execute($updateStmt);
             } else {
-                mysqli_stmt_bind_param($insertStmt, 'sssssss', $uid, $name, $username, $email, $photoUrl, $bio, $createdAt);
+                if ($hasFcmColumn) {
+                    mysqli_stmt_bind_param($insertStmt, 'ssssssss', $uid, $name, $username, $email, $photoUrl, $bio, $fcmToken, $createdAt);
+                } else {
+                    mysqli_stmt_bind_param($insertStmt, 'sssssss', $uid, $name, $username, $email, $photoUrl, $bio, $createdAt);
+                }
                 @mysqli_stmt_execute($insertStmt);
             }
         }

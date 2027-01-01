@@ -19,8 +19,8 @@ class SwitchAccountSheet extends StatelessWidget {
 
   const SwitchAccountSheet({
     super.key,
-    this.activeUsername = 'Alexumber',
-    this.activeAvatarUrl = 'assets/feed/alexumber_avatar.jpg',
+    this.activeUsername = 'Pengguna Qcumber',
+    this.activeAvatarUrl = '',
     this.onAddAccount,
     this.onSelectAccount,
   });
@@ -207,8 +207,8 @@ class SwitchAccountSheet extends StatelessWidget {
 /// Helper function untuk menampilkan SwitchAccountSheet
 Future<void> showSwitchAccountSheet(
   BuildContext context, {
-  String activeUsername = 'Alexumber',
-  String activeAvatarUrl = 'assets/feed/alexumber_avatar.jpg',
+  String activeUsername = 'Pengguna Qcumber',
+  String activeAvatarUrl = '',
   VoidCallback? onAddAccount,
   ValueChanged<String>? onSelectAccount,
 }) {

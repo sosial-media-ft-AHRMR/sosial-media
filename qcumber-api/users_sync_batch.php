@@ -16,35 +16,58 @@ if (!is_array($usersInput)) {
     respond(false, 'Field users (array) wajib diisi.', null, 400);
 }
 
-$existsStmt = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
-$updateStmt = mysqli_prepare(
-    $conn,
-    'UPDATE users SET
-       email = ?,
-       name = COALESCE(?, name),
-       username = COALESCE(?, username),
-       photo_url = COALESCE(?, photo_url),
-       bio = COALESCE(?, bio)
-     WHERE uid = ?'
-);
-$updateNoEmailStmt = mysqli_prepare(
-    $conn,
-    'UPDATE users SET
-       name = COALESCE(?, name),
-       username = COALESCE(?, username),
-       photo_url = COALESCE(?, photo_url),
-       bio = COALESCE(?, bio)
-     WHERE uid = ?'
-);
-$insertStmt = mysqli_prepare(
-    $conn,
-    'INSERT INTO users (uid, name, username, email, photo_url, bio, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)'
-);
+require_uid_authorization(null, true);
 
-if (!$existsStmt || !$updateStmt || !$updateNoEmailStmt || !$insertStmt) {
-    server_error('users_sync_batch prepare', mysqli_error($conn));
-}
+$hasFcmColumn = has_table_column($conn, 'users', 'fcm_token');
+
+$existsStmt = prepare_or_fail($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1', 'users_sync_batch exists');
+$updateStmt = prepare_or_fail(
+    $conn,
+    $hasFcmColumn
+        ? 'UPDATE users SET
+             email = ?,
+             name = COALESCE(?, name),
+             username = COALESCE(?, username),
+             photo_url = COALESCE(?, photo_url),
+             bio = COALESCE(?, bio),
+             fcm_token = COALESCE(?, fcm_token)
+           WHERE uid = ?'
+        : 'UPDATE users SET
+             email = ?,
+             name = COALESCE(?, name),
+             username = COALESCE(?, username),
+             photo_url = COALESCE(?, photo_url),
+             bio = COALESCE(?, bio)
+           WHERE uid = ?',
+    'users_sync_batch update'
+);
+$updateNoEmailStmt = prepare_or_fail(
+    $conn,
+    $hasFcmColumn
+        ? 'UPDATE users SET
+             name = COALESCE(?, name),
+             username = COALESCE(?, username),
+             photo_url = COALESCE(?, photo_url),
+             bio = COALESCE(?, bio),
+             fcm_token = COALESCE(?, fcm_token)
+           WHERE uid = ?'
+        : 'UPDATE users SET
+             name = COALESCE(?, name),
+             username = COALESCE(?, username),
+             photo_url = COALESCE(?, photo_url),
+             bio = COALESCE(?, bio)
+           WHERE uid = ?',
+    'users_sync_batch updateNoEmail'
+);
+$insertStmt = prepare_or_fail(
+    $conn,
+    $hasFcmColumn
+        ? 'INSERT INTO users (uid, name, username, email, photo_url, bio, fcm_token, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+        : 'INSERT INTO users (uid, name, username, email, photo_url, bio, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'users_sync_batch insert'
+);
 
 $synced = 0;
 $inserted = 0;
@@ -78,6 +101,7 @@ foreach ($usersInput as $item) {
         $photoUrl = null;
     }
     $bio = nullable_string($item['bio'] ?? null);
+    $fcmToken = nullable_string($item['fcm_token'] ?? ($item['fcmToken'] ?? null));
 
     $emailPrefix = explode('@', $email)[0];
     $insertUsername = $rawUsername !== null ? substr($rawUsername, 0, 50) : substr($emailPrefix, 0, 50);
@@ -100,27 +124,54 @@ foreach ($usersInput as $item) {
     $alreadyExists = mysqli_stmt_num_rows($existsStmt) > 0;
 
     if ($alreadyExists) {
-        mysqli_stmt_bind_param(
-            $updateStmt,
-            'ssssss',
-            $email,
-            $updateName,
-            $updateUsername,
-            $photoUrl,
-            $bio,
-            $uid
-        );
+        if ($hasFcmColumn) {
+            mysqli_stmt_bind_param(
+                $updateStmt,
+                'sssssss',
+                $email,
+                $updateName,
+                $updateUsername,
+                $photoUrl,
+                $bio,
+                $fcmToken,
+                $uid
+            );
+        } else {
+            mysqli_stmt_bind_param(
+                $updateStmt,
+                'ssssss',
+                $email,
+                $updateName,
+                $updateUsername,
+                $photoUrl,
+                $bio,
+                $uid
+            );
+        }
         if (!mysqli_stmt_execute($updateStmt)) {
             if (mysqli_stmt_errno($updateStmt) === 1062) {
-                mysqli_stmt_bind_param(
-                    $updateNoEmailStmt,
-                    'sssss',
-                    $updateName,
-                    $updateUsername,
-                    $photoUrl,
-                    $bio,
-                    $uid
-                );
+                if ($hasFcmColumn) {
+                    mysqli_stmt_bind_param(
+                        $updateNoEmailStmt,
+                        'ssssss',
+                        $updateName,
+                        $updateUsername,
+                        $photoUrl,
+                        $bio,
+                        $fcmToken,
+                        $uid
+                    );
+                } else {
+                    mysqli_stmt_bind_param(
+                        $updateNoEmailStmt,
+                        'sssss',
+                        $updateName,
+                        $updateUsername,
+                        $photoUrl,
+                        $bio,
+                        $uid
+                    );
+                }
                 if (mysqli_stmt_execute($updateNoEmailStmt)) {
                     $updated++;
                     $synced++;
@@ -135,32 +186,62 @@ foreach ($usersInput as $item) {
             $synced++;
         }
     } else {
-        mysqli_stmt_bind_param(
-            $insertStmt,
-            'sssssss',
-            $uid,
-            $insertName,
-            $insertUsername,
-            $email,
-            $photoUrl,
-            $bio,
-            $createdAtFormatted
-        );
+        if ($hasFcmColumn) {
+            mysqli_stmt_bind_param(
+                $insertStmt,
+                'ssssssss',
+                $uid,
+                $insertName,
+                $insertUsername,
+                $email,
+                $photoUrl,
+                $bio,
+                $fcmToken,
+                $createdAtFormatted
+            );
+        } else {
+            mysqli_stmt_bind_param(
+                $insertStmt,
+                'sssssss',
+                $uid,
+                $insertName,
+                $insertUsername,
+                $email,
+                $photoUrl,
+                $bio,
+                $createdAtFormatted
+            );
+        }
         if (!mysqli_stmt_execute($insertStmt)) {
             if (mysqli_stmt_errno($insertStmt) === 1062) {
                 // Jika email sudah terpakai akun lain, gunakan email unik berbasis UID
                 $fallbackEmail = substr(preg_replace('/[^a-zA-Z0-9._-]/', '_', $uid), 0, 95) . '@users.qcumber.app';
-                mysqli_stmt_bind_param(
-                    $insertStmt,
-                    'sssssss',
-                    $uid,
-                    $insertName,
-                    $insertUsername,
-                    $fallbackEmail,
-                    $photoUrl,
-                    $bio,
-                    $createdAtFormatted
-                );
+                if ($hasFcmColumn) {
+                    mysqli_stmt_bind_param(
+                        $insertStmt,
+                        'ssssssss',
+                        $uid,
+                        $insertName,
+                        $insertUsername,
+                        $fallbackEmail,
+                        $photoUrl,
+                        $bio,
+                        $fcmToken,
+                        $createdAtFormatted
+                    );
+                } else {
+                    mysqli_stmt_bind_param(
+                        $insertStmt,
+                        'sssssss',
+                        $uid,
+                        $insertName,
+                        $insertUsername,
+                        $fallbackEmail,
+                        $photoUrl,
+                        $bio,
+                        $createdAtFormatted
+                    );
+                }
                 if (mysqli_stmt_execute($insertStmt)) {
                     $inserted++;
                     $synced++;

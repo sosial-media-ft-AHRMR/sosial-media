@@ -33,11 +33,11 @@ class _PengaturanPageState extends State<PengaturanPage> {
         final displayName =
             (user?.displayName != null && user!.displayName!.isNotEmpty)
                 ? user.displayName!
-                : 'Alexumber';
+                : 'Pengguna Qcumber';
         final avatarUrl =
             (user?.photoURL != null && user!.photoURL!.isNotEmpty)
                 ? user.photoURL!
-                : 'assets/feed/alexumber_avatar.jpg';
+                : '';
 
         final Color headerColor = theme.primaryTextColor;
         final Color sectionHeaderColor =

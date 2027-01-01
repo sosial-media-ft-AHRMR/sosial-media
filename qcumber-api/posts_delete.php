@@ -20,7 +20,9 @@ if ($userUid === null) {
     respond(false, 'Field user_uid wajib diisi untuk memverifikasi pemilik postingan.', null, 400);
 }
 
-$checkStmt = mysqli_prepare($conn, 'SELECT id, user_uid, image_url FROM posts WHERE id = ? LIMIT 1');
+require_uid_authorization($userUid);
+
+$checkStmt = prepare_or_fail($conn, 'SELECT id, user_uid, image_url FROM posts WHERE id = ? LIMIT 1', 'posts_delete check');
 mysqli_stmt_bind_param($checkStmt, 'i', $postId);
 mysqli_stmt_execute($checkStmt);
 $post = mysqli_fetch_assoc(mysqli_stmt_get_result($checkStmt));
@@ -34,7 +36,7 @@ if (!hash_equals((string)$post['user_uid'], $userUid)) {
     respond(false, 'Anda tidak memiliki izin menghapus postingan ini.', null, 403);
 }
 
-$delStmt = mysqli_prepare($conn, 'DELETE FROM posts WHERE id = ? AND user_uid = ?');
+$delStmt = prepare_or_fail($conn, 'DELETE FROM posts WHERE id = ? AND user_uid = ?', 'posts_delete prepare');
 mysqli_stmt_bind_param($delStmt, 'is', $postId, $userUid);
 if (!mysqli_stmt_execute($delStmt)) {
     $err = mysqli_stmt_error($delStmt);

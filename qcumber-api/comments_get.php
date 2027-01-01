@@ -13,6 +13,9 @@ if ($postId <= 0) {
     respond(false, 'Parameter query post_id wajib diisi dengan angka valid.', null, 400);
 }
 
+$limit = isset($_GET['limit']) ? max(1, min(200, (int)$_GET['limit'])) : 100;
+$offset = isset($_GET['offset']) ? max(0, (int)$_GET['offset']) : 0;
+
 $sql = 'SELECT
           c.id,
           c.post_id,
@@ -25,15 +28,17 @@ $sql = 'SELECT
         FROM comments c
         INNER JOIN users u ON u.uid = c.user_uid
         WHERE c.post_id = ?
-        ORDER BY c.created_at ASC, c.id ASC';
+        ORDER BY c.created_at ASC, c.id ASC
+        LIMIT ? OFFSET ?';
 
-$stmt = mysqli_prepare($conn, $sql);
-if (!$stmt) {
-    respond(false, 'Gagal menyiapkan query komentar: ' . mysqli_error($conn), null, 500);
+$stmt = prepare_or_fail($conn, $sql, 'comments_get prepare');
+
+mysqli_stmt_bind_param($stmt, 'iii', $postId, $limit, $offset);
+if (!mysqli_stmt_execute($stmt)) {
+    $err = mysqli_stmt_error($stmt);
+    mysqli_stmt_close($stmt);
+    server_error('comments_get execute', $err, 'Gagal mengambil daftar komentar.');
 }
-
-mysqli_stmt_bind_param($stmt, 'i', $postId);
-mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 
 $comments = [];

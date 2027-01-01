@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../services/api_service.dart';
+import 'notification_service.dart';
 
 class AuthService {
   static final AuthService instance = AuthService._internal();
@@ -247,11 +248,123 @@ class AuthService {
     }
   }
 
+  /// Memulihkan state sesi lokal (`ApiService`) dari Firebase Auth & Firestore saat aplikasi dibuka kembali
+  Future<void> restoreSessionProfile() async {
+    final user = currentUser;
+    if (user == null) return;
+
+    final fallbackName =
+        (user.displayName != null && user.displayName!.trim().isNotEmpty)
+            ? user.displayName!.trim()
+            : ((user.email ?? '').contains('@')
+                ? user.email!.split('@').first
+                : 'Pengguna Qcumber');
+    final fallbackEmail = user.email ?? '';
+    final fallbackUsername = fallbackEmail.contains('@')
+        ? '@${fallbackEmail.split('@').first}'
+        : '@${fallbackName.replaceAll(RegExp(r'\s+'), '').toLowerCase()}';
+
+    ApiService.currentUserUid = user.uid;
+    ApiService.currentUserName = fallbackName;
+    ApiService.currentUsername = fallbackUsername;
+    ApiService.currentUserEmail = fallbackEmail;
+    ApiService.currentUserPhotoUrl = user.photoURL ?? '';
+
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get()
+          .timeout(const Duration(seconds: 2));
+      final data = doc.data();
+      if (data != null) {
+        final name = (data['name'] ?? '').toString().trim();
+        final username = (data['username'] ?? '').toString().trim();
+        final email = (data['email'] ?? '').toString().trim();
+        final photoUrl = (data['photoUrl'] ?? '').toString().trim();
+        final bio = (data['bio'] ?? '').toString().trim();
+
+        if (name.isNotEmpty) ApiService.currentUserName = name;
+        if (username.isNotEmpty) ApiService.currentUsername = username;
+        if (email.isNotEmpty) ApiService.currentUserEmail = email;
+        if (photoUrl.isNotEmpty) ApiService.currentUserPhotoUrl = photoUrl;
+        if (bio.isNotEmpty) ApiService.currentUserBio = bio;
+      }
+    } catch (_) {}
+  }
+
+  /// Mengubah kata sandi akun Email/Password dengan re-autentikasi terlebih dahulu
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Sesi login tidak ditemukan. Silakan masuk kembali.',
+      );
+    }
+
+    final hasPasswordProvider =
+        user.providerData.any((info) => info.providerId == 'password');
+    final email = user.email?.trim() ?? '';
+    if (!hasPasswordProvider || email.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'operation-not-allowed',
+        message:
+            'Akun ini masuk melalui penyedia eksternal (mis. Google) sehingga kata sandi tidak diubah di sini.',
+      );
+    }
+
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: oldPassword,
+    );
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
+  }
+
+  /// Memperbarui info kontak (nomor telepon di Firestore & verifikasi email baru via Firebase Auth)
+  Future<bool> updateContactInfo({
+    String? newEmail,
+    String? newPhone,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+
+    bool emailVerificationSent = false;
+    final trimmedEmail = newEmail?.trim() ?? '';
+    final trimmedPhone = newPhone?.trim() ?? '';
+
+    if (trimmedEmail.isNotEmpty && trimmedEmail != (user.email ?? '').trim()) {
+      await user.verifyBeforeUpdateEmail(trimmedEmail);
+      emailVerificationSent = true;
+    }
+
+    final updates = <String, dynamic>{
+      if (trimmedPhone.isNotEmpty) 'phone': trimmedPhone,
+      if (trimmedEmail.isNotEmpty) 'pendingEmail': trimmedEmail,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    if (updates.isNotEmpty) {
+      await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .set(updates, SetOptions(merge: true));
+    }
+
+    return emailVerificationSent;
+  }
+
   /// Keluar / Logout
   Future<void> signOut() async {
-    ApiService.currentUserUid = 'uid_alexumber';
+    final currentUid = currentUser?.uid;
+    await NotificationService.instance.clearTokenOnLogout(uid: currentUid);
+    ApiService.currentUserUid = '';
     ApiService.currentUserName = 'Pengguna Qcumber';
-    ApiService.currentUsername = 'Alexumber';
+    ApiService.currentUsername = '@pengguna';
     ApiService.currentUserEmail = '';
     ApiService.currentUserPhotoUrl = '';
     try {

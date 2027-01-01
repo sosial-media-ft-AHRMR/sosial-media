@@ -1,6 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/auth_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 
 /// Halaman Informasi Pribadi Qcumber
@@ -18,6 +20,39 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
 
   String _currentEmail = 'mber@email.com';
   String _currentPhone = '+62 822 2222 2222';
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFirebaseContactInfo();
+  }
+
+  Future<void> _loadFirebaseContactInfo() async {
+    final user = AuthService.instance.currentUser;
+    if (user == null) return;
+
+    setState(() {
+      if ((user.email ?? '').trim().isNotEmpty) {
+        _currentEmail = user.email!.trim();
+      }
+      if ((user.phoneNumber ?? '').trim().isNotEmpty) {
+        _currentPhone = user.phoneNumber!.trim();
+      } else {
+        _currentPhone = 'Belum diatur';
+      }
+    });
+
+    final profile = await AuthService.instance.getUserProfile(user.uid);
+    if (!mounted || profile == null) return;
+
+    final firestoreEmail = (profile['email'] ?? '').toString().trim();
+    final firestorePhone = (profile['phone'] ?? '').toString().trim();
+    setState(() {
+      if (firestoreEmail.isNotEmpty) _currentEmail = firestoreEmail;
+      if (firestorePhone.isNotEmpty) _currentPhone = firestorePhone;
+    });
+  }
 
   @override
   void dispose() {
@@ -26,7 +61,8 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
     super.dispose();
   }
 
-  void _saveContactInfo() {
+  Future<void> _saveContactInfo() async {
+    if (_isSaving) return;
     final newEmail = _emailController.text.trim();
     final newPhone = _phoneController.text.trim();
 
@@ -44,8 +80,65 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
       return;
     }
 
+    if (newEmail.isNotEmpty &&
+        (!newEmail.contains('@') || !newEmail.contains('.'))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Format email tidak valid.',
+            style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+          ),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final user = AuthService.instance.currentUser;
+    bool emailVerificationSent = false;
+    if (user != null) {
+      setState(() => _isSaving = true);
+      try {
+        emailVerificationSent = await AuthService.instance.updateContactInfo(
+          newEmail: newEmail.isNotEmpty ? newEmail : null,
+          newPhone: newPhone.isNotEmpty ? newPhone : null,
+        );
+      } on FirebaseAuthException catch (e) {
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        final msg = e.code == 'requires-recent-login'
+            ? 'Silakan keluar dan login ulang sebelum mengganti email.'
+            : (e.message ?? 'Gagal memperbarui info kontak.');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg, style: GoogleFonts.poppins(color: Colors.white)),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal memperbarui info kontak: $e',
+              style: GoogleFonts.poppins(color: Colors.white),
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+
+    if (!mounted) return;
     setState(() {
-      if (newEmail.isNotEmpty) {
+      if (newEmail.isNotEmpty && !emailVerificationSent) {
         _currentEmail = newEmail;
       }
       if (newPhone.isNotEmpty) {
@@ -60,7 +153,9 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Info kontak berhasil diperbarui!',
+          emailVerificationSent
+              ? 'Tautan verifikasi dikirim ke $newEmail & info kontak diperbarui!'
+              : 'Info kontak berhasil diperbarui!',
           style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
         ),
         backgroundColor: const Color(0xFF165540),
@@ -299,7 +394,7 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                         width: double.infinity,
                         height: 52,
                         child: ElevatedButton(
-                          onPressed: _saveContactInfo,
+                          onPressed: _isSaving ? null : _saveContactInfo,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isDark
                                 ? const Color(0xFF2B6F56)
@@ -310,14 +405,23 @@ class _InformasiPribadiPageState extends State<InformasiPribadiPage> {
                               borderRadius: BorderRadius.circular(26),
                             ),
                           ),
-                          child: Text(
-                            'Tambah Info Kontak',
-                            style: GoogleFonts.poppins(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
+                          child: _isSaving
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  'Tambah Info Kontak',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
                       ),
 

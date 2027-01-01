@@ -17,6 +17,8 @@ if ($userUid === null) {
     respond(false, 'Field user_uid wajib diisi.', null, 400);
 }
 
+require_uid_authorization($userUid);
+
 if (!is_safe_media_url($imageUrl)) {
     respond(false, 'Format image_url tidak valid.', null, 400);
 }
@@ -25,7 +27,7 @@ if ($caption !== null && mb_strlen($caption) > 500) {
     respond(false, 'Caption story maksimal 500 karakter.', null, 400);
 }
 
-$userCheck = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
+$userCheck = prepare_or_fail($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1', 'stories_create userCheck');
 mysqli_stmt_bind_param($userCheck, 's', $userUid);
 mysqli_stmt_execute($userCheck);
 mysqli_stmt_store_result($userCheck);
@@ -64,12 +66,13 @@ if (!mysqli_stmt_execute($stmt)) {
 $storyId = (int)mysqli_insert_id($conn);
 mysqli_stmt_close($stmt);
 
-$getStmt = mysqli_prepare(
+$getStmt = prepare_or_fail(
     $conn,
     'SELECT s.id, s.user_uid, u.username, u.photo_url AS user_photo_url, s.image_url, s.caption, s.created_at, s.expires_at
      FROM stories s
      INNER JOIN users u ON u.uid = s.user_uid
-     WHERE s.id = ? LIMIT 1'
+     WHERE s.id = ? LIMIT 1',
+    'stories_create get'
 );
 mysqli_stmt_bind_param($getStmt, 'i', $storyId);
 mysqli_stmt_execute($getStmt);

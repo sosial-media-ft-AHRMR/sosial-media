@@ -31,13 +31,13 @@ class EditProfilePage extends StatefulWidget {
 
   const EditProfilePage({
     super.key,
-    this.initialName = 'Alexumber',
-    this.initialUsername = '@acumber',
-    this.initialBio = 'hi',
-    this.initialEmail = 'alexumber@gmail.com',
-    this.initialAlamat = 'Jakarta, Indonesia',
-    this.avatarUrl = 'assets/feed/alexumber_avatar.jpg',
-    this.coverUrl = 'assets/feed/alexumber_cover.jpg',
+    this.initialName = 'Pengguna Qcumber',
+    this.initialUsername = '@pengguna',
+    this.initialBio = '',
+    this.initialEmail = '',
+    this.initialAlamat = '',
+    this.avatarUrl = '',
+    this.coverUrl = '',
   });
 
   @override
@@ -108,16 +108,26 @@ class _EditProfilePageState extends State<EditProfilePage> {
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
-        maxWidth: isCover ? 1080 : 512,
-        maxHeight: isCover ? 600 : 512,
-        imageQuality: isCover ? 60 : 65,
+        maxWidth: isCover ? 960 : 480,
+        maxHeight: isCover ? 540 : 480,
+        imageQuality: isCover ? 55 : 60,
       );
       if (picked != null && mounted) {
         final bytes = await picked.readAsBytes();
-        String resolved = picked.path;
-        if (bytes.length <= 450 * 1024) {
-          resolved = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+        if (bytes.length > 450 * 1024) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Ukuran foto melebihi batas 450 KB setelah kompresi. Silakan pilih foto lain yang lebih ringan.',
+                style: TextStyle(color: Colors.white),
+              ),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+          return;
         }
+        final resolved = 'data:image/jpeg;base64,${base64Encode(bytes)}';
         if (!mounted) return;
         setState(() {
           if (isCover) {

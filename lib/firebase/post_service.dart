@@ -65,11 +65,11 @@ class PostService {
         .map((snap) => snap.docs);
   }
 
-  /// Stream ID postingan yang sudah disukai user (untuk menandai status isLiked di feed).
+  /// Ambil ID postingan yang sudah disukai user secara paralel (hindari N+1 sekuensial).
   Future<Set<String>> fetchLikedPostIds(String uid, List<String> postIds) async {
     final liked = <String>{};
     if (uid.isEmpty || postIds.isEmpty) return liked;
-    for (final postId in postIds) {
+    final checks = postIds.map((postId) async {
       try {
         final doc = await _db
             .collection('posts')
@@ -77,8 +77,14 @@ class PostService {
             .collection('likes')
             .doc(uid)
             .get();
-        if (doc.exists) liked.add(postId);
-      } catch (_) {}
+        return doc.exists ? postId : null;
+      } catch (_) {
+        return null;
+      }
+    });
+    final results = await Future.wait(checks);
+    for (final id in results) {
+      if (id != null) liked.add(id);
     }
     return liked;
   }
@@ -95,22 +101,26 @@ class PostService {
       return trimmed;
     }
 
-    if (kIsWeb) return trimmed;
-
-    try {
-      final file = File(trimmed);
-      if (!await file.exists()) return trimmed;
-      final bytes = await file.readAsBytes();
-      // Batas aman dokumen Firestore < 1 MB (sisakan ruang untuk field lain)
-      if (bytes.length > 650 * 1024) {
-        return trimmed;
-      }
-      final lower = trimmed.toLowerCase();
-      final mime = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
-      return 'data:$mime;base64,${base64Encode(bytes)}';
-    } catch (_) {
-      return trimmed;
+    if (kIsWeb) {
+      throw StateError(
+        'Format gambar lokal belum didukung di Web tanpa unggah Base64/Storage.',
+      );
     }
+
+    final file = File(trimmed);
+    if (!await file.exists()) {
+      throw StateError('File gambar tidak ditemukan di perangkat.');
+    }
+    final bytes = await file.readAsBytes();
+    // Batas aman dokumen Firestore < 1 MB (sisakan ruang untuk field lain)
+    if (bytes.length > 650 * 1024) {
+      throw StateError(
+        'Ukuran foto melebihi batas 650 KB. Silakan pilih foto lain yang lebih ringan.',
+      );
+    }
+    final lower = trimmed.toLowerCase();
+    final mime = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    return 'data:$mime;base64,${base64Encode(bytes)}';
   }
 
   /// Membuat postingan baru di Cloud Firestore + sinkron opsional ke MySQL.

@@ -28,11 +28,11 @@ if (!$includeExpired) {
     $sql .= ' WHERE s.expires_at IS NULL OR s.expires_at > NOW()';
 }
 
-$sql .= ' ORDER BY s.created_at DESC, s.id ASC';
+$sql .= ' ORDER BY s.created_at DESC, s.id ASC LIMIT 200';
 
 $res = mysqli_query($conn, $sql);
 if (!$res) {
-    respond(false, 'Gagal mengambil data stories: ' . mysqli_error($conn), null, 500);
+    server_error('stories_get query', mysqli_error($conn), 'Gagal mengambil data stories.');
 }
 
 $grouped = [];

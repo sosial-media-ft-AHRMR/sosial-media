@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -31,39 +33,49 @@ class _PostDetailPageState extends State<PostDetailPage> {
   final ScrollController _scrollController = ScrollController();
 
   late List<Map<String, dynamic>> _comments;
+  StreamSubscription<List<FirestoreComment>>? _commentsSub;
+
+  String _formatRelativeTime(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} menit yang lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam yang lalu';
+    return '${diff.inDays} hari yang lalu';
+  }
 
   @override
   void initState() {
     super.initState();
-    // Jika postingan ID post_1 atau post_3, memiliki data komentar sesuai Figma
-    if (widget.post.id == 'post_1' || widget.post.id == 'post_3') {
-      _comments = [
-        {
-          'id': 'c_1',
-          'username': 'Your.Idol',
-          'isVerified': true,
-          'timeAgo': '15 Jam yang lalu',
-          'text': 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-          'avatarUrl': 'assets/feed/avatar_your_idol.png',
-          'isLiked': false,
-          'replies': [
-            {
-              'id': 'r_1',
-              'username': 'thv',
-              'isVerified': true,
-              'timeAgo': '14 Jam yang lalu',
-              'text': 'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-              'avatarUrl': 'assets/feed/avatar_thv.png',
-              'isLiked': false,
-            },
-          ],
-        },
-      ];
-    } else {
-      // Postingan lain menampilkan kondisi "Belum ada komentar" sesuai No Comment.png
-      _comments = [];
+    _comments = [];
+    if (widget.post.isFromFirestore) {
+      _subscribeFirestoreComments();
+      return;
     }
     _loadCommentsFromApi();
+  }
+
+  void _subscribeFirestoreComments() {
+    try {
+      _commentsSub = PostService.instance
+          .streamComments(widget.post.id)
+          .listen((firestoreComments) {
+        if (!mounted) return;
+        setState(() {
+          _comments = firestoreComments
+              .map((c) => {
+                    'id': c.id,
+                    'username': c.username,
+                    'isVerified': true,
+                    'timeAgo': _formatRelativeTime(c.createdAt),
+                    'text': c.commentText,
+                    'avatarUrl': c.userAvatarUrl,
+                    'isLiked': false,
+                    'replies': <Map<String, dynamic>>[],
+                  })
+              .toList();
+        });
+      }, onError: (_) {});
+    } catch (_) {}
   }
 
   Future<void> _loadCommentsFromApi() async {
@@ -88,6 +100,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   @override
   void dispose() {
+    _commentsSub?.cancel();
     _commentController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -453,6 +466,21 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (path.trim().isEmpty) {
       return fallback;
     }
+    if (path.startsWith('data:image/')) {
+      try {
+        final commaIdx = path.indexOf(',');
+        final b64 = commaIdx >= 0 ? path.substring(commaIdx + 1) : path;
+        return Image.memory(
+          base64Decode(b64),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => fallback,
+        );
+      } catch (_) {
+        return fallback;
+      }
+    }
     if (path.startsWith('http://') || path.startsWith('https://')) {
       return Image.network(
         path,
@@ -494,7 +522,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           decoration: const BoxDecoration(shape: BoxShape.circle),
           child: ClipOval(
             child: _buildAvatarWidget(
-              (item['avatarUrl'] ?? 'assets/feed/alexumber_avatar.jpg').toString(),
+              (item['avatarUrl'] ?? '').toString(),
               size: avatarSize,
             ),
           ),

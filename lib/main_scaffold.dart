@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:sosial_media/screens/chat_list_screen.dart';
+import 'firebase/notification_service.dart';
 import 'firebase/social_service.dart';
 import 'mode_gelap_terang/theme_controller.dart';
 import 'pembuatan_feed/feed_page.dart';
@@ -29,6 +30,9 @@ class _MainScaffoldState extends State<MainScaffold> {
   void initState() {
     super.initState();
     SocialService.instance.syncAllUsersToApi();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationService.instance.markMainUiReadyAndConsumePending();
+    });
   }
 
   @override

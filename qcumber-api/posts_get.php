@@ -58,16 +58,13 @@ $types .= 'ii';
 $params[] = $limit;
 $params[] = $offset;
 
-$stmt = mysqli_prepare($conn, $sql);
-if (!$stmt) {
-    respond(false, 'Gagal menyiapkan query postingan: ' . mysqli_error($conn), null, 500);
-}
+$stmt = prepare_or_fail($conn, $sql, 'posts_get prepare');
 
 mysqli_stmt_bind_param($stmt, $types, ...$params);
 if (!mysqli_stmt_execute($stmt)) {
     $err = mysqli_stmt_error($stmt);
     mysqli_stmt_close($stmt);
-    respond(false, 'Gagal mengambil data postingan: ' . $err, null, 500);
+    server_error('posts_get execute', $err, 'Gagal mengambil data postingan.');
 }
 
 $result = mysqli_stmt_get_result($stmt);

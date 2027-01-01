@@ -14,11 +14,24 @@ $userUid = nullable_string($input['user_uid'] ?? null);
 $caption = nullable_string($input['caption'] ?? null);
 $imageUrl = nullable_string($input['image_url'] ?? null);
 $locationName = nullable_string($input['location_name'] ?? null);
-$latitude = nullable_double($input['latitude'] ?? null);
-$longitude = nullable_double($input['longitude'] ?? null);
+$rawLat = $input['latitude'] ?? null;
+$rawLng = $input['longitude'] ?? null;
+$latitude = nullable_double($rawLat);
+$longitude = nullable_double($rawLng);
 
 if ($userUid === null) {
     respond(false, 'Field user_uid wajib diisi.', null, 400);
+}
+
+require_uid_authorization($userUid);
+
+if (($rawLat !== null && trim((string)$rawLat) !== '' && $latitude === null) ||
+    ($rawLng !== null && trim((string)$rawLng) !== '' && $longitude === null)) {
+    respond(false, 'Nilai latitude dan longitude harus berupa angka valid.', null, 400);
+}
+
+if (($latitude === null) !== ($longitude === null)) {
+    respond(false, 'Field latitude dan longitude harus dikirim berpasangan.', null, 400);
 }
 
 if (!is_safe_media_url($imageUrl)) {
@@ -41,7 +54,7 @@ if ($longitude !== null && (!is_finite($longitude) || $longitude < -180 || $long
     respond(false, 'Nilai longitude harus di antara -180 dan 180.', null, 400);
 }
 
-$checkStmt = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
+$checkStmt = prepare_or_fail($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1', 'posts_create check user');
 mysqli_stmt_bind_param($checkStmt, 's', $userUid);
 mysqli_stmt_execute($checkStmt);
 mysqli_stmt_store_result($checkStmt);
@@ -97,7 +110,7 @@ $getSql = 'SELECT
            WHERE p.id = ?
            LIMIT 1';
 
-$getStmt = mysqli_prepare($conn, $getSql);
+$getStmt = prepare_or_fail($conn, $getSql, 'posts_create fetch');
 mysqli_stmt_bind_param($getStmt, 'i', $postId);
 mysqli_stmt_execute($getStmt);
 $row = mysqli_fetch_assoc(mysqli_stmt_get_result($getStmt));

@@ -56,3 +56,7 @@ android/key.properties
 android/build/
 .firebase/
 
+# Firebase Service Account credentials (never commit!)
+qcumber-api/config/firebase-service-account.json
+*firebase-adminsdk*.json
+

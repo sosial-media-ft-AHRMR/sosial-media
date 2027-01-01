@@ -30,83 +30,14 @@ class StoryItem {
     return ['assets/feed/story_your_idol.png'];
   }
 
-  /// Data mock sesuai 100% dengan daftar akun dan aset asli dari Figma
+  /// Daftar awal bar Slice: hanya menampilkan tombol "Add a Slice" (tanpa akun mock)
   static List<StoryItem> getMockStories() {
     return const [
-      // 0. Tombol Add a Slice
       StoryItem(
         id: 'slice_add',
         username: 'Add a Slice',
         imageUrl: '',
         isAddSlice: true,
-      ),
-
-      // 1. Akun Your.Idol dengan 2 slide cerita (Figma Story.png & Story 2.png)
-      StoryItem(
-        id: 'slice_1',
-        username: 'Your.Idol',
-        imageUrl: 'assets/feed/story_your_idol.png',
-        slides: [
-          'assets/feed/story_snow_bg.png',
-          'assets/feed/story_stars_bg.png',
-        ],
-        userAvatarUrl: 'assets/feed/avatar_your_idol.png',
-        isVerified: true,
-      ),
-
-      // 2. MrShadow
-      StoryItem(
-        id: 'slice_2',
-        username: 'MrShadow',
-        imageUrl: 'assets/feed/story_mrshadow.png',
-        slides: ['assets/feed/post_amsterdam.png'],
-        userAvatarUrl: 'assets/feed/avatar_mrshadow.png',
-      ),
-
-      // 3. thv
-      StoryItem(
-        id: 'slice_3',
-        username: 'thv',
-        imageUrl: 'assets/feed/story_thv.png',
-        slides: ['assets/feed/post_thv.png'],
-        userAvatarUrl: 'assets/feed/avatar_thv.png',
-        isVerified: true,
-      ),
-
-      // 4. Shawn
-      StoryItem(
-        id: 'slice_4',
-        username: 'Shawn',
-        imageUrl: 'assets/feed/story_shawn.png',
-        slides: ['assets/feed/post_shawn.png'],
-        userAvatarUrl: 'assets/feed/avatar_shawn.png',
-      ),
-
-      // 5. Peter
-      StoryItem(
-        id: 'slice_5',
-        username: 'Peter',
-        imageUrl: 'assets/feed/story_peter.png',
-        slides: ['assets/feed/post_peter.png'],
-        userAvatarUrl: 'assets/feed/avatar_peter.png',
-      ),
-
-      // 6. Rangga
-      StoryItem(
-        id: 'slice_6',
-        username: 'Rangga',
-        imageUrl: 'assets/feed/story_rangga.png',
-        slides: ['assets/feed/story_rangga.png'],
-        userAvatarUrl: 'assets/feed/story_rangga.png',
-      ),
-
-      // 7. Spider
-      StoryItem(
-        id: 'slice_7',
-        username: 'Spider',
-        imageUrl: 'assets/feed/story_spider.png',
-        slides: ['assets/feed/story_spider.png'],
-        userAvatarUrl: 'assets/feed/story_spider.png',
       ),
     ];
   }
@@ -122,7 +53,7 @@ class StoryRepository {
   static void addMyStory({
     required String imagePath,
     String username = 'Cerita Anda',
-    String avatarUrl = 'assets/feed/alexumber_avatar.jpg',
+    String avatarUrl = '',
   }) {
     final currentList = List<StoryItem>.from(storiesNotifier.value);
 

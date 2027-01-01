@@ -26,7 +26,8 @@ if (mb_strlen($description) > 2000) {
 }
 
 if ($userUid !== null) {
-    $userCheck = mysqli_prepare($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1');
+    require_uid_authorization($userUid);
+    $userCheck = prepare_or_fail($conn, 'SELECT uid FROM users WHERE uid = ? LIMIT 1', 'report_create userCheck');
     mysqli_stmt_bind_param($userCheck, 's', $userUid);
     mysqli_stmt_execute($userCheck);
     mysqli_stmt_store_result($userCheck);
@@ -52,9 +53,10 @@ if (!mysqli_stmt_execute($stmt)) {
 $reportId = (int)mysqli_insert_id($conn);
 mysqli_stmt_close($stmt);
 
-$getStmt = mysqli_prepare(
+$getStmt = prepare_or_fail(
     $conn,
-    'SELECT id, user_uid, category, description, status, created_at FROM reports WHERE id = ? LIMIT 1'
+    'SELECT id, user_uid, category, description, status, created_at FROM reports WHERE id = ? LIMIT 1',
+    'report_create get'
 );
 mysqli_stmt_bind_param($getStmt, 'i', $reportId);
 mysqli_stmt_execute($getStmt);
