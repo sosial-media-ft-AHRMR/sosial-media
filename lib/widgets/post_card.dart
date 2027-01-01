@@ -11,6 +11,7 @@ import '../mode_gelap_terang/theme_controller.dart';
 import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
 import 'location_picker_page.dart';
+import 'popups/post_options_sheet.dart';
 import 'popups/share_bottom_sheet.dart';
 
 /// Clipper presisi 100% sesuai lekukan Figma Feed.png & feed_preview.png
@@ -89,6 +90,7 @@ class NotchedPhotoClipper extends CustomClipper<Path> {
 /// - Mendukung foto aset lokal maupun file kamera/galeri pengguna
 class PostCard extends StatefulWidget {
   final PostItem post;
+  final VoidCallback? onProfileTap;
   final VoidCallback? onCommentTap;
   final VoidCallback? onShareTap;
   final VoidCallback? onMenuTap;
@@ -96,6 +98,7 @@ class PostCard extends StatefulWidget {
   const PostCard({
     super.key,
     required this.post,
+    this.onProfileTap,
     this.onCommentTap,
     this.onShareTap,
     this.onMenuTap,
@@ -164,16 +167,26 @@ class _PostCardState extends State<PostCard> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Avatar bulat 34x34
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.black26,
-                        ),
-                        child: ClipOval(
-                          child: _buildAvatarImage(post.userAvatarUrl),
+                      // Avatar bulat 34x34 (ketuk untuk membuka profil)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (widget.onProfileTap != null) {
+                            widget.onProfileTap!();
+                          } else {
+                            navigateToPostAuthorProfile(context, post);
+                          }
+                        },
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black26,
+                          ),
+                          child: ClipOval(
+                            child: _buildAvatarImage(post.userAvatarUrl),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -184,42 +197,57 @@ class _PostCardState extends State<PostCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                Text(
-                                  post.username,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                    shadows: const [
-                                      Shadow(
-                                        offset: Offset(0, 1),
-                                        blurRadius: 3,
-                                        color: Colors.black54,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (post.isVerified) ...[
-                                  const SizedBox(width: 5),
-                                  Container(
-                                    width: 14,
-                                    height: 14,
-                                    decoration: const BoxDecoration(
-                                      color: QcumberColors.cucumberGreen,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Center(
-                                      child: Icon(
-                                        Icons.check,
-                                        size: 10,
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                if (widget.onProfileTap != null) {
+                                  widget.onProfileTap!();
+                                } else {
+                                  navigateToPostAuthorProfile(context, post);
+                                }
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      post.username,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
                                         color: Colors.white,
+                                        shadows: const [
+                                          Shadow(
+                                            offset: Offset(0, 1),
+                                            blurRadius: 3,
+                                            color: Colors.black54,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
+                                  if (post.isVerified) ...[
+                                    const SizedBox(width: 5),
+                                    Container(
+                                      width: 14,
+                                      height: 14,
+                                      decoration: const BoxDecoration(
+                                        color: QcumberColors.cucumberGreen,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Center(
+                                        child: Icon(
+                                          Icons.check,
+                                          size: 10,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                             GestureDetector(
                               onTap: () {
@@ -263,7 +291,13 @@ class _PostCardState extends State<PostCard> {
 
                       // Menu Kebab (Titik 3 vertikal)
                       GestureDetector(
-                        onTap: widget.onMenuTap,
+                        onTap: () {
+                          if (widget.onMenuTap != null) {
+                            widget.onMenuTap!();
+                          } else {
+                            showPostOptionsSheet(context, post);
+                          }
+                        },
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           child: const Icon(
@@ -342,12 +376,29 @@ class _PostCardState extends State<PostCard> {
 
                       // Comment Icon (💬)
                       GestureDetector(
-                        onTap: widget.onCommentTap,
-                        child: Image.asset(
-                          'assets/feed/icon_comment.png',
-                          height: 25,
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.high,
+                        onTap: () {
+                          if (widget.onCommentTap != null) {
+                            widget.onCommentTap!();
+                          } else if (post.disableComments) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Komentar ditutup oleh pemilik postingan',
+                                ),
+                                backgroundColor: QcumberColors.primaryGreen,
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                        child: Opacity(
+                          opacity: post.disableComments ? 0.45 : 1.0,
+                          child: Image.asset(
+                            'assets/feed/icon_comment.png',
+                            height: 25,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -355,6 +406,18 @@ class _PostCardState extends State<PostCard> {
                       // Share Icon (✈️)
                       GestureDetector(
                         onTap: () {
+                          if (post.disableShare) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Pemilik postingan menonaktifkan fitur bagikan',
+                                ),
+                                backgroundColor: QcumberColors.primaryGreen,
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                            return;
+                          }
                           if (widget.onShareTap != null) {
                             widget.onShareTap!();
                           } else {
@@ -365,11 +428,14 @@ class _PostCardState extends State<PostCard> {
                             );
                           }
                         },
-                        child: Image.asset(
-                          'assets/feed/icon_share.png',
-                          height: 25,
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.high,
+                        child: Opacity(
+                          opacity: post.disableShare ? 0.35 : 1.0,
+                          child: Image.asset(
+                            'assets/feed/icon_share.png',
+                            height: 25,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),

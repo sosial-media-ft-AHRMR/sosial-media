@@ -8,9 +8,11 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../models/post_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
+import '../pembuatan_feed/post_detail_page.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/popups/post_options_sheet.dart';
 import '../widgets/popups/share_bottom_sheet.dart';
 import '../widgets/post_card.dart';
 import 'edit_profil_page.dart';
@@ -569,8 +571,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
                           if (currentUid != null && p.ownerUid == currentUid) {
                             return true;
                           }
-                          return p.username.toLowerCase() ==
-                              _name.toLowerCase();
+                          return (p.ownerUid ?? '').isEmpty &&
+                              p.username.toLowerCase() == _name.toLowerCase();
                         }).toList()
                       : _myPosts;
 
@@ -618,7 +620,21 @@ class _MyProfilePageState extends State<MyProfilePage> {
                     padding: const EdgeInsets.only(top: 8, bottom: 120),
                     itemCount: displayPosts.length,
                     itemBuilder: (context, index) {
-                      return PostCard(post: displayPosts[index]);
+                      final post = displayPosts[index];
+                      return PostCard(
+                        key: ValueKey(post.id),
+                        post: post,
+                        onProfileTap: () {},
+                        onCommentTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => PostDetailPage(post: post),
+                            ),
+                          );
+                        },
+                        onMenuTap: () => showPostOptionsSheet(context, post),
+                      );
                     },
                   );
                 },

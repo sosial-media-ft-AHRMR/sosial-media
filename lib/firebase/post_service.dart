@@ -66,6 +66,29 @@ class PostService {
         .map((snap) => snap.docs);
   }
 
+  /// Stream postingan milik [ownerUid] (diurutkan terbaru di klien agar bebas composite index).
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamUserPosts(
+    String ownerUid,
+  ) {
+    return _db
+        .collection('posts')
+        .where('ownerUid', isEqualTo: ownerUid)
+        .snapshots()
+        .map((snap) {
+      final docs = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+        snap.docs,
+      );
+      docs.sort((a, b) {
+        final ta = a.data()['createdAt'];
+        final tb = b.data()['createdAt'];
+        final da = ta is Timestamp ? ta.toDate() : DateTime(1970);
+        final db = tb is Timestamp ? tb.toDate() : DateTime(1970);
+        return db.compareTo(da);
+      });
+      return docs;
+    });
+  }
+
   /// Ambil ID postingan yang sudah disukai user secara paralel (hindari N+1 sekuensial).
   Future<Set<String>> fetchLikedPostIds(String uid, List<String> postIds) async {
     final liked = <String>{};
@@ -181,6 +204,27 @@ class PostService {
     );
 
     return docRef.id;
+  }
+
+  /// Memperbarui caption, lokasi, dan pengaturan bagikan/komentar pada postingan milik sendiri.
+  Future<void> updatePost({
+    required String postId,
+    required String caption,
+    required String location,
+    double? latitude,
+    double? longitude,
+    required bool disableShare,
+    required bool disableComments,
+  }) async {
+    await _db.collection('posts').doc(postId).update({
+      'caption': caption,
+      'locationName': location,
+      'latitude': latitude ?? FieldValue.delete(),
+      'longitude': longitude ?? FieldValue.delete(),
+      'disableShare': disableShare,
+      'disableComments': disableComments,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   /// Menghapus postingan milik sendiri di Firestore + sinkron non-blocking ke MySQL.

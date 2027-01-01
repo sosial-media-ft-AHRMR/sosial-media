@@ -2,14 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/post_service.dart';
 import '../firebase/social_service.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../models/post_item.dart';
+import '../pembuatan_feed/post_detail_page.dart';
 import '../screens/chat_room_screen.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/popups/post_options_sheet.dart';
 import '../widgets/popups/share_bottom_sheet.dart';
 import '../widgets/post_card.dart';
 import '../widgets/user_avatar_image.dart';
@@ -35,9 +39,12 @@ class _UserProfilePageState extends State<UserProfilePage> {
   late bool _isFollowing;
   bool _isPendingFollow = false;
   AppUserProfile? _liveProfile;
+  List<PostItem> _userFirestorePosts = [];
 
   StreamSubscription<AppUserProfile?>? _profileSub;
   StreamSubscription<bool>? _followSub;
+  StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
+      _userPostsSub;
 
   String get _peerUid => (widget.creatorData?['uid'] ?? '').toString().trim();
   bool get _isRealUser =>
@@ -70,6 +77,23 @@ class _UserProfilePageState extends State<UserProfilePage> {
           }
         }, onError: (_) {});
       }
+
+      _userPostsSub =
+          PostService.instance.streamUserPosts(_peerUid).listen((docs) async {
+        final likedIds = myUid != null && myUid.isNotEmpty
+            ? await PostService.instance
+                .fetchLikedPostIds(myUid, docs.map((d) => d.id).toList())
+            : <String>{};
+        if (!mounted) return;
+        setState(() {
+          _userFirestorePosts = docs
+              .map((doc) => PostRepository.fromFirestoreDoc(
+                    doc,
+                    isLiked: likedIds.contains(doc.id),
+                  ))
+              .toList();
+        });
+      }, onError: (_) {});
     } catch (_) {}
   }
 
@@ -77,6 +101,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
   void dispose() {
     _profileSub?.cancel();
     _followSub?.cancel();
+    _userPostsSub?.cancel();
     super.dispose();
   }
 
@@ -242,24 +267,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
     final myUid = SocialService.instance.currentUid;
     final bool isSelf = _isRealUser && myUid != null && _peerUid == myUid;
 
-    final List<PostItem> posts = [];
-    final String? postImageUrl = data['postImageUrl'];
-    if (postImageUrl != null && postImageUrl.isNotEmpty) {
-      posts.add(
-        PostItem(
-          id: '${username.toLowerCase()}_post_0',
-          username: username,
-          location: data['subtitle'] ?? 'Seoul, South Korea',
-          isVerified: data['isVerified'] ?? true,
-          userAvatarUrl: avatarUrl,
-          postImageUrl: postImageUrl,
-          timeAgo: '24 jam yang lalu',
-          caption: data['postQuote'] ??
-              'A fresh slice of life. Menikmati setiap momen segar bersama Qcumber.',
-          likeCount: 2540,
-        ),
-      );
-    }
+    final String? fallbackImageUrl = data['postImageUrl']?.toString();
 
     final theme = ThemeController.instance;
     final isDark = theme.isDarkMode;
@@ -438,190 +446,267 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     stops: const [0.0, 0.25, 0.65, 1.0],
                   ),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 18),
-                    Text(
-                      bio,
-                      style: GoogleFonts.poppins(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w400,
-                        color: subText,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    RichText(
-                      text: TextSpan(
-                        style: GoogleFonts.poppins(color: primaryText),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextSpan(
-                            text: followers,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16.5,
-                            ),
-                          ),
-                          const TextSpan(
-                            text: ' Pengikut    ',
-                            style: TextStyle(
+                          const SizedBox(height: 18),
+                          Text(
+                            bio,
+                            style: GoogleFonts.poppins(
+                              fontSize: 14.5,
                               fontWeight: FontWeight.w400,
-                              fontSize: 15,
+                              color: subText,
+                              height: 1.35,
                             ),
                           ),
-                          TextSpan(
-                            text: following,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16.5,
-                            ),
-                          ),
-                          const TextSpan(
-                            text: ' Diikuti',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w400,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-
-                    // 3. Tombol Aksi: Ikuti / Diikuti, Kirim Pesan, & Bagikan Profil
-                    Row(
-                      children: [
-                        if (!isSelf) ...[
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: _isPendingFollow ? null : _toggleFollow,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: _isFollowing
-                                      ? Colors.transparent
-                                      : const Color(0xFF165540),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: secondaryText,
-                                    width: 1.2,
+                          const SizedBox(height: 12),
+                          RichText(
+                            text: TextSpan(
+                              style: GoogleFonts.poppins(color: primaryText),
+                              children: [
+                                TextSpan(
+                                  text: followers,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16.5,
                                   ),
                                 ),
-                                child: Center(
-                                  child: _isPendingFollow
-                                      ? SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: _isFollowing
-                                                ? secondaryText
-                                                : Colors.white,
-                                          ),
-                                        )
-                                      : Text(
-                                          _isFollowing ? 'Diikuti' : 'Ikuti',
+                                const TextSpan(
+                                  text: ' Pengikut    ',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w400,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: following,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16.5,
+                                  ),
+                                ),
+                                const TextSpan(
+                                  text: ' Diikuti',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w400,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+
+                          // 3. Tombol Aksi: Ikuti / Diikuti, Kirim Pesan, & Bagikan Profil
+                          Row(
+                            children: [
+                              if (!isSelf) ...[
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap:
+                                        _isPendingFollow ? null : _toggleFollow,
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 200),
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: _isFollowing
+                                            ? Colors.transparent
+                                            : const Color(0xFF165540),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: secondaryText,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: _isPendingFollow
+                                            ? SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: _isFollowing
+                                                      ? secondaryText
+                                                      : Colors.white,
+                                                ),
+                                              )
+                                            : Text(
+                                                _isFollowing
+                                                    ? 'Diikuti'
+                                                    : 'Ikuti',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _isFollowing
+                                                      ? secondaryText
+                                                      : Colors.white,
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: _openChat,
+                                    child: Container(
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? const Color(0xFF394631)
+                                            : const Color(0xFFE2EDE0),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: secondaryText,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          'Pesan',
                                           style: GoogleFonts.poppins(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w600,
-                                            color: _isFollowing
-                                                ? secondaryText
-                                                : Colors.white,
+                                            color: secondaryText,
                                           ),
                                         ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: _openChat,
-                              child: Container(
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF394631)
-                                      : const Color(0xFFE2EDE0),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: secondaryText,
-                                    width: 1.2,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                child: Center(
-                                  child: Text(
-                                    'Pesan',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: secondaryText,
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: _shareProfile,
+                                  child: Container(
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: secondaryText,
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        'Bagikan',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: secondaryText,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
                         ],
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: _shareProfile,
-                            child: Container(
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: secondaryText,
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'Bagikan',
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: secondaryText,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
 
-                    if (posts.isEmpty)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.only(top: 140, bottom: 200),
-                        child: Center(
-                          child: Text(
-                            'Tidak ada postingan',
-                            style: GoogleFonts.poppins(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w400,
-                              color: subText,
-                              letterSpacing: 0.1,
+                    ValueListenableBuilder<List<PostItem>>(
+                      valueListenable: PostRepository.postsNotifier,
+                      builder: (context, allRepoPosts, _) {
+                        final posts = <PostItem>[];
+                        final seenIds = <String>{};
+
+                        for (final p in _userFirestorePosts) {
+                          if (p.id.isNotEmpty && seenIds.add(p.id)) {
+                            posts.add(p);
+                          }
+                        }
+
+                        for (final p in allRepoPosts) {
+                          final matchesUid = _peerUid.isNotEmpty &&
+                              p.ownerUid == _peerUid;
+                          final matchesName = (p.ownerUid ?? '').isEmpty &&
+                              p.username.trim().toLowerCase() ==
+                                  username.trim().toLowerCase();
+                          if ((matchesUid || matchesName) &&
+                              seenIds.add(p.id)) {
+                            posts.add(p);
+                          }
+                        }
+
+                        if (posts.isEmpty &&
+                            fallbackImageUrl != null &&
+                            fallbackImageUrl.isNotEmpty) {
+                          posts.add(
+                            PostItem(
+                              id: '${username.toLowerCase()}_post_0',
+                              ownerUid: _peerUid.isNotEmpty ? _peerUid : null,
+                              username: username,
+                              location: (data['subtitle'] ?? 'Seoul, South Korea')
+                                  .toString(),
+                              isVerified: data['isVerified'] ?? true,
+                              userAvatarUrl: avatarUrl,
+                              postImageUrl: fallbackImageUrl,
+                              timeAgo: '24 jam yang lalu',
+                              caption: (data['postQuote'] ??
+                                      'A fresh slice of life. Menikmati setiap momen segar bersama Qcumber.')
+                                  .toString(),
+                              likeCount: 2540,
                             ),
-                          ),
-                        ),
-                      )
-                    else
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        padding: const EdgeInsets.only(top: 16, bottom: 100),
-                        itemCount: posts.length,
-                        itemBuilder: (context, index) {
-                          return PostCard(post: posts[index]);
-                        },
-                      ),
+                          );
+                        }
+
+                        if (posts.isEmpty) {
+                          return Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.only(top: 140, bottom: 200),
+                            child: Center(
+                              child: Text(
+                                'Tidak ada postingan',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w400,
+                                  color: subText,
+                                  letterSpacing: 0.1,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        return ListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: const EdgeInsets.only(top: 16, bottom: 100),
+                          itemCount: posts.length,
+                          itemBuilder: (context, index) {
+                            final post = posts[index];
+                            return PostCard(
+                              key: ValueKey(post.id),
+                              post: post,
+                              onProfileTap: () {},
+                              onCommentTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        PostDetailPage(post: post),
+                                  ),
+                                );
+                              },
+                              onMenuTap: () =>
+                                  showPostOptionsSheet(context, post),
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),

@@ -7,6 +7,7 @@ import '../models/story_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import 'menambah_cerita.dart';
 import '../theme/qcumber_colors.dart';
+import '../widgets/popups/post_options_sheet.dart';
 import '../widgets/popups/share_bottom_sheet.dart';
 import '../widgets/post_card.dart';
 import '../tampilan_utama/feed_header.dart';
@@ -220,7 +221,7 @@ class FeedPageState extends State<FeedPage> {
                                 );
                               },
                               onMenuTap: () {
-                                _showPostOptionsSheet(context, post);
+                                showPostOptionsSheet(context, post);
                               },
                             ),
                           );
@@ -677,56 +678,4 @@ class FeedPageState extends State<FeedPage> {
     );
   }
 
-  /// Bottom sheet opsi postingan saat menu kebab diklik
-  void _showPostOptionsSheet(BuildContext context, PostItem post) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Wrap(
-            children: [
-              ListTile(
-                leading: const Icon(
-                  Icons.link_rounded,
-                  color: QcumberColors.primaryGreen,
-                ),
-                title: Text(
-                  'Salin Tautan',
-                  style: GoogleFonts.poppins(fontSize: 14),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Tautan postingan berhasil disalin'),
-                      backgroundColor: QcumberColors.primaryGreen,
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.report_problem_outlined,
-                  color: Colors.redAccent,
-                ),
-                title: Text(
-                  'Laporkan Postingan',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    color: Colors.redAccent,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 }

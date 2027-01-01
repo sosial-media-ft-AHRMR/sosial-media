@@ -106,7 +106,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
     super.dispose();
   }
 
+  PostItem get _activePost {
+    for (final p in PostRepository.postsNotifier.value) {
+      if (p.id == widget.post.id) return p;
+    }
+    return widget.post;
+  }
+
   Future<void> _addComment() async {
+    if (_activePost.disableComments) return;
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
 
@@ -227,122 +235,136 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   child: SingleChildScrollView(
                     controller: _scrollController,
                     padding: const EdgeInsets.only(bottom: 90),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Kartu Postingan Utama
-                        PostCard(
-                          post: widget.post,
-                          onShareTap: () {
-                            showShareBottomSheet(
-                              context,
-                              postAuthor: widget.post.username,
-                              postUrl: widget.post.shareableMapUrl,
-                              postLocation: widget.post.displayLocation,
-                              latitude: widget.post.latitude,
-                              longitude: widget.post.longitude,
-                            );
-                          },
-                        ),
+                    child: ValueListenableBuilder<List<PostItem>>(
+                      valueListenable: PostRepository.postsNotifier,
+                      builder: (context, _, _) {
+                        final activePost = _activePost;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Kartu Postingan Utama
+                            PostCard(
+                              post: activePost,
+                              onShareTap: () {
+                                showShareBottomSheet(
+                                  context,
+                                  postAuthor: activePost.username,
+                                  postUrl: activePost.shareableMapUrl,
+                                  postLocation: activePost.displayLocation,
+                                  latitude: activePost.latitude,
+                                  longitude: activePost.longitude,
+                                );
+                              },
+                            ),
 
-                        // Info Lokasi & Pintasan OpenStreetMap
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20.0,
-                            vertical: 4.0,
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              LocationPickerPage.openViewer(
-                                context,
-                                latitude: widget.post.latitude,
-                                longitude: widget.post.longitude,
-                                locationName: widget.post.displayLocation,
-                              );
-                            },
-                            child: Container(
+                            // Info Lokasi & Pintasan OpenStreetMap
+                            Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
+                                horizontal: 20.0,
+                                vertical: 4.0,
                               ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF1A2217)
-                                    : const Color(0xFFE9F1E4),
+                              child: InkWell(
                                 borderRadius: BorderRadius.circular(14),
-                                border: isDark
-                                    ? Border.all(color: const Color(0xFF3D5234))
-                                    : null,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.map_outlined,
-                                    color: ThemeController.instance.primaryTextColor,
-                                    size: 20,
+                                onTap: () {
+                                  LocationPickerPage.openViewer(
+                                    context,
+                                    latitude: activePost.latitude,
+                                    longitude: activePost.longitude,
+                                    locationName: activePost.displayLocation,
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          widget.post.displayLocation,
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: ThemeController.instance.primaryTextColor,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        if (widget.post.hasCoordinates)
-                                          Text(
-                                            'Koordinat: ${widget.post.formattedCoordinates}',
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 11,
-                                              color: ThemeController.instance.secondaryTextColor,
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF1A2217)
+                                        : const Color(0xFFE9F1E4),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: isDark
+                                        ? Border.all(
+                                            color: const Color(0xFF3D5234),
+                                          )
+                                        : null,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.map_outlined,
+                                        color: ThemeController
+                                            .instance.primaryTextColor,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              activePost.displayLocation,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: ThemeController
+                                                    .instance.primaryTextColor,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                             ),
-                                          ),
-                                      ],
-                                    ),
+                                            if (activePost.hasCoordinates)
+                                              Text(
+                                                'Koordinat: ${activePost.formattedCoordinates}',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 11,
+                                                  color: ThemeController
+                                                      .instance
+                                                      .secondaryTextColor,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        'Lihat Peta',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: ThemeController
+                                              .instance.primaryTextColor,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: ThemeController
+                                            .instance.primaryTextColor,
+                                        size: 18,
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    'Lihat Peta',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: ThemeController.instance.primaryTextColor,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: ThemeController.instance.primaryTextColor,
-                                    size: 18,
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
-                        ),
 
-                        const SizedBox(height: 12),
-                        const Divider(
-                          color: Color(0xFFD4DDD6),
-                          thickness: 1,
-                          indent: 20,
-                          endIndent: 20,
-                        ),
-                        const SizedBox(height: 14),
+                            const SizedBox(height: 12),
+                            const Divider(
+                              color: Color(0xFFD4DDD6),
+                              thickness: 1,
+                              indent: 20,
+                              endIndent: 20,
+                            ),
+                            const SizedBox(height: 14),
 
-                        // Daftar Komentar atau Status "Belum ada komentar"
-                        _comments.isEmpty
-                            ? _buildEmptyCommentState()
-                            : _buildCommentThreadList(),
-                      ],
+                            // Daftar Komentar atau Status "Belum ada komentar"
+                            _comments.isEmpty
+                                ? _buildEmptyCommentState()
+                                : _buildCommentThreadList(),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -355,7 +377,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
             left: 20,
             right: 20,
             bottom: 20,
-            child: SafeArea(top: false, child: _buildCommentInputBar()),
+            child: SafeArea(
+              top: false,
+              child: ValueListenableBuilder<List<PostItem>>(
+                valueListenable: PostRepository.postsNotifier,
+                builder: (context, _, _) => _buildCommentInputBar(),
+              ),
+            ),
           ),
         ],
       ),
@@ -616,6 +644,45 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   /// Floating Comment Input Bar berbentuk kapsul abu-abu sesuai Figma
   Widget _buildCommentInputBar() {
+    if (_activePost.disableComments) {
+      return Container(
+        height: 50,
+        decoration: BoxDecoration(
+          color: const Color(0xFFD6DFD8),
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.comments_disabled_outlined,
+              size: 18,
+              color: Colors.black54,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Komentar ditutup oleh pemilik postingan',
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.black54,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       height: 52,
       decoration: BoxDecoration(

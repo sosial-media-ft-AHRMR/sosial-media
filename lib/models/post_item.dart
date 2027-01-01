@@ -63,17 +63,19 @@ class PostItem {
   final String id;
   final String? ownerUid;
   String username;
-  final String location;
-  final double? latitude;
-  final double? longitude;
+  String location;
+  double? latitude;
+  double? longitude;
   String userAvatarUrl;
   final String postImageUrl;
   final String timeAgo;
-  final String caption;
+  String caption;
   final bool isVerified;
   bool isLiked;
   bool isSaved;
   int likeCount;
+  bool disableShare;
+  bool disableComments;
   final bool isFromFirestore;
 
   PostItem({
@@ -91,6 +93,8 @@ class PostItem {
     this.isLiked = false,
     this.isSaved = false,
     this.likeCount = 128,
+    this.disableShare = false,
+    this.disableComments = false,
     this.isFromFirestore = false,
   });
 
@@ -117,6 +121,7 @@ class PostItem {
 
   PostItem copyWith({
     String? id,
+    String? ownerUid,
     String? username,
     String? location,
     double? latitude,
@@ -129,9 +134,13 @@ class PostItem {
     bool? isLiked,
     bool? isSaved,
     int? likeCount,
+    bool? disableShare,
+    bool? disableComments,
+    bool? isFromFirestore,
   }) {
     return PostItem(
       id: id ?? this.id,
+      ownerUid: ownerUid ?? this.ownerUid,
       username: username ?? this.username,
       location: location ?? this.location,
       latitude: latitude ?? this.latitude,
@@ -144,11 +153,15 @@ class PostItem {
       isLiked: isLiked ?? this.isLiked,
       isSaved: isSaved ?? this.isSaved,
       likeCount: likeCount ?? this.likeCount,
+      disableShare: disableShare ?? this.disableShare,
+      disableComments: disableComments ?? this.disableComments,
+      isFromFirestore: isFromFirestore ?? this.isFromFirestore,
     );
   }
 
   Map<String, dynamic> toMap() => <String, dynamic>{
     'id': id,
+    if (ownerUid != null) 'ownerUid': ownerUid,
     'username': username,
     'location': location,
     'location_name': displayLocation,
@@ -162,12 +175,15 @@ class PostItem {
     'isLiked': isLiked,
     'isSaved': isSaved,
     'likeCount': likeCount,
+    'disableShare': disableShare,
+    'disableComments': disableComments,
   };
 
   factory PostItem.fromMap(Map<String, dynamic> map) {
     final loc = PostLocation.fromMap(map);
     return PostItem(
       id: (map['id'] as String?) ?? '',
+      ownerUid: map['ownerUid']?.toString(),
       username: (map['username'] as String?) ?? 'Qcumber',
       location: loc.displayLabel,
       latitude: loc.latitude,
@@ -182,6 +198,8 @@ class PostItem {
       isLiked: (map['isLiked'] as bool?) ?? false,
       isSaved: (map['isSaved'] as bool?) ?? true,
       likeCount: (map['likeCount'] as num?)?.toInt() ?? 0,
+      disableShare: map['disableShare'] == true,
+      disableComments: map['disableComments'] == true,
     );
   }
   
@@ -274,6 +292,37 @@ class PostRepository {
     _emitMergedPosts();
   }
 
+  /// Konversi dokumen Cloud Firestore ke [PostItem].
+  static PostItem fromFirestoreDoc(
+    DocumentSnapshot<Map<String, dynamic>> doc, {
+    bool isLiked = false,
+  }) {
+    final d = doc.data() ?? const <String, dynamic>{};
+    DateTime createdAt = DateTime.now();
+    final rawTime = d['createdAt'];
+    if (rawTime is Timestamp) {
+      createdAt = rawTime.toDate();
+    }
+    return PostItem(
+      id: doc.id,
+      ownerUid: d['ownerUid']?.toString(),
+      username: (d['username'] ?? 'Pengguna').toString(),
+      location: (d['locationName'] ?? 'Indonesia').toString(),
+      latitude: (d['latitude'] as num?)?.toDouble(),
+      longitude: (d['longitude'] as num?)?.toDouble(),
+      userAvatarUrl: (d['userAvatarUrl'] ?? '').toString(),
+      postImageUrl: (d['imageUrl'] ?? '').toString(),
+      timeAgo: _formatRelativeTime(createdAt),
+      caption: (d['caption'] ?? '').toString(),
+      isVerified: true,
+      isLiked: isLiked,
+      likeCount: ((d['likeCount'] as num?) ?? 0).toInt(),
+      disableShare: d['disableShare'] == true,
+      disableComments: d['disableComments'] == true,
+      isFromFirestore: true,
+    );
+  }
+
   static void _subscribePostsStream() {
     if (_firestoreSub != null) return;
     try {
@@ -283,30 +332,12 @@ class PostRepository {
           final likedIds = await PostService.instance
               .fetchLikedPostIds(uid, docs.map((d) => d.id).toList());
 
-          _firestorePosts = docs.map((doc) {
-            final d = doc.data();
-            DateTime createdAt = DateTime.now();
-            final rawTime = d['createdAt'];
-            if (rawTime is Timestamp) {
-              createdAt = rawTime.toDate();
-            }
-            return PostItem(
-              id: doc.id,
-              ownerUid: d['ownerUid']?.toString(),
-              username: (d['username'] ?? 'Pengguna').toString(),
-              location: (d['locationName'] ?? 'Indonesia').toString(),
-              latitude: (d['latitude'] as num?)?.toDouble(),
-              longitude: (d['longitude'] as num?)?.toDouble(),
-              userAvatarUrl: (d['userAvatarUrl'] ?? '').toString(),
-              postImageUrl: (d['imageUrl'] ?? '').toString(),
-              timeAgo: _formatRelativeTime(createdAt),
-              caption: (d['caption'] ?? '').toString(),
-              isVerified: true,
-              isLiked: likedIds.contains(doc.id),
-              likeCount: ((d['likeCount'] as num?) ?? 0).toInt(),
-              isFromFirestore: true,
-            );
-          }).toList();
+          _firestorePosts = docs
+              .map((doc) => fromFirestoreDoc(
+                    doc,
+                    isLiked: likedIds.contains(doc.id),
+                  ))
+              .toList();
           _emitMergedPosts();
         },
         onError: (_) {},
@@ -379,6 +410,70 @@ class PostRepository {
     if (changed) {
       postsNotifier.value = currentList;
     }
+  }
+
+  /// Memperbarui caption, lokasi, dan pengaturan bagikan/komentar pada postingan.
+  static Future<void> updatePost({
+    required PostItem post,
+    required String caption,
+    required String location,
+    double? latitude,
+    double? longitude,
+    required bool disableShare,
+    required bool disableComments,
+  }) async {
+    if (post.isFromFirestore) {
+      await PostService.instance.updatePost(
+        postId: post.id,
+        caption: caption,
+        location: location,
+        latitude: latitude,
+        longitude: longitude,
+        disableShare: disableShare,
+        disableComments: disableComments,
+      );
+    }
+
+    void applyUpdate(List<PostItem> list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id == post.id) {
+          list[i] = list[i].copyWith(
+            caption: caption,
+            location: location,
+            latitude: latitude,
+            longitude: longitude,
+            disableShare: disableShare,
+            disableComments: disableComments,
+          );
+        }
+      }
+    }
+
+    applyUpdate(_firestorePosts);
+    applyUpdate(_apiPosts);
+    post.caption = caption;
+    post.location = location;
+    post.latitude = latitude;
+    post.longitude = longitude;
+    post.disableShare = disableShare;
+    post.disableComments = disableComments;
+    _emitMergedPosts();
+  }
+
+  /// Menghapus postingan dari Firestore/API serta daftar lokal.
+  static Future<void> deletePost(PostItem post) async {
+    if (post.isFromFirestore) {
+      await PostService.instance.deletePost(post.id);
+    } else {
+      await ApiService.deletePost(
+        postId: post.id,
+        userUid: AuthService.instance.currentUser?.uid,
+      );
+    }
+
+    _firestorePosts.removeWhere((p) => p.id == post.id);
+    _apiPosts.removeWhere((p) => p.id == post.id);
+    _emitMergedPosts();
   }
 
   /// Menambahkan postingan baru ke Cloud Firestore (real-time lintas perangkat)
