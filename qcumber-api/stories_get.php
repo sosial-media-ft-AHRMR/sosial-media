@@ -10,6 +10,9 @@ require_once __DIR__ . '/config/helpers.php';
 require_method(['GET']);
 
 $includeExpired = isset($_GET['include_expired']) && $_GET['include_expired'] === '1';
+if (!$includeExpired) {
+    purge_expired_stories($conn);
+}
 
 $sql = 'SELECT
           s.id,
@@ -25,7 +28,8 @@ $sql = 'SELECT
         INNER JOIN users u ON u.uid = s.user_uid';
 
 if (!$includeExpired) {
-    $sql .= ' WHERE s.expires_at IS NULL OR s.expires_at > NOW()';
+    $sql .= ' WHERE (s.expires_at IS NOT NULL AND s.expires_at > NOW())'
+        . ' OR (s.expires_at IS NULL AND s.created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR))';
 }
 
 $sql .= ' ORDER BY s.created_at DESC, s.id ASC LIMIT 200';

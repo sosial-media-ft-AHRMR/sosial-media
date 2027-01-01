@@ -8,6 +8,8 @@ require_once __DIR__ . '/config/helpers.php';
 
 require_method(['POST']);
 
+purge_expired_stories($conn);
+
 $input = get_request_data();
 $userUid = nullable_string($input['user_uid'] ?? null);
 $imageUrl = nullable_string($input['image_url'] ?? null);

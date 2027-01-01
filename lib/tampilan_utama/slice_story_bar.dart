@@ -11,7 +11,7 @@ import '../theme/qcumber_colors.dart';
 /// Sesuai 99% dengan feed_preview.png:
 /// - Kartu "Add a Slice" dengan border solid hijau tua (#165540) dan latar sage lembut (#DEEBCE)
 /// - Kartu cerita pengguna berukuran 68x86 px dengan border gradien linear 180° (#165540 -> #C7E39F)
-/// - Mendukung aset lokal maupun foto hasil tangkapan kamera/galeri perangkat
+/// - Overview kartu menampilkan foto profil pengunggah (bukan isi slide story)
 class SliceStoryBar extends StatelessWidget {
   final List<StoryItem> stories;
   final VoidCallback? onAddSlice;
@@ -110,9 +110,11 @@ class SliceStoryBar extends StatelessWidget {
     );
   }
 
-  /// Kartu cerita pengguna dengan border gradien linear 180° (#165540 -> #C7E39F)
+  /// Kartu cerita pengguna dengan border gradien linear 180° (#165540 -> #C7E39F).
+  /// Menampilkan foto profil pengunggah story di overview beranda.
   Widget _buildUserStoryCard(StoryItem story) {
-    return Container(
+    final avatarPath = (story.userAvatarUrl ?? '').trim();
+    final card = Container(
       width: 68,
       height: 86,
       decoration: BoxDecoration(
@@ -122,15 +124,59 @@ class SliceStoryBar extends StatelessWidget {
       padding: const EdgeInsets.all(2.6),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(17),
-        child: _buildStoryImage(story.imageUrl),
+        child: _buildProfileOverviewImage(avatarPath),
+      ),
+    );
+
+    if (!story.isMyStory || onAddSlice == null) {
+      return card;
+    }
+
+    return SizedBox(
+      width: 68,
+      height: 86,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          card,
+          Positioned(
+            right: -3,
+            bottom: -3,
+            child: GestureDetector(
+              onTap: onAddSlice,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: QcumberColors.primaryGreen,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white,
+                    width: 2,
+                  ),
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  size: 14,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildStoryImage(String path) {
+  Widget _buildProfileOverviewImage(String path) {
     final fallback = Container(
       color: const Color(0xFFDEEBCE),
-      child: const Icon(Icons.person, color: QcumberColors.primaryGreen),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.person_rounded,
+        color: QcumberColors.primaryGreen,
+        size: 32,
+      ),
     );
     if (path.isEmpty) {
       return fallback;
@@ -164,12 +210,12 @@ class SliceStoryBar extends StatelessWidget {
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => fallback,
       );
-    } else {
-      return Image.file(
-        File(path),
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => fallback,
-      );
     }
+
+    return Image.file(
+      File(path),
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => fallback,
+    );
   }
 }

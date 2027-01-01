@@ -15,9 +15,70 @@ class StoryService {
 
   FirebaseFirestore get _db => FirebaseFirestore.instance;
   FirebaseAuth get _auth => FirebaseAuth.instance;
+  final Set<String> _deletingExpiredIds = <String>{};
+
+  /// Menentukan waktu kedaluwarsa story (prioritas `expiresAt`, fallback `createdAt + 24 jam`).
+  static DateTime? resolveExpiry(Map<String, dynamic> data) {
+    final rawExp = data['expiresAt'];
+    if (rawExp is Timestamp) {
+      return rawExp.toDate();
+    }
+    if (rawExp is String) {
+      final parsed = DateTime.tryParse(rawExp);
+      if (parsed != null) return parsed;
+    }
+    final rawCreated = data['createdAt'];
+    if (rawCreated is Timestamp) {
+      return rawCreated.toDate().add(const Duration(hours: 24));
+    }
+    if (rawCreated is String) {
+      final parsed = DateTime.tryParse(rawCreated);
+      if (parsed != null) return parsed.add(const Duration(hours: 24));
+    }
+    return null;
+  }
+
+  /// Menghapus otomatis dokumen story milik akun login yang sudah melewati 24 jam dari Firestore.
+  Future<void> purgeExpiredOwnStories([
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>? candidateDocs,
+  ]) async {
+    User? user;
+    try {
+      user = _auth.currentUser;
+    } catch (_) {
+      return;
+    }
+    if (user == null) return;
+
+    final now = DateTime.now();
+    try {
+      final docs = candidateDocs ??
+          (await _db
+                  .collection('stories')
+                  .where('ownerUid', isEqualTo: user.uid)
+                  .get())
+              .docs;
+
+      for (final doc in docs) {
+        final data = doc.data();
+        final ownerUid = (data['ownerUid'] ?? '').toString().trim();
+        if (ownerUid != user.uid) continue;
+
+        final expiry = resolveExpiry(data);
+        if (expiry == null || expiry.isAfter(now)) continue;
+        if (!_deletingExpiredIds.add(doc.id)) continue;
+
+        unawaited(
+          doc.reference.delete().catchError((_) {
+            _deletingExpiredIds.remove(doc.id);
+          }),
+        );
+      }
+    } catch (_) {}
+  }
 
   /// Stream seluruh story terbaru dari Cloud Firestore (`stories`).
-  /// Filter kedaluwarsa (`expiresAt`) dilakukan di klien agar tidak butuh composite index manual.
+  /// Story yang melewati 24 jam otomatis disaring dari tampilan dan dihapus dari Firestore.
   Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamActiveStories() {
     return _db
         .collection('stories')
@@ -25,13 +86,11 @@ class StoryService {
         .limit(100)
         .snapshots()
         .map((snap) {
+      unawaited(purgeExpiredOwnStories(snap.docs));
       final now = DateTime.now();
       return snap.docs.where((doc) {
-        final rawExp = doc.data()['expiresAt'];
-        if (rawExp is Timestamp) {
-          return rawExp.toDate().isAfter(now);
-        }
-        return true;
+        final expiry = resolveExpiry(doc.data());
+        return expiry == null || expiry.isAfter(now);
       }).toList();
     });
   }
@@ -47,14 +106,29 @@ class StoryService {
     }
 
     final shareableImage = await PostService.prepareShareableImage(imagePath);
-    final authorName =
+    var authorName =
         (user.displayName != null && user.displayName!.trim().isNotEmpty)
             ? user.displayName!.trim()
             : ApiService.currentUserName;
-    final authorAvatar =
+    var authorAvatar =
         (user.photoURL != null && user.photoURL!.trim().isNotEmpty)
             ? user.photoURL!.trim()
             : ApiService.currentUserPhotoUrl;
+
+    if (authorAvatar.isEmpty || authorName.isEmpty) {
+      try {
+        final userDoc = await _db.collection('users').doc(user.uid).get();
+        final uData = userDoc.data();
+        if (uData != null) {
+          if (authorAvatar.isEmpty) {
+            authorAvatar = (uData['photoUrl'] ?? '').toString().trim();
+          }
+          if (authorName.isEmpty) {
+            authorName = (uData['name'] ?? '').toString().trim();
+          }
+        }
+      } catch (_) {}
+    }
 
     final docRef = _db.collection('stories').doc();
     final expiresAt = DateTime.now().add(const Duration(hours: 24));
@@ -91,5 +165,13 @@ class StoryService {
     );
 
     return docRef.id;
+  }
+
+  /// Menghapus satu dokumen story dari Cloud Firestore (khusus pemilik story).
+  Future<void> deleteStory(String storyId) async {
+    final user = _auth.currentUser;
+    if (user == null || storyId.trim().isEmpty) return;
+
+    await _db.collection('stories').doc(storyId.trim()).delete();
   }
 }

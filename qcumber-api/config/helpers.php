@@ -134,6 +134,41 @@ function delete_local_upload(?string $relativePath): void
     }
 }
 
+/**
+ * Menghapus otomatis story yang sudah melewati masa aktif 24 jam beserta file lokalnya.
+ */
+function purge_expired_stories(mysqli $conn): void
+{
+    $expiredCondition = '(expires_at IS NOT NULL AND expires_at <= NOW()) '
+        . 'OR (expires_at IS NULL AND created_at <= DATE_SUB(NOW(), INTERVAL 24 HOUR))';
+
+    $selectRes = @mysqli_query(
+        $conn,
+        "SELECT id, image_url FROM stories WHERE $expiredCondition"
+    );
+    if (!$selectRes) {
+        return;
+    }
+
+    $expiredPaths = [];
+    while ($row = mysqli_fetch_assoc($selectRes)) {
+        if (!empty($row['image_url'])) {
+            $expiredPaths[] = (string)$row['image_url'];
+        }
+    }
+    mysqli_free_result($selectRes);
+
+    if (empty($expiredPaths)) {
+        return;
+    }
+
+    if (@mysqli_query($conn, "DELETE FROM stories WHERE $expiredCondition")) {
+        foreach ($expiredPaths as $path) {
+            delete_local_upload($path);
+        }
+    }
+}
+
 function get_base_url(): string
 {
     $envBase = getenv('APP_BASE_URL');

@@ -129,8 +129,10 @@ class FeedPageState extends State<FeedPage> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) =>
-                                    StoryViewerPage(story: story),
+                                builder: (context) => StoryViewerPage(
+                                  story: story,
+                                  onAddSlice: showAddSliceDialog,
+                                ),
                               ),
                             );
                           },

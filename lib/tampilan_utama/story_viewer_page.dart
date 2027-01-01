@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../firebase/auth_service.dart';
 import '../models/story_item.dart';
+import '../services/api_service.dart';
 import '../widgets/user_avatar_image.dart';
 
 /// Halaman Penampil Story Layar Penuh (Story Viewer)
@@ -20,10 +22,12 @@ import '../widgets/user_avatar_image.dart';
 /// - Bilah bawah: wadah hijau sangat gelap (#102617), kolom input "Kirim Pesan.." melengkung stadium dengan border hijau pastel (#C7E39F), dan ikon hati (like) interaktif
 class StoryViewerPage extends StatefulWidget {
   final StoryItem story;
+  final VoidCallback? onAddSlice;
 
   const StoryViewerPage({
     super.key,
     required this.story,
+    this.onAddSlice,
   });
 
   @override
@@ -33,6 +37,7 @@ class StoryViewerPage extends StatefulWidget {
 class _StoryViewerPageState extends State<StoryViewerPage>
     with SingleTickerProviderStateMixin {
   late List<String> _slides;
+  late List<String> _slideIds;
   int _currentSlideIndex = 0;
 
   late AnimationController _progressController;
@@ -41,6 +46,17 @@ class _StoryViewerPageState extends State<StoryViewerPage>
 
   bool _isLiked = false;
   bool _isPaused = false;
+  bool _isDeleting = false;
+
+  bool get _isMyStory {
+    if (widget.story.isMyStory) return true;
+    try {
+      final uid = AuthService.instance.currentUser?.uid ?? '';
+      if (uid.isNotEmpty && widget.story.id == uid) return true;
+    } catch (_) {}
+    return ApiService.currentUserUid.isNotEmpty &&
+        widget.story.id == ApiService.currentUserUid;
+  }
 
   // Durasi per slide cerita (5 detik)
   static const Duration _slideDuration = Duration(seconds: 5);
@@ -53,7 +69,8 @@ class _StoryViewerPageState extends State<StoryViewerPage>
   @override
   void initState() {
     super.initState();
-    _slides = widget.story.effectiveSlides;
+    _slides = List<String>.from(widget.story.effectiveSlides);
+    _slideIds = List<String>.from(widget.story.slideIds);
 
     _progressController = AnimationController(
       vsync: this,
@@ -158,6 +175,121 @@ class _StoryViewerPageState extends State<StoryViewerPage>
       );
       _replyController.clear();
       _replyFocusNode.unfocus();
+    }
+  }
+
+  Future<void> _confirmDeleteCurrentSlide() async {
+    if (_isDeleting || _slides.isEmpty) return;
+    _pauseStory();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'Hapus Story?',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
+        content: Text(
+          _slides.length > 1
+              ? 'Slide story ini akan dihapus secara permanen.'
+              : 'Story Anda akan dihapus secara permanen.',
+          style: GoogleFonts.poppins(fontSize: 13.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.poppins(color: Colors.grey[700]),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Hapus',
+              style: GoogleFonts.poppins(
+                color: Colors.redAccent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      _resumeStory();
+      return;
+    }
+
+    setState(() => _isDeleting = true);
+    final indexToRemove = _currentSlideIndex;
+    final slideDocId =
+        indexToRemove >= 0 && indexToRemove < _slideIds.length
+            ? _slideIds[indexToRemove]
+            : null;
+
+    try {
+      await StoryRepository.deleteStorySlide(
+        storyId: widget.story.id,
+        slideDocId: slideDocId,
+        slideIndex: indexToRemove,
+      );
+      if (!mounted) return;
+
+      _slides.removeAt(indexToRemove);
+      if (indexToRemove < _slideIds.length) {
+        _slideIds.removeAt(indexToRemove);
+      }
+
+      if (_slides.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Story berhasil dihapus',
+              style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+            ),
+            backgroundColor: const Color(0xFF165540),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+        Navigator.pop(context);
+        return;
+      }
+
+      setState(() {
+        _isDeleting = false;
+        if (_currentSlideIndex >= _slides.length) {
+          _currentSlideIndex = _slides.length - 1;
+        }
+      });
+      _progressController.reset();
+      _isPaused = false;
+      _progressController.forward();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Slide story dihapus',
+            style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+          ),
+          backgroundColor: const Color(0xFF165540),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isDeleting = false);
+      _resumeStory();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Gagal menghapus story: $e',
+            style: GoogleFonts.poppins(fontSize: 13, color: Colors.white),
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
     }
   }
 
@@ -330,6 +462,31 @@ class _StoryViewerPageState extends State<StoryViewerPage>
                                   size: 19,
                                 ),
                               ],
+
+                              const Spacer(),
+
+                              // Tombol Hapus Story khusus pemilik akun
+                              if (_isMyStory)
+                                IconButton(
+                                  onPressed: _isDeleting
+                                      ? null
+                                      : _confirmDeleteCurrentSlide,
+                                  tooltip: 'Hapus Story',
+                                  icon: _isDeleting
+                                      ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: Colors.white,
+                                          size: 24,
+                                        ),
+                                ),
                             ],
                           ),
                         ),
@@ -339,8 +496,9 @@ class _StoryViewerPageState extends State<StoryViewerPage>
                 ),
               ),
 
-              // 4. Bilah Aksi Bawah: Kotak "Kirim Pesan.." & Ikon Hati Like
-            // Latar belakang solid #102617 sesuai 100% Figma Story.png & Story 2.png
+              // 4. Bilah Aksi Bawah:
+              // - Pemilik story: Tambah Slice & Hapus Story
+              // - Penonton story orang lain: "Kirim Pesan.." & Ikon Hati Like
             Positioned(
               left: 0,
               right: 0,
@@ -355,78 +513,151 @@ class _StoryViewerPageState extends State<StoryViewerPage>
                       ? MediaQuery.of(context).padding.bottom + 10
                       : 20,
                 ),
-                child: Row(
-                  children: [
-                    // Kolom Input Melengkung "Kirim Pesan.." Sesuai Figma
-                    Expanded(
-                      child: Container(
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: Colors.transparent,
-                          borderRadius: BorderRadius.circular(25),
-                          border: Border.all(
-                            color: _accentGreenBorder,
-                            width: 1.2,
-                          ),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Center(
-                          child: TextField(
-                            controller: _replyController,
-                            focusNode: _replyFocusNode,
-                            cursorColor: _accentGreenBorder,
-                            style: GoogleFonts.poppins(
-                              color: Colors.white,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w400,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'Kirim Pesan..',
-                              hintStyle: GoogleFonts.poppins(
-                                color: _hintTextColor.withValues(alpha: 0.9),
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w400,
+                child: _isMyStory
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _isDeleting
+                                  ? null
+                                  : () {
+                                      final callback = widget.onAddSlice;
+                                      Navigator.pop(context);
+                                      callback?.call();
+                                    },
+                              icon: const Icon(
+                                Icons.add_circle_outline_rounded,
+                                size: 20,
+                                color: _accentGreenBorder,
                               ),
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
+                              label: Text(
+                                'Tambah Slice',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: _accentGreenBorder,
+                                  width: 1.2,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(25),
+                                ),
+                                minimumSize: const Size(0, 48),
+                              ),
                             ),
-                            onSubmitted: (_) => _sendMessage(),
                           ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(width: 14),
-
-                    // Ikon Hati Like Interaktif Presisi Figma
-                    GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _isLiked = !_isLiked;
-                        });
-                      },
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        child: AnimatedScale(
-                          duration: const Duration(milliseconds: 180),
-                          scale: _isLiked ? 1.25 : 1.0,
-                          child: Icon(
-                            _isLiked
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            color: _isLiked
-                                ? Colors.redAccent
-                                : _accentGreenBorder,
-                            size: 32,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _isDeleting
+                                  ? null
+                                  : _confirmDeleteCurrentSlide,
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 20,
+                                color: Colors.redAccent,
+                              ),
+                              label: Text(
+                                'Hapus Story',
+                                style: GoogleFonts.poppins(
+                                  color: Colors.redAccent,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(
+                                  color: Colors.redAccent,
+                                  width: 1.2,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(25),
+                                ),
+                                minimumSize: const Size(0, 48),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          // Kolom Input Melengkung "Kirim Pesan.." Sesuai Figma
+                          Expanded(
+                            child: Container(
+                              height: 50,
+                              decoration: BoxDecoration(
+                                color: Colors.transparent,
+                                borderRadius: BorderRadius.circular(25),
+                                border: Border.all(
+                                  color: _accentGreenBorder,
+                                  width: 1.2,
+                                ),
+                              ),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 18),
+                              child: Center(
+                                child: TextField(
+                                  controller: _replyController,
+                                  focusNode: _replyFocusNode,
+                                  cursorColor: _accentGreenBorder,
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.white,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: 'Kirim Pesan..',
+                                    hintStyle: GoogleFonts.poppins(
+                                      color: _hintTextColor.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                  onSubmitted: (_) => _sendMessage(),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(width: 14),
+
+                          // Ikon Hati Like Interaktif Presisi Figma
+                          GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _isLiked = !_isLiked;
+                              });
+                            },
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              alignment: Alignment.center,
+                              child: AnimatedScale(
+                                duration: const Duration(milliseconds: 180),
+                                scale: _isLiked ? 1.25 : 1.0,
+                                child: Icon(
+                                  _isLiked
+                                      ? Icons.favorite_rounded
+                                      : Icons.favorite_border_rounded,
+                                  color: _isLiked
+                                      ? Colors.redAccent
+                                      : _accentGreenBorder,
+                                  size: 32,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ],
