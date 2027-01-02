@@ -1,9 +1,13 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
 import 'package:sosial_media/widgets/user_avatar_image.dart';
 
-/// Halaman Kirim Gambar (Preview & Kirim Foto ke Percakapan)
-/// Mengikuti gaya desain media sosial Qcumber dengan palet warna resmi Figma
+/// Halaman Kirim Gambar (Preview & Kirim Foto Asli dari Galeri Perangkat)
 class KirimGambarScreen extends StatefulWidget {
   final String contactName;
   final String avatarAsset;
@@ -23,29 +27,29 @@ class KirimGambarScreen extends StatefulWidget {
 }
 
 class _KirimGambarScreenState extends State<KirimGambarScreen> {
+  static const MethodChannel _mediaChannel =
+      MethodChannel('qcumber/media_permissions');
+
   final TextEditingController _captionController = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
 
-  // Koleksi gambar galeri siap kirim dari aset lokal
-  final List<String> _availableImages = [
-    "assets/images/Men's photo selfie.jpg",
-    'assets/images/Shawn (Post).jpg',
-    'assets/feed/cake_swan.png',
-    'assets/images/thv (post).jpg',
-    'assets/images/Peter (Post).jpg',
-    'assets/images/Burning.jpg',
-    'assets/images/Alexumber (post 1).jpg',
-    'assets/images/Your.Idol (Post).jpg',
-  ];
-
-  late String _selectedImage;
+  final List<String> _galleryImages = [];
+  String? _selectedImage;
+  bool _isLoading = true;
+  bool _permissionGranted = false;
 
   @override
   void initState() {
     super.initState();
-    _selectedImage = widget.initialImage ?? _availableImages.first;
+    if (widget.initialImage != null && widget.initialImage!.isNotEmpty) {
+      _selectedImage = widget.initialImage;
+    }
     if (widget.initialCaption != null && widget.initialCaption!.isNotEmpty) {
       _captionController.text = widget.initialCaption!;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadDeviceGallery();
+    });
   }
 
   @override
@@ -54,9 +58,96 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
     super.dispose();
   }
 
+  Future<bool> _ensureGalleryPermission() async {
+    if (kIsWeb || !Platform.isAndroid) return true;
+    try {
+      // MainActivity.hasGalleryAccess() langsung mengembalikan true jika izin sudah diberikan sebelumnya
+      final alreadyGranted =
+          await _mediaChannel.invokeMethod<bool>('hasGalleryPermission');
+      if (alreadyGranted == true) return true;
+
+      final requested =
+          await _mediaChannel.invokeMethod<bool>('requestGalleryPermission');
+      return requested == true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> _loadDeviceGallery() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+
+    final granted = await _ensureGalleryPermission();
+    if (!mounted) return;
+
+    if (!granted) {
+      setState(() {
+        _permissionGranted = false;
+        _isLoading = false;
+      });
+      return;
+    }
+
+    List<String> loaded = [];
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final raw = await _mediaChannel.invokeListMethod<String>(
+          'loadGalleryImages',
+          {'limit': 90},
+        );
+        if (raw != null) {
+          loaded = raw.where((p) => p.trim().isNotEmpty).toList();
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _permissionGranted = true;
+      _galleryImages
+        ..clear()
+        ..addAll(loaded);
+      if (_selectedImage == null && _galleryImages.isNotEmpty) {
+        _selectedImage = _galleryImages.first;
+      }
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _pickFromSystemGallery() async {
+    try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1440,
+        maxHeight: 1440,
+        imageQuality: 85,
+      );
+      if (picked != null && mounted) {
+        setState(() {
+          if (!_galleryImages.contains(picked.path)) {
+            _galleryImages.insert(0, picked.path);
+          }
+          _selectedImage = picked.path;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Tidak dapat membuka galeri: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
   void _kirimGambar() {
+    final selected = _selectedImage;
+    if (selected == null || selected.isEmpty) return;
     Navigator.of(context).pop({
-      'image': _selectedImage,
+      'image': selected,
       'caption': _captionController.text.trim(),
     });
   }
@@ -68,40 +159,11 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // 1. Top Bar / Header Navigasi
             _buildTopBar(),
-
-            // 2. Tampilan Gambar Utama (Preview Besar)
             Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Image.asset(
-                      _selectedImage,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        height: 260,
-                        width: double.infinity,
-                        color: const Color(0xFF1E2621),
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.broken_image_rounded,
-                          color: QcumberColors.cucumberGreen,
-                          size: 64,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              child: _buildMainPreview(),
             ),
-
-            // 3. Pilihan Thumbnail Foto dari Galeri
-            _buildThumbnailStrip(),
-
-            // 4. Input Keterangan Pesan & Tombol Kirim
+            if (_galleryImages.isNotEmpty) _buildThumbnailStrip(),
             _buildBottomBar(),
           ],
         ),
@@ -109,7 +171,121 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
     );
   }
 
-  /// App Bar Atas: Tombol Kembali, Info Penerima, & Tool Aksi
+  Widget _buildMainPreview() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: QcumberColors.limeGreen),
+      );
+    }
+
+    if (!_permissionGranted) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.photo_library_outlined,
+                color: Colors.white54,
+                size: 56,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Izin akses galeri diperlukan untuk menampilkan foto perangkat.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _loadDeviceGallery,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: QcumberColors.primaryGreen,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                child: const Text('Izinkan Akses Galeri'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final selected = _selectedImage;
+    if (selected == null || selected.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.image_outlined,
+                color: Colors.white54,
+                size: 56,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Belum ada foto yang ditemukan di galeri.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 14),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: _pickFromSystemGallery,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('Pilih Foto dari Galeri'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: QcumberColors.primaryGreen,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: _buildImageWidget(selected, fit: BoxFit.contain),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImageWidget(String path, {required BoxFit fit}) {
+    final fallback = Container(
+      height: 240,
+      width: double.infinity,
+      color: const Color(0xFF1E2621),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.broken_image_rounded,
+        color: QcumberColors.cucumberGreen,
+        size: 56,
+      ),
+    );
+
+    if (path.startsWith('assets/')) {
+      return Image.asset(path, fit: fit, errorBuilder: (_, _, _) => fallback);
+    }
+    return Image.file(
+      File(path),
+      fit: fit,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
+
   Widget _buildTopBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -141,6 +317,8 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
                 ),
                 Text(
                   widget.contactName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -151,33 +329,15 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.crop_rotate_rounded, color: Colors.white),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Fitur potong/putar gambar aktif'),
-                  duration: Duration(milliseconds: 900),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.text_fields_rounded, color: Colors.white),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Tambahkan teks pada gambar'),
-                  duration: Duration(milliseconds: 900),
-                ),
-              );
-            },
+            tooltip: 'Pilih dari Galeri Sistem',
+            icon: const Icon(Icons.photo_library_outlined, color: Colors.white),
+            onPressed: _pickFromSystemGallery,
           ),
         ],
       ),
     );
   }
 
-  /// Thumbnail Horizontal Galeri
   Widget _buildThumbnailStrip() {
     return Container(
       height: 72,
@@ -185,9 +345,9 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        itemCount: _availableImages.length,
+        itemCount: _galleryImages.length,
         itemBuilder: (context, index) {
-          final img = _availableImages[index];
+          final img = _galleryImages[index];
           final isSelected = img == _selectedImage;
 
           return GestureDetector(
@@ -209,10 +369,7 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.asset(
-                  img,
-                  fit: BoxFit.cover,
-                ),
+                child: _buildImageWidget(img, fit: BoxFit.cover),
               ),
             ),
           );
@@ -221,8 +378,8 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
     );
   }
 
-  /// Bagian Bawah: Field Tambah Keterangan & Tombol Kirim Hijau Qcumber
   Widget _buildBottomBar() {
+    final canSend = _selectedImage != null && _selectedImage!.isNotEmpty;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
       decoration: const BoxDecoration(
@@ -251,25 +408,28 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
           ),
           const SizedBox(width: 12),
           GestureDetector(
-            onTap: _kirimGambar,
-            child: Container(
-              width: 50,
-              height: 50,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF82A86C),
-                    Color(0xFF165540),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+            onTap: canSend ? _kirimGambar : null,
+            child: Opacity(
+              opacity: canSend ? 1.0 : 0.45,
+              child: Container(
+                width: 50,
+                height: 50,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF82A86C),
+                      Color(0xFF165540),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                 ),
-              ),
-              child: const Icon(
-                Icons.send_rounded,
-                color: Colors.white,
-                size: 24,
+                child: const Icon(
+                  Icons.send_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
             ),
           ),
@@ -278,4 +438,3 @@ class _KirimGambarScreenState extends State<KirimGambarScreen> {
     );
   }
 }
-

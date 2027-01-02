@@ -7,23 +7,40 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/post_item.dart';
 import '../theme/qcumber_colors.dart';
 
-/// Halaman penampil foto postingan secara penuh (tanpa terpotong notch/aspect-ratio kartu).
+/// Halaman penampil foto secara penuh (untuk postingan maupun gambar di chat).
 class FullPhotoViewerPage extends StatefulWidget {
-  final PostItem post;
+  final PostItem? post;
+  final String? imageUrl;
+  final String? username;
+  final String? avatarUrl;
+  final String? subtitle;
+  final String? caption;
+  final String? timeAgo;
+  final bool isVerified;
 
   const FullPhotoViewerPage({
     super.key,
-    required this.post,
+    this.post,
+    this.imageUrl,
+    this.username,
+    this.avatarUrl,
+    this.subtitle,
+    this.caption,
+    this.timeAgo,
+    this.isVerified = false,
   });
 
-  static Future<void> open(BuildContext context, PostItem post) {
+  static Future<void> _pushViewer(
+    BuildContext context,
+    FullPhotoViewerPage page,
+  ) {
     return Navigator.of(context).push(
       PageRouteBuilder<void>(
         opaque: false,
         barrierColor: Colors.black,
         transitionDuration: const Duration(milliseconds: 220),
         reverseTransitionDuration: const Duration(milliseconds: 180),
-        pageBuilder: (_, _, _) => FullPhotoViewerPage(post: post),
+        pageBuilder: (_, _, _) => page,
         transitionsBuilder: (_, animation, _, child) {
           return FadeTransition(
             opacity: CurvedAnimation(
@@ -33,6 +50,34 @@ class FullPhotoViewerPage extends StatefulWidget {
             child: child,
           );
         },
+      ),
+    );
+  }
+
+  static Future<void> open(BuildContext context, PostItem post) {
+    return _pushViewer(context, FullPhotoViewerPage(post: post));
+  }
+
+  static Future<void> openImage(
+    BuildContext context, {
+    required String imageUrl,
+    required String senderName,
+    String avatarUrl = '',
+    String subtitle = '',
+    String caption = '',
+    String timeAgo = '',
+    bool isVerified = false,
+  }) {
+    return _pushViewer(
+      context,
+      FullPhotoViewerPage(
+        imageUrl: imageUrl,
+        username: senderName,
+        avatarUrl: avatarUrl,
+        subtitle: subtitle,
+        caption: caption,
+        timeAgo: timeAgo,
+        isVerified: isVerified,
       ),
     );
   }
@@ -58,6 +103,13 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
+    final resolvedImage = post?.postImageUrl ?? widget.imageUrl ?? '';
+    final resolvedUsername = post?.username ?? widget.username ?? 'Pengguna';
+    final resolvedAvatar = post?.userAvatarUrl ?? widget.avatarUrl ?? '';
+    final resolvedSubtitle = post?.displayLocation ?? widget.subtitle ?? '';
+    final resolvedCaption = post?.caption ?? widget.caption ?? '';
+    final resolvedTimeAgo = post?.timeAgo ?? widget.timeAgo ?? '';
+    final resolvedVerified = post?.isVerified ?? widget.isVerified;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -78,7 +130,7 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
                 minScale: 0.8,
                 maxScale: 4.0,
                 clipBehavior: Clip.none,
-                child: _buildFullImage(post.postImageUrl),
+                child: _buildFullImage(resolvedImage),
               ),
             ),
 
@@ -113,7 +165,7 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
                               color: Colors.white12,
                             ),
                             child: ClipOval(
-                              child: _buildAvatarImage(post.userAvatarUrl),
+                              child: _buildAvatarImage(resolvedAvatar),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -127,7 +179,7 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
                                   children: [
                                     Flexible(
                                       child: Text(
-                                        post.username,
+                                        resolvedUsername,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: GoogleFonts.poppins(
@@ -137,7 +189,7 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
                                         ),
                                       ),
                                     ),
-                                    if (post.isVerified) ...[
+                                    if (resolvedVerified) ...[
                                       const SizedBox(width: 5),
                                       Container(
                                         width: 14,
@@ -157,15 +209,16 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
                                     ],
                                   ],
                                 ),
-                                Text(
-                                  post.displayLocation,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 11.5,
-                                    color: Colors.white70,
+                                if (resolvedSubtitle.trim().isNotEmpty)
+                                  Text(
+                                    resolvedSubtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11.5,
+                                      color: Colors.white70,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),
@@ -186,7 +239,9 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
               ),
 
             // Footer caption & waktu posting
-            if (_showOverlay)
+            if (_showOverlay &&
+                (resolvedCaption.trim().isNotEmpty ||
+                    resolvedTimeAgo.trim().isNotEmpty))
               Positioned(
                 left: 0,
                 right: 0,
@@ -210,9 +265,9 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (post.caption.trim().isNotEmpty) ...[
+                          if (resolvedCaption.trim().isNotEmpty) ...[
                             Text(
-                              post.caption,
+                              resolvedCaption,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.poppins(
@@ -221,15 +276,17 @@ class _FullPhotoViewerPageState extends State<FullPhotoViewerPage> {
                                 height: 1.4,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            if (resolvedTimeAgo.trim().isNotEmpty)
+                              const SizedBox(height: 4),
                           ],
-                          Text(
-                            post.timeAgo,
-                            style: GoogleFonts.poppins(
-                              fontSize: 12,
-                              color: Colors.white70,
+                          if (resolvedTimeAgo.trim().isNotEmpty)
+                            Text(
+                              resolvedTimeAgo,
+                              style: GoogleFonts.poppins(
+                                fontSize: 12,
+                                color: Colors.white70,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),

@@ -322,7 +322,7 @@ class MenuBarDrawer extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDC2626),
+                  color: const Color(0xFF165540),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(

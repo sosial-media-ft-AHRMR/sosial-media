@@ -118,7 +118,7 @@ class FeedHeader extends StatelessWidget {
                                 vertical: 1,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFDC2626),
+                                color: const Color(0xFF165540),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(

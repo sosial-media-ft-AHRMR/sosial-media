@@ -458,18 +458,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      chat.lastMessage.trim().isNotEmpty
-                          ? '${chat.lastMessage}  •  ${chat.isAktif ? 'Aktif' : 'Tidak Aktif'}'
-                          : (chat.isAktif ? 'Aktif' : 'Tidak Aktif'),
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: ThemeController.instance.secondaryTextColor,
-                        fontWeight: FontWeight.w400,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    _buildLastMessageSubtitle(chat),
                   ],
                 ),
               ),
@@ -487,6 +476,68 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLastMessageSubtitle(ChatItemData chat) {
+    final secondaryColor = ThemeController.instance.secondaryTextColor;
+    final statusText = chat.isAktif ? 'Aktif' : 'Tidak Aktif';
+    final rawLast = chat.lastMessage.trim();
+    final isVoiceNote = rawLast == 'Pesan suara' ||
+        rawLast.startsWith('Pesan suara (') ||
+        (rawLast.startsWith('🎤') && rawLast.contains('Pesan suara'));
+    final isVideoCall = rawLast == 'Panggilan video' ||
+        (rawLast.startsWith('📹') && rawLast.contains('Panggilan video'));
+    final isAudioCall = rawLast == 'Panggilan suara' ||
+        (rawLast.startsWith('📞') && rawLast.contains('Panggilan suara'));
+
+    IconData? leadingIcon;
+    String displayLast = rawLast;
+    if (isVoiceNote) {
+      leadingIcon = Icons.mic_none_rounded;
+      displayLast = rawLast.replaceFirst(RegExp(r'^🎤\s*'), '');
+    } else if (isVideoCall) {
+      leadingIcon = Icons.videocam_outlined;
+      displayLast = rawLast.replaceFirst(RegExp(r'^📹\s*'), '');
+    } else if (isAudioCall) {
+      leadingIcon = Icons.call_outlined;
+      displayLast = rawLast.replaceFirst(RegExp(r'^📞\s*'), '');
+    }
+
+    if (leadingIcon != null) {
+      return Row(
+        children: [
+          Icon(
+            leadingIcon,
+            size: 16,
+            color: secondaryColor,
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              '$displayLast  •  $statusText',
+              style: TextStyle(
+                fontSize: 14,
+                color: secondaryColor,
+                fontWeight: FontWeight.w400,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Text(
+      rawLast.isNotEmpty ? '$rawLast  •  $statusText' : statusText,
+      style: TextStyle(
+        fontSize: 14,
+        color: secondaryColor,
+        fontWeight: FontWeight.w400,
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 

@@ -1,15 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:sosial_media/firebase/notification_service.dart';
 import 'package:sosial_media/firebase/call_service.dart';
+import 'package:sosial_media/firebase/post_service.dart';
 import 'package:sosial_media/firebase/social_service.dart';
 import 'package:sosial_media/mode_gelap_terang/theme_controller.dart';
+import 'package:sosial_media/profil/user_profil_page.dart';
 import 'package:sosial_media/screens/incoming_call_audio_screen.dart';
 import 'package:sosial_media/screens/incoming_call_video_screen.dart';
+import 'package:sosial_media/services/api_service.dart';
+import 'package:sosial_media/widgets/full_photo_viewer_page.dart';
 import 'package:sosial_media/widgets/location_picker_page.dart';
 import 'package:sosial_media/theme/qcumber_colors.dart';
 import 'package:sosial_media/screens/kirim_gambar.dart';
@@ -18,6 +25,7 @@ import 'package:sosial_media/widgets/user_avatar_image.dart';
 
 /// Model pesan dalam ruang percakapan
 class ChatMessage {
+  final String? id;
   final String text;
   final bool isMe;
   final String time;
@@ -27,10 +35,16 @@ class ChatMessage {
   final String? locationName;
   final String? imageAsset;
   final String? fileName;
+  final String? filePath;
+  final String? fileData;
+  final int? fileSize;
+  final String? audioData;
+  final int? audioDuration;
   final String? roomUrl;
   final bool isVideoCall;
 
   const ChatMessage({
+    this.id,
     required this.text,
     required this.isMe,
     required this.time,
@@ -40,9 +54,17 @@ class ChatMessage {
     this.locationName,
     this.imageAsset,
     this.fileName,
+    this.filePath,
+    this.fileData,
+    this.fileSize,
+    this.audioData,
+    this.audioDuration,
     this.roomUrl,
     this.isVideoCall = false,
   });
+
+  bool get isAudio =>
+      type == 'audio' || (audioData != null && audioData!.isNotEmpty);
 
   bool get isCall =>
       type == 'call' ||
@@ -92,6 +114,9 @@ class ChatRoomScreen extends StatefulWidget {
 }
 
 class _ChatRoomScreenState extends State<ChatRoomScreen> {
+  static const MethodChannel _mediaChannel =
+      MethodChannel('qcumber/media_permissions');
+
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
@@ -102,6 +127,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   StreamSubscription<AppUserProfile?>? _peerProfileSub;
   AppUserProfile? _peerProfile;
   Timer? _peerStatusTimer;
+
+  bool _isRecordingVoice = false;
+  int _recordingSeconds = 0;
+  Timer? _recordingTimer;
+  String? _playingVoiceId;
 
   bool get _isRealtimeChat {
     final myUid = SocialService.instance.currentUid;
@@ -116,6 +146,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   @override
   void initState() {
     super.initState();
+    _mediaChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onVoicePlaybackCompleted') {
+        final completedId = call.arguments?.toString();
+        if (mounted &&
+            (_playingVoiceId == null || _playingVoiceId == completedId)) {
+          setState(() => _playingVoiceId = null);
+        }
+      }
+    });
     if (_isRealtimeChat) {
       _messages = [];
       _subscribeMessages();
@@ -167,12 +206,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 '${dt.hour.toString().padLeft(2, '0')}.${dt.minute.toString().padLeft(2, '0')}';
           }
           return ChatMessage(
+            id: doc.id,
             text: (d['text'] ?? '').toString(),
             isMe: senderUid == myUid,
             time: timeStr,
             type: (d['type'] ?? 'text').toString(),
             imageAsset: d['imageAsset']?.toString(),
             fileName: d['fileName']?.toString(),
+            filePath: d['filePath']?.toString(),
+            fileData: d['fileData']?.toString(),
+            fileSize: (d['fileSize'] as num?)?.toInt(),
+            audioData: d['audioData']?.toString(),
+            audioDuration: (d['audioDuration'] as num?)?.toInt(),
             latitude: (d['latitude'] as num?)?.toDouble(),
             longitude: (d['longitude'] as num?)?.toDouble(),
             locationName: d['locationName']?.toString(),
@@ -208,6 +253,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     if (NotificationService.instance.activeChatPeerUid == widget.peerUid) {
       NotificationService.instance.activeChatPeerUid = null;
     }
+    _recordingTimer?.cancel();
+    if (_isRecordingVoice) {
+      unawaited(_mediaChannel.invokeMethod('cancelVoiceRecording').catchError((_) {}));
+    }
+    if (_playingVoiceId != null) {
+      unawaited(_mediaChannel.invokeMethod('stopVoiceNote').catchError((_) {}));
+    }
+    _mediaChannel.setMethodCallHandler(null);
     _peerStatusTimer?.cancel();
     _peerProfileSub?.cancel();
     _messagesSub?.cancel();
@@ -216,32 +269,342 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     super.dispose();
   }
 
-  /// Menampilkan Pop Up "Dokumen/gambar" (Sesuai 100% Desain Figma)
+  /// Menampilkan Pop Up "Dokumen/gambar"
   Future<void> _showDokumenGambarPopup() async {
     final option = await DokumenGambarSheet.show(context);
     if (!mounted || option == null) return;
 
     if (option == 'pdf') {
-      _sendFileMessage('Proposal_Proyek_Qcumber.pdf');
+      await _pickAndSendPdf();
     } else if (option == 'foto') {
-      final result = await Navigator.of(context).push<Map<String, dynamic>>(
-        MaterialPageRoute(
-          builder: (context) => KirimGambarScreen(
-            contactName: widget.contactName,
-            avatarAsset: widget.avatarAsset,
-            initialImage: "assets/images/Men's photo selfie.jpg",
-            initialCaption: "Ini foto yang kemarin kita bahas 📸",
+      await _openGalleryImagePicker();
+    }
+  }
+
+  Future<void> _openGalleryImagePicker() async {
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(
+      MaterialPageRoute(
+        builder: (context) => KirimGambarScreen(
+          contactName: widget.contactName,
+          avatarAsset: widget.avatarAsset,
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      final String? image = result['image'] as String?;
+      final String caption = (result['caption'] as String?) ?? '';
+      if (image != null && image.isNotEmpty) {
+        await _sendImage(image, caption: caption);
+      }
+    }
+  }
+
+  Future<bool> _ensureFileAccessPermission() async {
+    if (kIsWeb || !Platform.isAndroid) return true;
+    try {
+      final hasPerm =
+          await _mediaChannel.invokeMethod<bool>('hasFilePermission');
+      if (hasPerm == true) return true;
+
+      final requested =
+          await _mediaChannel.invokeMethod<bool>('requestFilePermission');
+      if (requested == true) return true;
+
+      if (!mounted) return false;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+            'Izin Akses Dokumen',
+            style: GoogleFonts.poppins(
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
           ),
+          content: Text(
+            'Izinkan Qcumber mengakses file dan dokumen PDF yang tersimpan di perangkat Anda?',
+            style: GoogleFonts.poppins(fontSize: 13.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(
+                'Batal',
+                style: GoogleFonts.poppins(color: Colors.grey[700]),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                'Izinkan',
+                style: GoogleFonts.poppins(
+                  color: QcumberColors.primaryGreen,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
       );
+      if (confirmed == true) {
+        await _mediaChannel.invokeMethod<bool>('confirmFilePermission');
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
 
-      if (result != null && mounted) {
-        final String? image = result['image'] as String?;
-        final String caption = (result['caption'] as String?) ?? '';
-        if (image != null && image.isNotEmpty) {
-          _sendImage(image, caption: caption);
+  Future<void> _pickAndSendPdf() async {
+    final allowed = await _ensureFileAccessPermission();
+    if (!allowed || !mounted) return;
+
+    try {
+      final picked =
+          await _mediaChannel.invokeMapMethod<String, dynamic>('pickPdfFile');
+      if (picked == null || !mounted) return;
+
+      final fileName = (picked['fileName'] ?? '').toString().trim();
+      final filePath = (picked['filePath'] ?? '').toString().trim();
+      final fileData = (picked['fileData'] ?? '').toString().trim();
+      final fileSize = (picked['fileSize'] as num?)?.toInt();
+
+      if (fileName.isEmpty) return;
+      if (_isRealtimeChat && fileData.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Ukuran file PDF melebihi batas 650 KB. Pilih file PDF yang lebih ringan agar dapat dibuka oleh penerima.',
+              style: TextStyle(color: Colors.white),
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+
+      await _sendFileMessage(
+        fileName,
+        filePath: filePath,
+        fileData: fileData,
+        fileSize: fileSize,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal memilih file PDF: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _openPdfMessage(ChatMessage msg) async {
+    try {
+      final opened = await _mediaChannel.invokeMethod<bool>('openDocument', {
+        'filePath': msg.filePath,
+        'fileData': msg.fileData,
+        'fileName': msg.fileName ?? 'dokumen.pdf',
+      });
+      if (opened != true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Dokumen tidak dapat dibuka. Pastikan ada aplikasi pembaca PDF di perangkat.',
+            ),
+            backgroundColor: QcumberColors.primaryGreen,
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  String _formatDuration(int totalSeconds) {
+    final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  Future<void> _startVoiceRecording() async {
+    if (_isRecordingVoice) return;
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final granted =
+            await _mediaChannel.invokeMethod<bool>('requestAudioPermission');
+        if (granted != true) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Izin mikrofon diperlukan untuk merekam pesan suara.',
+                  style: TextStyle(color: Colors.white),
+                ),
+                backgroundColor: Colors.redAccent,
+              ),
+            );
+          }
+          return;
+        }
+        final started =
+            await _mediaChannel.invokeMethod<bool>('startVoiceRecording');
+        if (started != true) return;
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal memulai rekaman suara: $e'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+        return;
+      }
+    }
+
+    _recordingTimer?.cancel();
+    setState(() {
+      _isRecordingVoice = true;
+      _recordingSeconds = 0;
+    });
+    _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_isRecordingVoice) return;
+      setState(() => _recordingSeconds += 1);
+    });
+  }
+
+  Future<void> _cancelVoiceRecording() async {
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
+    if (mounted) {
+      setState(() {
+        _isRecordingVoice = false;
+        _recordingSeconds = 0;
+      });
+    }
+    try {
+      await _mediaChannel.invokeMethod('cancelVoiceRecording');
+    } catch (_) {}
+  }
+
+  Future<void> _stopAndSendVoiceNote() async {
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
+    final recordedSec = _recordingSeconds;
+    if (mounted) {
+      setState(() {
+        _isRecordingVoice = false;
+        _recordingSeconds = 0;
+      });
+    }
+
+    try {
+      final res = await _mediaChannel
+          .invokeMapMethod<String, dynamic>('stopVoiceRecording');
+      if (res == null || !mounted) return;
+
+      final durationMs = (res['durationMs'] as num?)?.toInt() ?? 0;
+      final durationSec = math.max(1, durationMs > 0 ? (durationMs / 1000).round() : recordedSec);
+      final audioData = (res['audioData'] ?? '').toString().trim();
+      final localPath = (res['path'] ?? '').toString().trim();
+      final payload = audioData.isNotEmpty ? audioData : localPath;
+      if (payload.isEmpty) return;
+
+      if (_isRealtimeChat && audioData.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Durasi pesan suara terlalu panjang untuk dikirim.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+
+      await _sendVoiceMessage(payload, durationSec);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengirim pesan suara: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _sendVoiceMessage(String audioData, int durationSec) async {
+    final label = 'Pesan suara (${_formatDuration(durationSec)})';
+    if (_isRealtimeChat) {
+      try {
+        await SocialService.instance.sendMessage(
+          peerUid: widget.peerUid!,
+          peerName: widget.contactName,
+          peerUsername: widget.peerUsername,
+          peerPhotoUrl: widget.avatarAsset,
+          text: label,
+          type: 'audio',
+          audioData: audioData,
+          audioDuration: durationSec,
+        );
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal mengirim pesan suara: $e')),
+          );
         }
       }
+      return;
+    }
+
+    setState(() {
+      _messages.add(
+        ChatMessage(
+          id: 'local_voice_${DateTime.now().millisecondsSinceEpoch}',
+          text: label,
+          isMe: true,
+          time: TimeOfDay.now().format(context),
+          type: 'audio',
+          audioData: audioData,
+          audioDuration: durationSec,
+        ),
+      );
+    });
+    _scrollToBottom();
+  }
+
+  Future<void> _togglePlayVoiceNote(ChatMessage msg, String msgId) async {
+    if (_playingVoiceId == msgId) {
+      setState(() => _playingVoiceId = null);
+      try {
+        await _mediaChannel.invokeMethod('stopVoiceNote');
+      } catch (_) {}
+      return;
+    }
+
+    final data = msg.audioData ?? '';
+    if (data.isEmpty) return;
+
+    setState(() => _playingVoiceId = msgId);
+    try {
+      final ok = await _mediaChannel.invokeMethod<bool>('playVoiceNote', {
+        'data': data,
+        'messageId': msgId,
+      });
+      if (ok != true && mounted) {
+        setState(() => _playingVoiceId = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak dapat memutar pesan suara'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => _playingVoiceId = null);
     }
   }
 
@@ -291,6 +654,37 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   /// Mengirim foto langsung ke dalam percakapan (muncul gelembung gambar)
   Future<void> _sendImage(String path, {String caption = ''}) async {
+    String resolvedImage = path;
+    if (!path.startsWith('assets/') &&
+        !path.startsWith('http://') &&
+        !path.startsWith('https://') &&
+        !path.startsWith('data:image/')) {
+      try {
+        if (!kIsWeb && Platform.isAndroid) {
+          final compressed = await _mediaChannel.invokeMethod<String>(
+            'compressImageForChat',
+            {'path': path},
+          );
+          if (compressed != null && compressed.isNotEmpty) {
+            resolvedImage = compressed;
+          }
+        }
+        if (resolvedImage == path && _isRealtimeChat) {
+          resolvedImage = await PostService.prepareShareableImage(path);
+        }
+      } catch (e) {
+        if (mounted && _isRealtimeChat) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Gagal memproses gambar: $e'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+          return;
+        }
+      }
+    }
+
     if (_isRealtimeChat) {
       try {
         await SocialService.instance.sendMessage(
@@ -300,7 +694,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           peerPhotoUrl: widget.avatarAsset,
           text: caption,
           type: 'image',
-          imageAsset: path,
+          imageAsset: resolvedImage,
         );
       } catch (e) {
         if (mounted) {
@@ -316,7 +710,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       _messages.add(
         ChatMessage(
           text: caption,
-          imageAsset: path,
+          imageAsset: resolvedImage,
           isMe: true,
           time: TimeOfDay.now().format(context),
         ),
@@ -327,7 +721,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   /// Mengirim file dokumen langsung ke dalam percakapan
-  Future<void> _sendFileMessage(String fileName) async {
+  Future<void> _sendFileMessage(
+    String fileName, {
+    String? filePath,
+    String? fileData,
+    int? fileSize,
+  }) async {
     if (_isRealtimeChat) {
       try {
         await SocialService.instance.sendMessage(
@@ -338,6 +737,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           text: 'Mengirim file: $fileName',
           type: 'file',
           fileName: fileName,
+          filePath: filePath,
+          fileData: fileData,
+          fileSize: fileSize,
         );
       } catch (e) {
         if (mounted) {
@@ -355,7 +757,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           text: 'Mengirim file: $fileName',
           isMe: true,
           time: TimeOfDay.now().format(context),
+          type: 'file',
           fileName: fileName,
+          filePath: filePath,
+          fileData: fileData,
+          fileSize: fileSize,
         ),
       );
     });
@@ -525,13 +931,21 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         return;
       }
     }
+    final resolvedName =
+        (_peerProfile != null && _peerProfile!.name.trim().isNotEmpty)
+            ? _peerProfile!.name
+            : widget.contactName;
+    final resolvedAvatar =
+        (_peerProfile != null && _peerProfile!.photoUrl.trim().isNotEmpty)
+            ? _peerProfile!.photoUrl
+            : widget.avatarAsset;
     if (!mounted) return;
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             IncomingCallAudioScreen(
-          callerName: widget.contactName,
-          callerAvatar: widget.avatarAsset,
+          callerName: resolvedName,
+          callerAvatar: resolvedAvatar,
           roomUrl: roomUrl,
           isOutgoing: true,
         ),
@@ -566,13 +980,21 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         return;
       }
     }
+    final resolvedName =
+        (_peerProfile != null && _peerProfile!.name.trim().isNotEmpty)
+            ? _peerProfile!.name
+            : widget.contactName;
+    final resolvedAvatar =
+        (_peerProfile != null && _peerProfile!.photoUrl.trim().isNotEmpty)
+            ? _peerProfile!.photoUrl
+            : widget.avatarAsset;
     if (!mounted) return;
     Navigator.of(context).push(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             IncomingCallVideoScreen(
-          callerName: widget.contactName,
-          callerAvatar: widget.avatarAsset,
+          callerName: resolvedName,
+          callerAvatar: resolvedAvatar,
           roomUrl: roomUrl,
           isOutgoing: true,
         ),
@@ -622,7 +1044,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   itemCount: _messages.length,
                   itemBuilder: (context, index) {
                     final msg = _messages[index];
-                    return _buildMessageBubble(msg);
+                    return _buildMessageBubble(msg, index);
                   },
                 ),
               ),
@@ -635,6 +1057,43 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       ),
     );
       },
+    );
+  }
+
+  void _openPeerProfile() {
+    final uid = (widget.peerUid ?? '').trim();
+    final name = (_peerProfile != null && _peerProfile!.name.trim().isNotEmpty)
+        ? _peerProfile!.name
+        : widget.contactName;
+    final avatar =
+        (_peerProfile != null && _peerProfile!.photoUrl.trim().isNotEmpty)
+            ? _peerProfile!.photoUrl
+            : widget.avatarAsset;
+    final rawHandle = (_peerProfile?.username.trim().isNotEmpty == true)
+        ? _peerProfile!.username.trim()
+        : widget.peerUsername.trim();
+    final handle = rawHandle.isNotEmpty
+        ? (rawHandle.startsWith('@') ? rawHandle : '@$rawHandle')
+        : '@${name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '')}';
+
+    final creatorData = _peerProfile != null
+        ? _peerProfile!.toCreatorMap()
+        : <String, dynamic>{
+            'uid': uid,
+            'isRealUser': uid.isNotEmpty,
+            'username': name,
+            'handle': handle,
+            'avatarUrl': avatar,
+            'isVerified': false,
+          };
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => UserProfilePage(
+          creatorData: creatorData,
+          showBackButton: true,
+        ),
+      ),
     );
   }
 
@@ -666,69 +1125,82 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             ),
             onPressed: () => Navigator.of(context).pop(),
           ),
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: UserAvatarImage(
-              imageUrl: displayAvatar,
-              size: 48,
-              backgroundColor:
-                  isDark ? const Color(0xFF394631) : const Color(0xFFD8E4D5),
-              iconColor: headerColor,
-              iconSize: 28,
-            ),
-          ),
-          const SizedBox(width: 14),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  displayName,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: headerColor,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    if (isPeerActive) ...[
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: statusColor,
+            child: GestureDetector(
+              onTap: _openPeerProfile,
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(
-                      isPeerActive ? 'Aktif' : 'Tidak Aktif',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: isPeerActive
-                            ? statusColor
-                            : theme.secondaryTextColor,
-                        fontWeight: FontWeight.w400,
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ],
+                    child: UserAvatarImage(
+                      imageUrl: displayAvatar,
+                      size: 48,
+                      backgroundColor: isDark
+                          ? const Color(0xFF394631)
+                          : const Color(0xFFD8E4D5),
+                      iconColor: headerColor,
+                      iconSize: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            color: headerColor,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            if (isPeerActive) ...[
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: statusColor,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              isPeerActive ? 'Aktif' : 'Tidak Aktif',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isPeerActive
+                                    ? statusColor
+                                    : theme.secondaryTextColor,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           _buildCircleIconButton(
@@ -787,8 +1259,118 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  /// Bubble Pesan Presisi Sesuai Figma (Riwayat Panggilan, Lokasi, Teks, Gambar, dan File)
-  Widget _buildMessageBubble(ChatMessage msg) {
+  /// Bubble Pesan Presisi Sesuai Figma (Riwayat Panggilan, Lokasi, Audio, Teks, Gambar, dan File)
+  Widget _buildMessageBubble(ChatMessage msg, int index) {
+    if (msg.isAudio) {
+      final msgId = msg.id ?? 'voice_$index';
+      final isPlaying = _playingVoiceId == msgId;
+      final durationSec = msg.audioDuration ?? 0;
+      final bubbleRadius = BorderRadius.only(
+        topLeft: const Radius.circular(18),
+        topRight: const Radius.circular(18),
+        bottomLeft: Radius.circular(msg.isMe ? 18 : 3),
+        bottomRight: Radius.circular(msg.isMe ? 3 : 18),
+      );
+      const barHeights = [8.0, 14.0, 20.0, 12.0, 18.0, 10.0, 16.0, 22.0, 13.0, 17.0, 11.0, 15.0];
+
+      return Align(
+        alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.74,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: msg.isMe
+                ? const Color(0xFFB5DA78)
+                : const Color(0xFFD5DBD8),
+            borderRadius: bubbleRadius,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: () => _togglePlayVoiceNote(msg, msgId),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color(0xFF165540),
+                      ),
+                      child: Icon(
+                        isPlaying
+                            ? Icons.stop_rounded
+                            : Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          for (final h in barHeights)
+                            Container(
+                              width: 3,
+                              height: h,
+                              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF165540).withValues(
+                                  alpha: isPlaying ? 0.95 : 0.6,
+                                ),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_formatDuration(durationSec)}  •  Pesan suara',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF165540).withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              if (msg.time.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  msg.time,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: const Color(0xFF165540).withValues(alpha: 0.65),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
     if (msg.isCall) {
       final isVideo = msg.resolvedIsVideoCall;
       final callTitle = isVideo ? 'Panggilan video' : 'Panggilan suara';
@@ -1154,41 +1736,81 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Gambar yang Langsung Tampil di Percakapan
+              // 1. Gambar yang Langsung Tampil di Percakapan (ketuk untuk tampilan penuh)
               if (hasImage) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: _buildImageWidget(msg.imageAsset!),
+                GestureDetector(
+                  onTap: () {
+                    final peerName = (_peerProfile != null &&
+                            _peerProfile!.name.trim().isNotEmpty)
+                        ? _peerProfile!.name
+                        : widget.contactName;
+                    final peerAvatar = (_peerProfile != null &&
+                            _peerProfile!.photoUrl.trim().isNotEmpty)
+                        ? _peerProfile!.photoUrl
+                        : widget.avatarAsset;
+                    FullPhotoViewerPage.openImage(
+                      context,
+                      imageUrl: msg.imageAsset!,
+                      senderName: msg.isMe ? 'Anda' : peerName,
+                      avatarUrl: msg.isMe
+                          ? ApiService.currentUserPhotoUrl
+                          : peerAvatar,
+                      caption: msg.text,
+                      timeAgo: msg.time,
+                    );
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: _buildImageWidget(msg.imageAsset!),
+                  ),
                 ),
                 if (msg.text.isNotEmpty) const SizedBox(height: 6),
               ],
 
-              // 2. Kartu File / Dokumen
+              // 2. Kartu File / Dokumen (ketuk untuk membuka PDF asli)
               if (hasFile) ...[
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.insert_drive_file_rounded,
-                          color: Color(0xFF165540), size: 26),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          msg.fileName!,
-                          style: GoogleFonts.poppins(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF165540),
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _openPdfMessage(msg),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.picture_as_pdf_rounded,
+                            color: Color(0xFF165540), size: 26),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                msg.fileName!,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF165540),
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (msg.fileSize != null && msg.fileSize! > 0)
+                                Text(
+                                  '${(msg.fileSize! / 1024).toStringAsFixed(1)} KB • Ketuk untuk buka',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 10.5,
+                                    color: const Color(0xFF536947),
+                                  ),
+                                ),
+                            ],
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1366,102 +1988,171 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             width: 1.2,
           ),
         ),
-        child: Row(
-          children: [
-            // 1. Icon Paperclip di Sisi Kiri (Memicu menu Attachment: Lokasi & Dokumen/Gambar)
-            GestureDetector(
-              onTap: _showAttachmentMenu,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 2, right: 8),
-                child: Icon(
-                  Icons.attach_file_rounded,
-                  size: 24,
-                  color: iconColor,
-                ),
-              ),
-            ),
-
-            // 2. Kolom Input Teks di Tengah
-            Expanded(
-              child: TextField(
-                controller: _messageController,
-                onTap: () {
-                  Future.delayed(const Duration(milliseconds: 250), () {
-                    if (mounted) _scrollToBottom();
-                  });
-                },
-                onSubmitted: (_) => _sendMessage(),
-                style: TextStyle(
-                  fontSize: 15.5,
-                  color: textColor,
-                  fontWeight: FontWeight.w500,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Ketik Pesan..',
-                  hintStyle: TextStyle(
-                    fontSize: 15.5,
-                    color: hintColor,
-                    fontWeight: FontWeight.w400,
-                  ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ),
-
-            // 3. Icon Mic
-            GestureDetector(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Perekam Suara Aktif',
-                      style: TextStyle(color: Colors.white),
+        child: _isRecordingVoice
+            ? Row(
+                children: [
+                  GestureDetector(
+                    onTap: _cancelVoiceRecording,
+                    child: const Padding(
+                      padding: EdgeInsets.only(right: 10),
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 24,
+                        color: Colors.redAccent,
+                      ),
                     ),
-                    backgroundColor: QcumberColors.primaryGreen,
-                    duration: Duration(seconds: 1),
                   ),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: Icon(
-                  Icons.mic_none_rounded,
-                  size: 24,
-                  color: iconColor,
-                ),
-              ),
-            ),
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: Colors.redAccent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Merekam pesan suara  ${_formatDuration(_recordingSeconds)}',
+                      style: GoogleFonts.poppins(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: _stopAndSendVoiceNote,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: QcumberColors.primaryGreen,
+                      ),
+                      child: const Icon(
+                        Icons.send_rounded,
+                        size: 19,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  // 1. Icon Paperclip di Sisi Kiri (Memicu menu Attachment: Lokasi & Dokumen/Gambar)
+                  GestureDetector(
+                    onTap: _showAttachmentMenu,
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 2, right: 8),
+                      child: Icon(
+                        Icons.attach_file_rounded,
+                        size: 24,
+                        color: iconColor,
+                      ),
+                    ),
+                  ),
 
-            // 4. Icon Lokasi (Kirim Lokasi Peta)
-            GestureDetector(
-              onTap: _sendLocationMessage,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: Icon(
-                  Icons.location_on_outlined,
-                  size: 24,
-                  color: iconColor,
-                ),
-              ),
-            ),
+                  // 2. Kolom Input Teks di Tengah
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      onTap: () {
+                        Future.delayed(const Duration(milliseconds: 250), () {
+                          if (mounted) _scrollToBottom();
+                        });
+                      },
+                      onSubmitted: (_) => _sendMessage(),
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        color: textColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Ketik Pesan..',
+                        hintStyle: TextStyle(
+                          fontSize: 15.5,
+                          color: hintColor,
+                          fontWeight: FontWeight.w400,
+                        ),
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
+                  ),
 
-            // 5. Icon Image (Memicu Pop-up Dokumen/gambar / Galeri)
-            GestureDetector(
-              onTap: _showDokumenGambarPopup,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: Icon(
-                  Icons.image_outlined,
-                  size: 24,
-                  color: iconColor,
-                ),
+                  // 3. Sisi Kanan: Jika sudah mengetik minimal 1 huruf -> Pesawat Kertas Kirim;
+                  //    Jika kosong -> Mic, Lokasi, Galeri
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _messageController,
+                    builder: (context, value, _) {
+                      final hasText = value.text.trim().isNotEmpty;
+                      if (hasText) {
+                        return GestureDetector(
+                          onTap: _sendMessage,
+                          behavior: HitTestBehavior.opaque,
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: QcumberColors.primaryGreen,
+                            ),
+                            child: const Icon(
+                              Icons.send_rounded,
+                              size: 19,
+                              color: Colors.white,
+                            ),
+                          ),
+                        );
+                      }
+
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            onTap: _startVoiceRecording,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 5),
+                              child: Icon(
+                                Icons.mic_none_rounded,
+                                size: 24,
+                                color: iconColor,
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: _sendLocationMessage,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 5),
+                              child: Icon(
+                                Icons.location_on_outlined,
+                                size: 24,
+                                color: iconColor,
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: _openGalleryImagePicker,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 5),
+                              child: Icon(
+                                Icons.image_outlined,
+                                size: 24,
+                                color: iconColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -501,6 +501,11 @@ class SocialService {
     String type = 'text',
     String? imageAsset,
     String? fileName,
+    String? filePath,
+    String? fileData,
+    int? fileSize,
+    String? audioData,
+    int? audioDuration,
     double? latitude,
     double? longitude,
     String? locationName,
@@ -523,7 +528,9 @@ class SocialService {
 
     String previewText = text.trim();
     if (type == 'call') {
-      previewText = isVideo == true ? '📹 Panggilan video' : '📞 Panggilan suara';
+      previewText = isVideo == true ? 'Panggilan video' : 'Panggilan suara';
+    } else if (type == 'audio') {
+      previewText = 'Pesan suara';
     } else if (previewText.isEmpty) {
       if (type == 'image') {
         previewText = '📷 Foto';
@@ -566,6 +573,11 @@ class SocialService {
       'type': type,
       if (imageAsset != null && imageAsset.isNotEmpty) 'imageAsset': imageAsset,
       if (fileName != null && fileName.isNotEmpty) 'fileName': fileName,
+      if (filePath != null && filePath.isNotEmpty) 'filePath': filePath,
+      if (fileData != null && fileData.isNotEmpty) 'fileData': fileData,
+      if (fileSize != null) 'fileSize': fileSize,
+      if (audioData != null && audioData.isNotEmpty) 'audioData': audioData,
+      if (audioDuration != null) 'audioDuration': audioDuration,
       'latitude': ?latitude,
       'longitude': ?longitude,
       if (locationName != null && locationName.isNotEmpty)
