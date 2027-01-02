@@ -123,31 +123,31 @@ class StoryService {
     }
 
     final shareableImage = await PostService.prepareShareableImage(imagePath);
-    final apiName = ApiService.currentUserName.trim();
-    var authorName =
-        (apiName.isNotEmpty && apiName != 'Pengguna Qcumber')
-            ? apiName
-            : ((user.displayName != null && user.displayName!.trim().isNotEmpty)
-                ? user.displayName!.trim()
-                : apiName);
-    final apiAvatar = ApiService.currentUserPhotoUrl.trim();
-    var authorAvatar = apiAvatar.isNotEmpty
-        ? apiAvatar
-        : (user.photoURL ?? '').trim();
+    var authorName = '';
+    var authorAvatar = '';
 
-    if (authorAvatar.isEmpty || authorName.isEmpty) {
-      try {
-        final userDoc = await _db.collection('users').doc(user.uid).get();
-        final uData = userDoc.data();
-        if (uData != null) {
-          if (authorAvatar.isEmpty) {
-            authorAvatar = (uData['photoUrl'] ?? '').toString().trim();
-          }
-          if (authorName.isEmpty) {
-            authorName = (uData['name'] ?? '').toString().trim();
-          }
-        }
-      } catch (_) {}
+    try {
+      final userDoc = await _db.collection('users').doc(user.uid).get();
+      final uData = userDoc.data();
+      if (uData != null) {
+        authorAvatar = (uData['photoUrl'] ?? '').toString().trim();
+        authorName = (uData['name'] ?? '').toString().trim();
+      }
+    } catch (_) {}
+
+    if (authorName.isEmpty) {
+      final apiName = ApiService.currentUserName.trim();
+      authorName = (apiName.isNotEmpty && apiName != 'Pengguna Qcumber')
+          ? apiName
+          : ((user.displayName != null && user.displayName!.trim().isNotEmpty)
+              ? user.displayName!.trim()
+              : apiName);
+    }
+    if (authorAvatar.isEmpty) {
+      final apiAvatar = ApiService.currentUserPhotoUrl.trim();
+      authorAvatar = apiAvatar.isNotEmpty
+          ? apiAvatar
+          : (user.photoURL ?? '').trim();
     }
 
     final docRef = _db.collection('stories').doc();

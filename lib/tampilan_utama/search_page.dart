@@ -13,7 +13,7 @@ import '../widgets/user_avatar_image.dart';
 
 /// Halaman Pencarian Qcumber
 /// - Terhubung real-time dengan Cloud Firestore (`users`) sehingga bisa mencari teman asli
-///   berdasarkan nama, @username, atau email, saling Follow, dan langsung buka Chat!
+///   berdasarkan nama atau @username, saling Follow, dan langsung buka Chat!
 /// - Tetap menampilkan kreator contoh Figma agar hasil pencarian selalu kaya & familiar.
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -254,14 +254,15 @@ class _SearchPageState extends State<SearchPage> {
     }
 
     bool matches(Map<String, dynamic> c) {
-      final username = (c['username'] ?? '').toString().toLowerCase();
-      final subtitle = (c['subtitle'] ?? '').toString().toLowerCase();
+      final name = (c['username'] ?? '').toString().toLowerCase();
       final handle = (c['handle'] ?? '').toString().toLowerCase();
-      final email = (c['email'] ?? '').toString().toLowerCase();
-      return username.contains(query) ||
-          subtitle.contains(query) ||
-          handle.contains(query) ||
-          email.contains(query);
+      final normalizedHandle =
+          handle.startsWith('@') ? handle.substring(1) : handle;
+      if (query.startsWith('@')) {
+        final handleQuery = query.substring(1);
+        return handleQuery.isNotEmpty && normalizedHandle.contains(handleQuery);
+      }
+      return name.contains(query) || normalizedHandle.contains(query);
     }
 
     return realMapped.where(matches).toList();
@@ -456,7 +457,7 @@ class _SearchPageState extends State<SearchPage> {
                           color: ThemeController.instance.primaryTextColor,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'Cari nama, @username, atau email...',
+                          hintText: 'Cari nama atau @username...',
                           hintStyle: GoogleFonts.poppins(
                             fontSize: 14,
                             fontWeight: FontWeight.w400,
@@ -581,7 +582,7 @@ class _SearchPageState extends State<SearchPage> {
                                     ),
                                     const SizedBox(height: 12),
                                     Text(
-                                      'Cari teman berdasarkan nama,\n@username, atau email',
+                                      'Cari teman berdasarkan nama\natau @username',
                                       textAlign: TextAlign.center,
                                       style: GoogleFonts.poppins(
                                         fontSize: 14,
@@ -801,16 +802,17 @@ class _SearchPageState extends State<SearchPage> {
                     ],
                   ],
                 ),
-                Text(
-                  (creator['subtitle'] ?? '').toString(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w400,
-                    color: ThemeController.instance.secondaryTextColor,
+                if ((creator['handle'] ?? '').toString().trim().isNotEmpty)
+                  Text(
+                    (creator['handle'] ?? '').toString().trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w400,
+                      color: ThemeController.instance.secondaryTextColor,
+                    ),
                   ),
-                ),
                 const SizedBox(height: 2),
                 Text(
                   '${creator['followers']} Pengikut',

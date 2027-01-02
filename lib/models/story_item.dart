@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import '../firebase/auth_service.dart';
+import '../firebase/social_service.dart';
 import '../firebase/story_service.dart';
 import '../services/api_service.dart';
+import 'post_item.dart';
 
 /// Model untuk item pada baris Stories ("Slice")
 /// Mendukung multi-slide per akun (sesuai Figma Story.png & Story 2.png)
@@ -123,12 +125,15 @@ class StoryRepository {
 
   static StreamSubscription<List<QueryDocumentSnapshot<Map<String, dynamic>>>>?
       _firestoreSub;
+  static StreamSubscription<List<AppUserProfile>>? _usersSub;
   static StreamSubscription<dynamic>? _authSub;
   static Timer? _expiryTimer;
   static String? _boundAuthUid;
+  static bool _postsListenerAdded = false;
   static List<StoryItem> _firestoreStories = [];
   static List<StoryItem> _apiStories = [];
   static List<StoryItem> _localStories = [];
+  static Map<String, AppUserProfile> _userProfilesByUid = {};
 
   static String _safeCurrentUid() {
     try {
@@ -247,18 +252,54 @@ class StoryRepository {
 
       final isMine = raw.isMyStory ||
           (currentUid.isNotEmpty && raw.id == currentUid);
+      final liveProfile = _userProfilesByUid[raw.id];
+      final liveAvatar = liveProfile?.photoUrl.trim() ?? '';
+      final liveName = liveProfile?.name.trim() ?? '';
+
+      String postFallbackAvatar = '';
+      for (final p in PostRepository.postsNotifier.value) {
+        if (p.ownerUid == raw.id && p.userAvatarUrl.trim().isNotEmpty) {
+          postFallbackAvatar = p.userAvatarUrl.trim();
+          break;
+        }
+      }
+
       var item = raw.copyWith(isMyStory: isMine);
       if (isMine) {
         final hasFreshName =
             currentName.isNotEmpty && currentName != 'Pengguna Qcumber';
         final resolvedName = hasFreshName
             ? currentName
-            : ((item.username.trim().isEmpty || item.username == 'Cerita Anda')
-                ? currentName
-                : item.username);
+            : (liveName.isNotEmpty
+                ? liveName
+                : ((item.username.trim().isEmpty ||
+                        item.username == 'Cerita Anda')
+                    ? currentName
+                    : item.username));
+        final existingAvatar = (item.userAvatarUrl ?? '').trim();
         final resolvedAvatar = currentAvatar.isNotEmpty
             ? currentAvatar
-            : (item.userAvatarUrl ?? '');
+            : (liveAvatar.isNotEmpty
+                ? liveAvatar
+                : (existingAvatar.isNotEmpty
+                    ? existingAvatar
+                    : postFallbackAvatar));
+        item = item.copyWith(
+          username: resolvedName,
+          userAvatarUrl: resolvedAvatar,
+        );
+      } else {
+        final existingAvatar = (item.userAvatarUrl ?? '').trim();
+        final resolvedAvatar = liveAvatar.isNotEmpty
+            ? liveAvatar
+            : (existingAvatar.isNotEmpty
+                ? existingAvatar
+                : postFallbackAvatar);
+        final resolvedName =
+            (item.username.trim().isEmpty || item.username == 'Pengguna') &&
+                    liveName.isNotEmpty
+                ? liveName
+                : (liveName.isNotEmpty ? liveName : item.username);
         item = item.copyWith(
           username: resolvedName,
           userAvatarUrl: resolvedAvatar,
@@ -285,12 +326,48 @@ class StoryRepository {
     _expiryTimer = null;
     await _firestoreSub?.cancel();
     _firestoreSub = null;
+    await _usersSub?.cancel();
+    _usersSub = null;
     _firestoreStories = [];
     _localStories = [];
+    _userProfilesByUid = {};
+    _emitMergedStories();
+  }
+
+  static void _onPostsUpdated() {
+    if (_firestoreStories.isEmpty &&
+        _localStories.isEmpty &&
+        _apiStories.isEmpty) {
+      return;
+    }
     _emitMergedStories();
   }
 
   static void _subscribeStoriesStream() {
+    if (!_postsListenerAdded) {
+      _postsListenerAdded = true;
+      PostRepository.postsNotifier.addListener(_onPostsUpdated);
+    }
+
+    if (_usersSub == null) {
+      try {
+        _usersSub = SocialService.instance.streamAllUsers().listen(
+          (users) {
+            _userProfilesByUid = {
+              for (final u in users)
+                if (u.uid.isNotEmpty) u.uid: u,
+            };
+            if (_firestoreStories.isNotEmpty ||
+                _localStories.isNotEmpty ||
+                _apiStories.isNotEmpty) {
+              _emitMergedStories();
+            }
+          },
+          onError: (_) {},
+        );
+      } catch (_) {}
+    }
+
     if (_firestoreSub != null) return;
     try {
       _firestoreSub = StoryService.instance.streamActiveStories().listen(

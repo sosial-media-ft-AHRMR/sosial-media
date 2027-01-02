@@ -21,12 +21,12 @@ $includeEmail = has_valid_admin_or_api_token();
 if ($query !== null) {
     $sql = 'SELECT uid, name, username, email, photo_url, bio, created_at
             FROM users
-            WHERE name LIKE ? OR username LIKE ? OR email LIKE ?
+            WHERE name LIKE ? OR username LIKE ?
             ORDER BY created_at DESC
             LIMIT ?';
     $stmt = prepare_or_fail($conn, $sql, 'users_get prepare search');
     $like = '%' . $query . '%';
-    mysqli_stmt_bind_param($stmt, 'sssi', $like, $like, $like, $limit);
+    mysqli_stmt_bind_param($stmt, 'ssi', $like, $like, $limit);
 } else {
     $sql = 'SELECT uid, name, username, email, photo_url, bio, created_at
             FROM users
