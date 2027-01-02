@@ -14,6 +14,7 @@ class StoryItem {
   final String imageUrl;
   final List<String> slides;
   final List<String> slideIds;
+  final List<DateTime?> slideCreatedAt;
   final List<DateTime?> slideExpiresAt;
   final String? userAvatarUrl;
   final bool isVerified;
@@ -26,6 +27,7 @@ class StoryItem {
     required this.imageUrl,
     this.slides = const [],
     this.slideIds = const [],
+    this.slideCreatedAt = const [],
     this.slideExpiresAt = const [],
     this.userAvatarUrl,
     this.isVerified = false,
@@ -39,6 +41,7 @@ class StoryItem {
     String? imageUrl,
     List<String>? slides,
     List<String>? slideIds,
+    List<DateTime?>? slideCreatedAt,
     List<DateTime?>? slideExpiresAt,
     String? userAvatarUrl,
     bool? isVerified,
@@ -51,12 +54,36 @@ class StoryItem {
       imageUrl: imageUrl ?? this.imageUrl,
       slides: slides ?? this.slides,
       slideIds: slideIds ?? this.slideIds,
+      slideCreatedAt: slideCreatedAt ?? this.slideCreatedAt,
       slideExpiresAt: slideExpiresAt ?? this.slideExpiresAt,
       userAvatarUrl: userAvatarUrl ?? this.userAvatarUrl,
       isVerified: isVerified ?? this.isVerified,
       isAddSlice: isAddSlice ?? this.isAddSlice,
       isMyStory: isMyStory ?? this.isMyStory,
     );
+  }
+
+  /// Format waktu relatif posting story dalam bahasa Indonesia (mis. "10 jam yang lalu").
+  static String formatRelativeTime(DateTime dt, {DateTime? now}) {
+    final current = now ?? DateTime.now();
+    final diff = current.difference(dt);
+    if (diff.isNegative || diff.inMinutes < 1) return 'Baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} menit yang lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam yang lalu';
+    return '${diff.inDays} hari yang lalu';
+  }
+
+  /// Mengembalikan teks waktu posting untuk slide tertentu jika tersedia.
+  String? slideTimeAgo(int index, {DateTime? now}) {
+    DateTime? created;
+    if (index >= 0 && index < slideCreatedAt.length) {
+      created = slideCreatedAt[index];
+    }
+    if (created == null && index >= 0 && index < slideExpiresAt.length) {
+      created = slideExpiresAt[index]?.subtract(const Duration(hours: 24));
+    }
+    if (created == null) return null;
+    return formatRelativeTime(created, now: now);
   }
 
   /// Mengembalikan daftar slide foto story, jika kosong maka menggunakan imageUrl utama
@@ -141,6 +168,7 @@ class StoryRepository {
       final slides = item.effectiveSlides;
       final keptSlides = <String>[];
       final keptIds = <String>[];
+      final keptCreatedAt = <DateTime?>[];
       final keptExpiries = <DateTime?>[];
 
       for (var sIdx = 0; sIdx < slides.length; sIdx++) {
@@ -153,6 +181,9 @@ class StoryRepository {
         if (sIdx < item.slideIds.length) {
           keptIds.add(item.slideIds[sIdx]);
         }
+        if (sIdx < item.slideCreatedAt.length) {
+          keptCreatedAt.add(item.slideCreatedAt[sIdx]);
+        }
         keptExpiries.add(exp);
       }
 
@@ -163,6 +194,7 @@ class StoryRepository {
           imageUrl: keptSlides.last,
           slides: keptSlides,
           slideIds: keptIds,
+          slideCreatedAt: keptCreatedAt,
           slideExpiresAt: keptExpiries,
         );
       }
@@ -273,6 +305,7 @@ class StoryRepository {
             if (ownerUid.isEmpty || imageUrl.isEmpty) continue;
 
             final avatarUrl = (d['userAvatarUrl'] ?? '').toString().trim();
+            final createdAt = StoryService.resolveCreatedAt(d);
             final expiry = StoryService.resolveExpiry(d);
             final entry = grouped.putIfAbsent(ownerUid, () {
               return <String, dynamic>{
@@ -282,6 +315,7 @@ class StoryRepository {
                 'userAvatarUrl': avatarUrl,
                 'slides': <String>[],
                 'slideIds': <String>[],
+                'slideCreatedAt': <DateTime?>[],
                 'slideExpiresAt': <DateTime?>[],
               };
             });
@@ -291,6 +325,7 @@ class StoryRepository {
             }
             (entry['slides'] as List<String>).add(imageUrl);
             (entry['slideIds'] as List<String>).add(doc.id);
+            (entry['slideCreatedAt'] as List<DateTime?>).add(createdAt);
             (entry['slideExpiresAt'] as List<DateTime?>).add(expiry);
           }
 
@@ -298,9 +333,12 @@ class StoryRepository {
             final uid = entry.key;
             final slidesDesc = entry.value['slides'] as List<String>;
             final slideIdsDesc = entry.value['slideIds'] as List<String>;
+            final createdDesc =
+                entry.value['slideCreatedAt'] as List<DateTime?>;
             final expiresDesc = entry.value['slideExpiresAt'] as List<DateTime?>;
             final slidesChronological = slidesDesc.reversed.toList();
             final slideIdsChronological = slideIdsDesc.reversed.toList();
+            final createdChronological = createdDesc.reversed.toList();
             final expiresChronological = expiresDesc.reversed.toList();
             return StoryItem(
               id: uid,
@@ -308,6 +346,7 @@ class StoryRepository {
               imageUrl: slidesChronological.last,
               slides: slidesChronological,
               slideIds: slideIdsChronological,
+              slideCreatedAt: createdChronological,
               slideExpiresAt: expiresChronological,
               userAvatarUrl: entry.value['userAvatarUrl'] as String,
               isVerified: true,
@@ -355,6 +394,7 @@ class StoryRepository {
 
       final slidesRaw = row['slides'] is List ? row['slides'] as List : const [];
       final slideUrls = <String>[];
+      final slideCreated = <DateTime?>[];
       final slideExpiries = <DateTime?>[];
       for (final s in slidesRaw.whereType<Map>()) {
         final url = (s['image_url'] ?? '').toString().trim();
@@ -362,15 +402,19 @@ class StoryRepository {
 
         final rawExp = s['expires_at']?.toString();
         final rawCreated = s['created_at']?.toString();
+        final parsedCreated = (rawCreated != null && rawCreated.isNotEmpty)
+            ? DateTime.tryParse(rawCreated)
+            : null;
         final expiry = (rawExp != null && rawExp.isNotEmpty
                 ? DateTime.tryParse(rawExp)
                 : null) ??
-            (rawCreated != null && rawCreated.isNotEmpty
-                ? DateTime.tryParse(rawCreated)?.add(const Duration(hours: 24))
-                : null);
+            parsedCreated?.add(const Duration(hours: 24));
         if (expiry != null && !expiry.isAfter(now)) continue;
 
         slideUrls.add(url);
+        slideCreated.add(
+          parsedCreated ?? expiry?.subtract(const Duration(hours: 24)),
+        );
         slideExpiries.add(expiry);
       }
 
@@ -386,6 +430,7 @@ class StoryRepository {
               .replaceFirst(RegExp(r'^@'), ''),
           imageUrl: slideUrls.isNotEmpty ? slideUrls.last : cover,
           slides: slideUrls.isNotEmpty ? slideUrls : [cover],
+          slideCreatedAt: slideCreated,
           slideExpiresAt: slideExpiries,
           userAvatarUrl: row['user_photo_url']?.toString(),
           isMyStory: myUid.isNotEmpty && uid == myUid,
@@ -434,12 +479,16 @@ class StoryRepository {
       final item = list[idx];
       final updatedSlides = List<String>.from(item.effectiveSlides);
       final updatedIds = List<String>.from(item.slideIds);
+      final updatedCreatedAt = List<DateTime?>.from(item.slideCreatedAt);
       final updatedExpiries = List<DateTime?>.from(item.slideExpiresAt);
       if (slideIndex >= 0 && slideIndex < updatedSlides.length) {
         updatedSlides.removeAt(slideIndex);
       }
       if (slideIndex >= 0 && slideIndex < updatedIds.length) {
         updatedIds.removeAt(slideIndex);
+      }
+      if (slideIndex >= 0 && slideIndex < updatedCreatedAt.length) {
+        updatedCreatedAt.removeAt(slideIndex);
       }
       if (slideIndex >= 0 && slideIndex < updatedExpiries.length) {
         updatedExpiries.removeAt(slideIndex);
@@ -451,6 +500,7 @@ class StoryRepository {
           imageUrl: updatedSlides.last,
           slides: updatedSlides,
           slideIds: updatedIds,
+          slideCreatedAt: updatedCreatedAt,
           slideExpiresAt: updatedExpiries,
         );
       }
@@ -498,6 +548,7 @@ class StoryRepository {
     required String imagePath,
     String username = '',
     String avatarUrl = '',
+    DateTime? createdAt,
     DateTime? expiresAt,
   }) {
     final resolvedName = username.trim().isNotEmpty
@@ -505,8 +556,11 @@ class StoryRepository {
         : (_safeCurrentName().isNotEmpty ? _safeCurrentName() : 'Cerita Anda');
     final resolvedAvatar =
         avatarUrl.trim().isNotEmpty ? avatarUrl.trim() : _safeCurrentAvatar();
+    final resolvedCreated = createdAt ??
+        expiresAt?.subtract(const Duration(hours: 24)) ??
+        DateTime.now();
     final resolvedExpiry =
-        expiresAt ?? DateTime.now().add(const Duration(hours: 24));
+        expiresAt ?? resolvedCreated.add(const Duration(hours: 24));
     final existingIndex = _localStories.indexWhere(
       (item) => item.isMyStory || item.id == 'my_story',
     );
@@ -516,6 +570,9 @@ class StoryRepository {
       final updatedSlides = List<String>.from(existingStory.slides)
         ..add(imagePath);
       final updatedIds = List<String>.from(existingStory.slideIds)..add('');
+      final updatedCreated =
+          List<DateTime?>.from(existingStory.slideCreatedAt)
+            ..add(resolvedCreated);
       final updatedExpiries =
           List<DateTime?>.from(existingStory.slideExpiresAt)
             ..add(resolvedExpiry);
@@ -524,6 +581,7 @@ class StoryRepository {
         imageUrl: imagePath,
         slides: updatedSlides,
         slideIds: updatedIds,
+        slideCreatedAt: updatedCreated,
         slideExpiresAt: updatedExpiries,
         userAvatarUrl: resolvedAvatar,
         isMyStory: true,
@@ -538,6 +596,7 @@ class StoryRepository {
           imageUrl: imagePath,
           slides: [imagePath],
           slideIds: const [''],
+          slideCreatedAt: [resolvedCreated],
           slideExpiresAt: [resolvedExpiry],
           userAvatarUrl: resolvedAvatar,
           isMyStory: true,

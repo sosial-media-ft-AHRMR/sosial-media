@@ -17,6 +17,23 @@ class StoryService {
   FirebaseAuth get _auth => FirebaseAuth.instance;
   final Set<String> _deletingExpiredIds = <String>{};
 
+  /// Menentukan waktu pembuatan story (prioritas `createdAt`, fallback `expiresAt - 24 jam`).
+  static DateTime? resolveCreatedAt(Map<String, dynamic> data) {
+    final rawCreated = data['createdAt'];
+    if (rawCreated is Timestamp) {
+      return rawCreated.toDate();
+    }
+    if (rawCreated is String) {
+      final parsed = DateTime.tryParse(rawCreated);
+      if (parsed != null) return parsed;
+    }
+    final expiry = resolveExpiry(data);
+    if (expiry != null) {
+      return expiry.subtract(const Duration(hours: 24));
+    }
+    return null;
+  }
+
   /// Menentukan waktu kedaluwarsa story (prioritas `expiresAt`, fallback `createdAt + 24 jam`).
   static DateTime? resolveExpiry(Map<String, dynamic> data) {
     final rawExp = data['expiresAt'];

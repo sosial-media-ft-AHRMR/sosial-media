@@ -153,6 +153,101 @@ void main() {
       expect(StoryRepository.storiesNotifier.value.first.isAddSlice, isTrue);
       expect(StoryRepository.storiesNotifier.value.first.username, 'Add a Slice');
     });
+
+    testWidgets('7. StoryViewerPage displays per-slide relative post time and updates on slide change',
+        (WidgetTester tester) async {
+      final now = DateTime.now();
+      final timedStory = StoryItem(
+        id: 'timed_story',
+        username: 'dzhaniff',
+        imageUrl: 'assets/feed/story_snow_bg.png',
+        slides: const [
+          'assets/feed/story_snow_bg.png',
+          'assets/feed/story_stars_bg.png',
+        ],
+        slideCreatedAt: [
+          now.subtract(const Duration(hours: 10, minutes: 5)),
+          now.subtract(const Duration(minutes: 25)),
+        ],
+        userAvatarUrl: 'assets/feed/avatar_your_idol.png',
+        isVerified: true,
+        isMyStory: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StoryViewerPage(story: timedStory),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('10 jam yang lalu'), findsOneWidget);
+      expect(find.text('25 menit yang lalu'), findsNothing);
+
+      // Tap right side to advance to slide 2
+      await tester.tapAt(const Offset(300, 400));
+      await tester.pump();
+
+      expect(find.text('10 jam yang lalu'), findsNothing);
+      expect(find.text('25 menit yang lalu'), findsOneWidget);
+    });
+
+    testWidgets('8. StoryViewerPage falls back to expiresAt minus 24h when slideCreatedAt is omitted',
+        (WidgetTester tester) async {
+      final now = DateTime.now();
+      final expiryOnlyStory = StoryItem(
+        id: 'expiry_only_story',
+        username: 'dzhaniff',
+        imageUrl: 'assets/feed/story_snow_bg.png',
+        slides: const ['assets/feed/story_snow_bg.png'],
+        slideExpiresAt: [
+          now.add(const Duration(hours: 14, minutes: 1)),
+        ],
+        userAvatarUrl: 'assets/feed/avatar_your_idol.png',
+        isVerified: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StoryViewerPage(story: expiryOnlyStory),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('9 jam yang lalu'), findsOneWidget);
+    });
+
+    test('9. StoryItem.formatRelativeTime formats seconds, minutes, hours, and days', () {
+      final now = DateTime(2027, 1, 2, 13, 44, 0);
+      expect(
+        StoryItem.formatRelativeTime(
+          now.subtract(const Duration(seconds: 20)),
+          now: now,
+        ),
+        'Baru saja',
+      );
+      expect(
+        StoryItem.formatRelativeTime(
+          now.subtract(const Duration(minutes: 15)),
+          now: now,
+        ),
+        '15 menit yang lalu',
+      );
+      expect(
+        StoryItem.formatRelativeTime(
+          now.subtract(const Duration(hours: 10)),
+          now: now,
+        ),
+        '10 jam yang lalu',
+      );
+      expect(
+        StoryItem.formatRelativeTime(
+          now.subtract(const Duration(days: 2)),
+          now: now,
+        ),
+        '2 hari yang lalu',
+      );
+    });
   });
 }
 

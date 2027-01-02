@@ -38,6 +38,8 @@ class _StoryViewerPageState extends State<StoryViewerPage>
     with SingleTickerProviderStateMixin {
   late List<String> _slides;
   late List<String> _slideIds;
+  late List<DateTime?> _slideCreatedAt;
+  late List<DateTime?> _slideExpiresAt;
   int _currentSlideIndex = 0;
 
   late AnimationController _progressController;
@@ -71,6 +73,8 @@ class _StoryViewerPageState extends State<StoryViewerPage>
     super.initState();
     _slides = List<String>.from(widget.story.effectiveSlides);
     _slideIds = List<String>.from(widget.story.slideIds);
+    _slideCreatedAt = List<DateTime?>.from(widget.story.slideCreatedAt);
+    _slideExpiresAt = List<DateTime?>.from(widget.story.slideExpiresAt);
 
     _progressController = AnimationController(
       vsync: this,
@@ -241,6 +245,12 @@ class _StoryViewerPageState extends State<StoryViewerPage>
       if (indexToRemove < _slideIds.length) {
         _slideIds.removeAt(indexToRemove);
       }
+      if (indexToRemove < _slideCreatedAt.length) {
+        _slideCreatedAt.removeAt(indexToRemove);
+      }
+      if (indexToRemove < _slideExpiresAt.length) {
+        _slideExpiresAt.removeAt(indexToRemove);
+      }
 
       if (_slides.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -293,10 +303,28 @@ class _StoryViewerPageState extends State<StoryViewerPage>
     }
   }
 
+  String? _currentSlideTimeAgo() {
+    DateTime? created;
+    if (_currentSlideIndex >= 0 &&
+        _currentSlideIndex < _slideCreatedAt.length) {
+      created = _slideCreatedAt[_currentSlideIndex];
+    }
+    if (created == null &&
+        _currentSlideIndex >= 0 &&
+        _currentSlideIndex < _slideExpiresAt.length) {
+      created = _slideExpiresAt[_currentSlideIndex]?.subtract(
+        const Duration(hours: 24),
+      );
+    }
+    if (created == null) return null;
+    return StoryItem.formatRelativeTime(created);
+  }
+
   @override
   Widget build(BuildContext context) {
     final story = widget.story;
     final String currentSlideAsset = _slides[_currentSlideIndex];
+    final String? slideTimeText = _currentSlideTimeAgo();
     final String avatarUrl = story.userAvatarUrl ??
         (story.imageUrl.isNotEmpty
             ? story.imageUrl
@@ -442,28 +470,69 @@ class _StoryViewerPageState extends State<StoryViewerPage>
 
                               const SizedBox(width: 12),
 
-                              // Nama Pengguna ("Your.Idol" dsb)
-                              Text(
-                                story.username,
-                                style: GoogleFonts.poppins(
-                                  color: Colors.white,
-                                  fontSize: 17.5,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.2,
+                              // Nama Pengguna ("Your.Idol" dsb) & Waktu Post Story
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            story.username,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.poppins(
+                                              color: Colors.white,
+                                              fontSize: 17.5,
+                                              fontWeight: FontWeight.w600,
+                                              letterSpacing: -0.2,
+                                              shadows: const [
+                                                Shadow(
+                                                  color: Colors.black45,
+                                                  blurRadius: 4,
+                                                  offset: Offset(0, 1),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+
+                                        // Lencana Centang Hijau Verified Sesuai Figma
+                                        if (story.isVerified) ...[
+                                          const SizedBox(width: 7),
+                                          const Icon(
+                                            Icons.verified,
+                                            color: Color(0xFF6DA260),
+                                            size: 19,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    if (slideTimeText != null) ...[
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        slideTimeText,
+                                        style: GoogleFonts.poppins(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.85,
+                                          ),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w400,
+                                          shadows: const [
+                                            Shadow(
+                                              color: Colors.black54,
+                                              blurRadius: 4,
+                                              offset: Offset(0, 1),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
-
-                              // Lencana Centang Hijau Verified Sesuai Figma
-                              if (story.isVerified) ...[
-                                const SizedBox(width: 7),
-                                const Icon(
-                                  Icons.verified,
-                                  color: Color(0xFF6DA260),
-                                  size: 19,
-                                ),
-                              ],
-
-                              const Spacer(),
 
                               // Tombol Hapus Story khusus pemilik akun
                               if (_isMyStory)
