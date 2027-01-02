@@ -113,6 +113,30 @@ class PostService {
     return liked;
   }
 
+  /// Ambil ID postingan yang sudah disimpan (bookmark) user secara paralel.
+  Future<Set<String>> fetchSavedPostIds(String uid, List<String> postIds) async {
+    final saved = <String>{};
+    if (uid.isEmpty || postIds.isEmpty) return saved;
+    final checks = postIds.map((postId) async {
+      try {
+        final doc = await _db
+            .collection('posts')
+            .doc(postId)
+            .collection('saves')
+            .doc(uid)
+            .get();
+        return doc.exists ? postId : null;
+      } catch (_) {
+        return null;
+      }
+    });
+    final results = await Future.wait(checks);
+    for (final id in results) {
+      if (id != null) saved.add(id);
+    }
+    return saved;
+  }
+
   /// Mengubah path gambar lokal menjadi data URI base64 agar tampil di semua perangkat teman
   /// tanpa memerlukan Firebase Storage berbayar atau localhost laptop masing-masing.
   static Future<String> prepareShareableImage(String rawPath) async {
@@ -185,6 +209,8 @@ class PostService {
       'longitude': ?longitude,
       'likeCount': 0,
       'commentCount': 0,
+      'shareCount': 0,
+      'saveCount': 0,
       'createdAt': FieldValue.serverTimestamp(),
     });
 
@@ -294,6 +320,58 @@ class PostService {
     }
 
     return isNowLiked;
+  }
+
+  /// Toggle simpan (bookmark) secara atomik di Firestore (fallback aman bila rules belum dideploy).
+  Future<bool?> toggleSave({required String postId}) async {
+    User? user;
+    try {
+      user = _auth.currentUser;
+    } catch (_) {
+      return null;
+    }
+    if (user == null || postId.trim().isEmpty) return null;
+
+    final postRef = _db.collection('posts').doc(postId.trim());
+    final saveRef = postRef.collection('saves').doc(user.uid);
+
+    try {
+      return await _db.runTransaction<bool>((tx) async {
+        final postSnap = await tx.get(postRef);
+        if (!postSnap.exists) return false;
+
+        final saveSnap = await tx.get(saveRef);
+        final currentSaves =
+            ((postSnap.data()?['saveCount'] as num?) ?? 0).toInt();
+
+        if (saveSnap.exists) {
+          tx.delete(saveRef);
+          tx.update(postRef, {
+            'saveCount': currentSaves > 0 ? currentSaves - 1 : 0,
+          });
+          return false;
+        } else {
+          tx.set(saveRef, {
+            'uid': user!.uid,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          tx.update(postRef, {'saveCount': currentSaves + 1});
+          return true;
+        }
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Tambah jumlah bagikan (shareCount) di Firestore secara non-blocking.
+  Future<void> incrementShareCount({required String postId}) async {
+    if (postId.trim().isEmpty) return;
+    try {
+      await _db.collection('posts').doc(postId.trim()).update({
+        'shareCount': FieldValue.increment(1),
+      });
+    } catch (_) {}
   }
 
   /// Stream komentar real-time untuk sebuah postingan Firestore.

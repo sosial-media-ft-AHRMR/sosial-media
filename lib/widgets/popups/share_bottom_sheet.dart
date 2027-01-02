@@ -20,6 +20,7 @@ class ShareBottomSheet extends StatelessWidget {
   final VoidCallback? onAddToStory;
   final VoidCallback? onCopyLink;
   final VoidCallback? onShareExternal;
+  final VoidCallback? onShared;
 
   const ShareBottomSheet({
     super.key,
@@ -33,6 +34,7 @@ class ShareBottomSheet extends StatelessWidget {
     this.onAddToStory,
     this.onCopyLink,
     this.onShareExternal,
+    this.onShared,
   });
 
   String get _resolvedShareUrl {
@@ -123,6 +125,7 @@ class ShareBottomSheet extends StatelessWidget {
     void copyLinkAction() {
       Navigator.pop(context);
       Clipboard.setData(ClipboardData(text: effectiveUrl));
+      onShared?.call();
       if (onCopyLink != null) {
         onCopyLink!();
       } else {
@@ -246,6 +249,7 @@ class ShareBottomSheet extends StatelessWidget {
                     label: 'Tambahkan ke\ncerita',
                     onTap: () {
                       Navigator.pop(context);
+                      onShared?.call();
                       if (onAddToStory != null) {
                         onAddToStory!();
                       } else {
@@ -277,6 +281,7 @@ class ShareBottomSheet extends StatelessWidget {
                   label: 'Bagikan',
                   onTap: () async {
                     Navigator.pop(context);
+                    onShared?.call();
                     if (onShareExternal != null) {
                       onShareExternal!();
                     } else {
@@ -290,6 +295,7 @@ class ShareBottomSheet extends StatelessWidget {
                   label: 'WhatsApp',
                   onTap: () async {
                     Navigator.pop(context);
+                    onShared?.call();
                     await _openWhatsApp(context);
                   },
                 ),
@@ -299,6 +305,7 @@ class ShareBottomSheet extends StatelessWidget {
                   label: 'Browser',
                   onTap: () async {
                     Navigator.pop(context);
+                    onShared?.call();
                     await _openExternalBrowser(context);
                   },
                 ),
@@ -374,6 +381,7 @@ Future<void> showShareBottomSheet(
   VoidCallback? onAddToStory,
   VoidCallback? onCopyLink,
   VoidCallback? onShareExternal,
+  VoidCallback? onShared,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -390,6 +398,7 @@ Future<void> showShareBottomSheet(
       onAddToStory: onAddToStory,
       onCopyLink: onCopyLink,
       onShareExternal: onShareExternal,
+      onShared: onShared,
     ),
   );
 }

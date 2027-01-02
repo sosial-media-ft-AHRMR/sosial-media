@@ -108,6 +108,34 @@ service cloud.firestore {
             && request.resource.data.commentCount is int
             && request.resource.data.commentCount == resource.data.get('commentCount', 0) + 1
           )
+          || (
+            request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['shareCount'])
+            && request.resource.data.shareCount is int
+            && request.resource.data.shareCount == resource.data.get('shareCount', 0) + 1
+          )
+          || (
+            request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['saveCount'])
+            && request.resource.data.saveCount is int
+            && (
+              (
+                request.resource.data.saveCount == resource.data.get('saveCount', 0) + 1
+                && !exists(/databases/$(database)/documents/posts/$(postId)/saves/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/posts/$(postId)/saves/$(request.auth.uid))
+              )
+              || (
+                (
+                  (resource.data.get('saveCount', 0) > 0
+                    && request.resource.data.saveCount == resource.data.get('saveCount', 0) - 1)
+                  || (resource.data.get('saveCount', 0) == 0
+                    && request.resource.data.saveCount == 0)
+                )
+                && exists(/databases/$(database)/documents/posts/$(postId)/saves/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/posts/$(postId)/saves/$(request.auth.uid))
+              )
+            )
+          )
         );
       allow delete: if isSignedIn()
         && resource.data.ownerUid == request.auth.uid;
@@ -115,6 +143,11 @@ service cloud.firestore {
       match /likes/{likerUid} {
         allow read: if isSignedIn();
         allow create, delete: if isOwner(likerUid);
+      }
+
+      match /saves/{saverUid} {
+        allow read: if isSignedIn();
+        allow create, delete: if isOwner(saverUid);
       }
 
       match /comments/{commentId} {

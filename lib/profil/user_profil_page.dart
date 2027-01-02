@@ -80,16 +80,22 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
       _userPostsSub =
           PostService.instance.streamUserPosts(_peerUid).listen((docs) async {
-        final likedIds = myUid != null && myUid.isNotEmpty
-            ? await PostService.instance
-                .fetchLikedPostIds(myUid, docs.map((d) => d.id).toList())
-            : <String>{};
+        final ids = docs.map((d) => d.id).toList();
+        final results = myUid != null && myUid.isNotEmpty
+            ? await Future.wait([
+                PostService.instance.fetchLikedPostIds(myUid, ids),
+                PostService.instance.fetchSavedPostIds(myUid, ids),
+              ])
+            : [<String>{}, <String>{}];
+        final likedIds = results[0];
+        final savedIds = results[1];
         if (!mounted) return;
         setState(() {
           _userFirestorePosts = docs
               .map((doc) => PostRepository.fromFirestoreDoc(
                     doc,
                     isLiked: likedIds.contains(doc.id),
+                    isSaved: savedIds.contains(doc.id),
                   ))
               .toList();
         });

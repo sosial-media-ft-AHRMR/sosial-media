@@ -60,6 +60,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
           .streamComments(widget.post.id)
           .listen((firestoreComments) {
         if (!mounted) return;
+        if (firestoreComments.length > _activePost.commentCount) {
+          PostRepository.incrementCommentLocal(
+            widget.post.id,
+            exactCount: firestoreComments.length,
+          );
+        }
         setState(() {
           _comments = firestoreComments
               .map((c) => {
@@ -174,6 +180,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
       return;
     }
 
+    final inRepo = PostRepository.postsNotifier.value
+        .any((p) => p.id == widget.post.id);
+    if (inRepo) {
+      PostRepository.incrementCommentLocal(widget.post.id);
+    } else {
+      setState(() {
+        widget.post.commentCount += 1;
+      });
+    }
+
     final saved = await ApiService.createComment(
       postId: widget.post.id,
       commentText: text,
@@ -253,6 +269,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                   postLocation: activePost.displayLocation,
                                   latitude: activePost.latitude,
                                   longitude: activePost.longitude,
+                                  onShared: () {
+                                    final inRepo = PostRepository
+                                        .postsNotifier.value
+                                        .any((p) => p.id == activePost.id);
+                                    if (inRepo) {
+                                      PostRepository.incrementShare(
+                                        activePost.id,
+                                      );
+                                    } else {
+                                      setState(() {
+                                        activePost.shareCount += 1;
+                                      });
+                                    }
+                                  },
                                 );
                               },
                             ),

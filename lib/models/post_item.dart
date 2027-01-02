@@ -74,6 +74,9 @@ class PostItem {
   bool isLiked;
   bool isSaved;
   int likeCount;
+  int commentCount;
+  int shareCount;
+  int saveCount;
   bool disableShare;
   bool disableComments;
   final bool isFromFirestore;
@@ -93,6 +96,9 @@ class PostItem {
     this.isLiked = false,
     this.isSaved = false,
     this.likeCount = 128,
+    this.commentCount = 0,
+    this.shareCount = 0,
+    this.saveCount = 0,
     this.disableShare = false,
     this.disableComments = false,
     this.isFromFirestore = false,
@@ -134,6 +140,9 @@ class PostItem {
     bool? isLiked,
     bool? isSaved,
     int? likeCount,
+    int? commentCount,
+    int? shareCount,
+    int? saveCount,
     bool? disableShare,
     bool? disableComments,
     bool? isFromFirestore,
@@ -153,6 +162,9 @@ class PostItem {
       isLiked: isLiked ?? this.isLiked,
       isSaved: isSaved ?? this.isSaved,
       likeCount: likeCount ?? this.likeCount,
+      commentCount: commentCount ?? this.commentCount,
+      shareCount: shareCount ?? this.shareCount,
+      saveCount: saveCount ?? this.saveCount,
       disableShare: disableShare ?? this.disableShare,
       disableComments: disableComments ?? this.disableComments,
       isFromFirestore: isFromFirestore ?? this.isFromFirestore,
@@ -175,6 +187,9 @@ class PostItem {
     'isLiked': isLiked,
     'isSaved': isSaved,
     'likeCount': likeCount,
+    'commentCount': commentCount,
+    'shareCount': shareCount,
+    'saveCount': saveCount,
     'disableShare': disableShare,
     'disableComments': disableComments,
   };
@@ -198,6 +213,9 @@ class PostItem {
       isLiked: (map['isLiked'] as bool?) ?? false,
       isSaved: (map['isSaved'] as bool?) ?? true,
       likeCount: (map['likeCount'] as num?)?.toInt() ?? 0,
+      commentCount: (map['commentCount'] as num?)?.toInt() ?? 0,
+      shareCount: (map['shareCount'] as num?)?.toInt() ?? 0,
+      saveCount: (map['saveCount'] as num?)?.toInt() ?? 0,
       disableShare: map['disableShare'] == true,
       disableComments: map['disableComments'] == true,
     );
@@ -207,6 +225,12 @@ class PostItem {
   factory PostItem.fromJson(Map<String, dynamic> json) {
     final rawLikes = json['like_count'] ?? json['likes_count'] ?? 0;
     final parsedLikes = int.tryParse(rawLikes.toString()) ?? 0;
+    final rawComments = json['comment_count'] ?? json['comments_count'] ?? 0;
+    final parsedComments = int.tryParse(rawComments.toString()) ?? 0;
+    final rawShares = json['share_count'] ?? json['shares_count'] ?? 0;
+    final parsedShares = int.tryParse(rawShares.toString()) ?? 0;
+    final rawSaves = json['save_count'] ?? json['saves_count'] ?? 0;
+    final parsedSaves = int.tryParse(rawSaves.toString()) ?? 0;
     final rawLiked = json['is_liked'];
     final isLiked = rawLiked == true || rawLiked == 1 || rawLiked == '1';
 
@@ -247,6 +271,9 @@ class PostItem {
       isLiked: isLiked,
       isSaved: false,
       likeCount: parsedLikes,
+      commentCount: parsedComments,
+      shareCount: parsedShares,
+      saveCount: parsedSaves,
     );
   }
 
@@ -268,6 +295,10 @@ class PostRepository {
   static String? _boundAuthUid;
   static List<PostItem> _firestorePosts = [];
   static List<PostItem> _apiPosts = [];
+  static final Map<String, bool> _localSavedOverrides = <String, bool>{};
+  static final Map<String, int> _localSaveCountOverrides = <String, int>{};
+  static final Map<String, int> _localShareCountOverrides = <String, int>{};
+  static final Map<String, int> _localCommentCountOverrides = <String, int>{};
 
   static String _safeCurrentUid() {
     try {
@@ -342,6 +373,7 @@ class PostRepository {
   static PostItem fromFirestoreDoc(
     DocumentSnapshot<Map<String, dynamic>> doc, {
     bool isLiked = false,
+    bool isSaved = false,
   }) {
     final d = doc.data() ?? const <String, dynamic>{};
     DateTime createdAt = DateTime.now();
@@ -349,6 +381,14 @@ class PostRepository {
     if (rawTime is Timestamp) {
       createdAt = rawTime.toDate();
     }
+    final resolvedSaved = _localSavedOverrides[doc.id] ?? isSaved;
+    final remoteCommentCount = ((d['commentCount'] as num?) ?? 0).toInt();
+    final remoteShareCount = ((d['shareCount'] as num?) ?? 0).toInt();
+    final remoteSaveCount = ((d['saveCount'] as num?) ?? 0).toInt();
+    final localCommentOverride = _localCommentCountOverrides[doc.id];
+    final localShareOverride = _localShareCountOverrides[doc.id];
+    final localSaveOverride = _localSaveCountOverrides[doc.id];
+
     return PostItem(
       id: doc.id,
       ownerUid: d['ownerUid']?.toString(),
@@ -362,7 +402,17 @@ class PostRepository {
       caption: (d['caption'] ?? '').toString(),
       isVerified: true,
       isLiked: isLiked,
+      isSaved: resolvedSaved,
       likeCount: ((d['likeCount'] as num?) ?? 0).toInt(),
+      commentCount: localCommentOverride != null &&
+              localCommentOverride > remoteCommentCount
+          ? localCommentOverride
+          : remoteCommentCount,
+      shareCount: localShareOverride != null &&
+              localShareOverride > remoteShareCount
+          ? localShareOverride
+          : remoteShareCount,
+      saveCount: localSaveOverride ?? remoteSaveCount,
       disableShare: d['disableShare'] == true,
       disableComments: d['disableComments'] == true,
       isFromFirestore: true,
@@ -375,13 +425,19 @@ class PostRepository {
       _firestoreSub = PostService.instance.streamPosts().listen(
         (docs) async {
           final uid = AuthService.instance.currentUser?.uid ?? '';
-          final likedIds = await PostService.instance
-              .fetchLikedPostIds(uid, docs.map((d) => d.id).toList());
+          final ids = docs.map((d) => d.id).toList();
+          final results = await Future.wait([
+            PostService.instance.fetchLikedPostIds(uid, ids),
+            PostService.instance.fetchSavedPostIds(uid, ids),
+          ]);
+          final likedIds = results[0];
+          final savedIds = results[1];
 
           _firestorePosts = docs
               .map((doc) => fromFirestoreDoc(
                     doc,
                     isLiked: likedIds.contains(doc.id),
+                    isSaved: savedIds.contains(doc.id),
                   ))
               .toList();
           _emitMergedPosts();
@@ -422,9 +478,50 @@ class PostRepository {
   /// Mengubah status bookmark/simpan pada postingan dan memberi tahu Feed & Bookmark
   static void toggleSave(String postId) {
     final currentList = List<PostItem>.from(postsNotifier.value);
+    bool isFirestorePost = false;
     for (final p in currentList) {
       if (p.id == postId) {
-        p.isSaved = !p.isSaved;
+        final nextSaved = !p.isSaved;
+        p.isSaved = nextSaved;
+        p.saveCount += nextSaved ? 1 : -1;
+        if (p.saveCount < 0) p.saveCount = 0;
+        _localSavedOverrides[postId] = nextSaved;
+        _localSaveCountOverrides[postId] = p.saveCount;
+        isFirestorePost = p.isFromFirestore;
+        break;
+      }
+    }
+    postsNotifier.value = currentList;
+    if (isFirestorePost) {
+      unawaited(PostService.instance.toggleSave(postId: postId));
+    }
+  }
+
+  /// Menambah jumlah bagikan (share) pada postingan dan memberi tahu seluruh tampilan.
+  static void incrementShare(String postId) {
+    final currentList = List<PostItem>.from(postsNotifier.value);
+    bool isFirestorePost = false;
+    for (final p in currentList) {
+      if (p.id == postId) {
+        p.shareCount += 1;
+        _localShareCountOverrides[postId] = p.shareCount;
+        isFirestorePost = p.isFromFirestore;
+        break;
+      }
+    }
+    postsNotifier.value = currentList;
+    if (isFirestorePost) {
+      unawaited(PostService.instance.incrementShareCount(postId: postId));
+    }
+  }
+
+  /// Menambah jumlah komentar lokal pada postingan.
+  static void incrementCommentLocal(String postId, {int? exactCount}) {
+    final currentList = List<PostItem>.from(postsNotifier.value);
+    for (final p in currentList) {
+      if (p.id == postId) {
+        p.commentCount = exactCount ?? (p.commentCount + 1);
+        _localCommentCountOverrides[postId] = p.commentCount;
         break;
       }
     }

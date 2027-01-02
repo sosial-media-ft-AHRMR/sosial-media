@@ -218,6 +218,8 @@ class FeedPageState extends State<FeedPage> {
                                   postAuthor: post.username,
                                   postUrl:
                                       'https://qcumber.app/post/${post.id}',
+                                  onShared: () =>
+                                      PostRepository.incrementShare(post.id),
                                 );
                               },
                               onMenuTap: () {

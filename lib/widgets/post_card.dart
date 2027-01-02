@@ -10,6 +10,7 @@ import '../models/post_item.dart';
 import '../mode_gelap_terang/theme_controller.dart';
 import '../services/api_service.dart';
 import '../theme/qcumber_colors.dart';
+import 'full_photo_viewer_page.dart';
 import 'location_picker_page.dart';
 import 'popups/post_options_sheet.dart';
 import 'popups/share_bottom_sheet.dart';
@@ -127,10 +128,15 @@ class _PostCardState extends State<PostCard> {
             child: Stack(
               children: [
                 // Gambar Utama yang dipotong menggunakan NotchedPhotoClipper
+                // Ketuk area foto untuk melihat versi penuh (full image viewer)
                 Positioned.fill(
                   child: ClipPath(
                     clipper: const NotchedPhotoClipper(),
-                    child: _buildPostImage(post.postImageUrl),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => FullPhotoViewerPage.open(context, post),
+                      child: _buildPostImage(post.postImageUrl),
+                    ),
                   ),
                 ),
 
@@ -425,6 +431,7 @@ class _PostCardState extends State<PostCard> {
                               context,
                               postAuthor: post.username,
                               postUrl: 'https://qcumber.app/post/${post.id}',
+                              onShared: () => _handleShared(post),
                             );
                           }
                         },
@@ -450,6 +457,8 @@ class _PostCardState extends State<PostCard> {
                               PostRepository.toggleSave(post.id);
                             } else {
                               post.isSaved = !post.isSaved;
+                              post.saveCount += post.isSaved ? 1 : -1;
+                              if (post.saveCount < 0) post.saveCount = 0;
                             }
                           });
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -480,6 +489,73 @@ class _PostCardState extends State<PostCard> {
                     ],
                   ),
                 ),
+
+                // 3. Jumlah Suka, Komentar, Bagikan, & Disimpan
+                // Berada di samping ikon bookmark dan masih di dalam area foto
+                Positioned(
+                  left: 190,
+                  right: 10,
+                  bottom: 7,
+                  child: IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.48),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildPhotoCountStat(
+                                icon: post.isLiked
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                iconColor: post.isLiked
+                                    ? const Color(0xFFFF5A5F)
+                                    : Colors.white,
+                                count: post.likeCount,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildPhotoCountStat(
+                                icon: Icons.chat_bubble_outline_rounded,
+                                iconColor: Colors.white,
+                                count: post.commentCount,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildPhotoCountStat(
+                                icon: Icons.send_rounded,
+                                iconColor: Colors.white,
+                                count: post.shareCount,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildPhotoCountStat(
+                                icon: post.isSaved
+                                    ? Icons.bookmark_rounded
+                                    : Icons.bookmark_border_rounded,
+                                iconColor: post.isSaved
+                                    ? const Color(0xFFC7E39F)
+                                    : Colors.white,
+                                count: post.saveCount,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -504,6 +580,53 @@ class _PostCardState extends State<PostCard> {
           _buildCaptionSection(post),
         ],
       ),
+    );
+  }
+
+  void _handleShared(PostItem post) {
+    final inRepo =
+        PostRepository.postsNotifier.value.any((p) => p.id == post.id);
+    if (inRepo) {
+      PostRepository.incrementShare(post.id);
+    } else if (mounted) {
+      setState(() {
+        post.shareCount += 1;
+      });
+    }
+  }
+
+  String _formatCompactCount(int count) {
+    if (count < 0) return '0';
+    if (count < 1000) return '$count';
+    if (count < 1000000) {
+      final value = count / 1000;
+      final str = value.toStringAsFixed(value >= 10 || count % 1000 == 0 ? 0 : 1);
+      return '${str}K';
+    }
+    final value = count / 1000000;
+    return '${value.toStringAsFixed(1)}M';
+  }
+
+  Widget _buildPhotoCountStat({
+    required IconData icon,
+    required Color iconColor,
+    required int count,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 12, color: iconColor),
+        const SizedBox(width: 3),
+        Text(
+          _formatCompactCount(count),
+          style: GoogleFonts.poppins(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+            height: 1.0,
+          ),
+        ),
+      ],
     );
   }
 
