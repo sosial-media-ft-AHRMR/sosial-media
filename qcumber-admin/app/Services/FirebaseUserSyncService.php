@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -22,14 +23,18 @@ class FirebaseUserSyncService
         return $fbEmail !== '' && $fbPass !== '';
     }
 
+    public function needsBackgroundSync(): bool
+    {
+        return $this->isConfigured() && !Cache::has('qcumber_fb_auto_synced');
+    }
+
     public function sync(Request $request, bool $force = false): bool
     {
-        $lastSync = (int) $request->session()->get('qcumber_fb_sync_at', 0);
-        if (!$force && (time() - $lastSync) < 20) {
-            return (bool) $request->session()->get('qcumber_fb_sync_ok', false);
+        if (!$force && Cache::has('qcumber_fb_auto_synced')) {
+            return (bool) Cache::get('qcumber_fb_sync_ok', true);
         }
 
-        $token = $this->getBearerToken();
+        $token = $this->getBearerToken($force);
         if ($token === null) {
             $request->session()->put('qcumber_fb_sync_ok', false);
             $request->session()->put(
@@ -39,16 +44,27 @@ class FirebaseUserSyncService
             return false;
         }
 
-        $request->session()->put('qcumber_fb_sync_at', time());
+        // Tandai cooldown 90 detik agar request paralel tidak menumpuk
+        Cache::put('qcumber_fb_auto_synced', time(), 90);
 
         try {
-            $this->ensureMySqlSchema($request);
+            $this->ensureMySqlSchema();
 
             $projectId = trim((string) env('QCUMBER_FIREBASE_PROJECT_ID', 'qcumber-508fa'));
             $dbBase = 'https://firestore.googleapis.com/v1/projects/' . rawurlencode($projectId) . '/databases/(default)/documents';
 
+            // Ambil users, posts, stories secara PARALEL (1 round-trip)
+            $topResponses = Http::pool(fn ($pool) => [
+                $pool->as('users')->timeout(8)->withToken($token)->get($dbBase . '/users', ['pageSize' => 100]),
+                $pool->as('posts')->timeout(8)->withToken($token)->get($dbBase . '/posts', ['pageSize' => 100]),
+                $pool->as('stories')->timeout(8)->withToken($token)->get($dbBase . '/stories', ['pageSize' => 100]),
+            ]);
+
+            $userDocs = $this->extractPooledDocuments($topResponses['users'] ?? null, $dbBase . '/users', $token);
+            $postDocs = $this->extractPooledDocuments($topResponses['posts'] ?? null, $dbBase . '/posts', $token);
+            $storyDocs = $this->extractPooledDocuments($topResponses['stories'] ?? null, $dbBase . '/stories', $token);
+
             // 1. Sync USERS
-            $userDocs = $this->fetchAllDocuments($dbBase . '/users', $token);
             if ($userDocs !== null) {
                 $firestoreUids = [];
                 foreach ($userDocs as $doc) {
@@ -94,7 +110,6 @@ class FirebaseUserSyncService
                     }
                 }
 
-                // Hapus user contoh / yang sudah dihapus dari Firestore agar data sama persis
                 if (!empty($firestoreUids)) {
                     DB::table('users')->whereNotIn('uid', $firestoreUids)->delete();
                 } else {
@@ -102,10 +117,10 @@ class FirebaseUserSyncService
                 }
             }
 
-            // 2. Sync POSTS + LIKES + COMMENTS
-            $postDocs = $this->fetchAllDocuments($dbBase . '/posts', $token);
+            // 2. Sync POSTS + ambil LIKES & COMMENTS secara PARALEL
             if ($postDocs !== null) {
                 $syncedFirebasePostIds = [];
+                $postIdMap = [];
 
                 foreach ($postDocs as $doc) {
                     $fields = $doc['fields'] ?? null;
@@ -154,57 +169,83 @@ class FirebaseUserSyncService
                             'created_at' => $createdAt,
                         ]));
                     }
+                    $postIdMap[$fbPostId] = $mysqlPostId;
+                }
 
-                    // Sync subcollection likes
-                    $likeDocs = $this->fetchAllDocuments($dbBase . '/posts/' . rawurlencode($fbPostId) . '/likes', $token);
-                    if ($likeDocs !== null) {
-                        DB::table('likes')->where('post_id', $mysqlPostId)->delete();
-                        foreach ($likeDocs as $ld) {
-                            $lFields = $ld['fields'] ?? [];
-                            $likerUid = $this->fieldString(is_array($lFields) ? $lFields : [], 'uid')
-                                ?? $this->docIdFromName($ld['name'] ?? '');
-                            if ($likerUid !== null && $likerUid !== '') {
-                                $this->ensureUserExists($likerUid, 'Pengguna');
-                                DB::table('likes')->insertOrIgnore([
+                // Pool paralel untuk semua likes & comments sekaligus
+                if (!empty($postIdMap)) {
+                    $subResponses = Http::pool(function ($pool) use ($postIdMap, $dbBase, $token) {
+                        $reqs = [];
+                        foreach ($postIdMap as $fbPostId => $mysqlPostId) {
+                            $reqs[] = $pool->as('likes_' . $fbPostId)
+                                ->timeout(6)
+                                ->withToken($token)
+                                ->get($dbBase . '/posts/' . rawurlencode($fbPostId) . '/likes', ['pageSize' => 100]);
+                            $reqs[] = $pool->as('comments_' . $fbPostId)
+                                ->timeout(6)
+                                ->withToken($token)
+                                ->get($dbBase . '/posts/' . rawurlencode($fbPostId) . '/comments', ['pageSize' => 100]);
+                        }
+                        return $reqs;
+                    });
+
+                    foreach ($postIdMap as $fbPostId => $mysqlPostId) {
+                        $likeDocs = $this->extractPooledDocuments(
+                            $subResponses['likes_' . $fbPostId] ?? null,
+                            $dbBase . '/posts/' . rawurlencode($fbPostId) . '/likes',
+                            $token
+                        );
+                        if ($likeDocs !== null) {
+                            DB::table('likes')->where('post_id', $mysqlPostId)->delete();
+                            foreach ($likeDocs as $ld) {
+                                $lFields = $ld['fields'] ?? [];
+                                $likerUid = $this->fieldString(is_array($lFields) ? $lFields : [], 'uid')
+                                    ?? $this->docIdFromName($ld['name'] ?? '');
+                                if ($likerUid !== null && $likerUid !== '') {
+                                    $this->ensureUserExists($likerUid, 'Pengguna');
+                                    DB::table('likes')->insertOrIgnore([
+                                        'post_id' => $mysqlPostId,
+                                        'user_uid' => $likerUid,
+                                    ]);
+                                }
+                            }
+                        }
+
+                        $commentDocs = $this->extractPooledDocuments(
+                            $subResponses['comments_' . $fbPostId] ?? null,
+                            $dbBase . '/posts/' . rawurlencode($fbPostId) . '/comments',
+                            $token
+                        );
+                        if ($commentDocs !== null) {
+                            DB::table('comments')->where('post_id', $mysqlPostId)->delete();
+                            foreach ($commentDocs as $cd) {
+                                $cFields = $cd['fields'] ?? [];
+                                if (!is_array($cFields)) {
+                                    continue;
+                                }
+                                $cUid = $this->fieldString($cFields, 'userUid');
+                                $cName = $this->fieldString($cFields, 'username') ?? 'Pengguna';
+                                $cAvatar = $this->fieldString($cFields, 'userAvatarUrl');
+                                $cText = $this->fieldString($cFields, 'commentText') ?? '';
+                                $cTime = $this->parseDateTime(
+                                    $this->fieldString($cFields, 'createdAt') ?? ($cd['createTime'] ?? null)
+                                );
+                                if ($cUid === null || $cUid === '' || $cText === '') {
+                                    continue;
+                                }
+                                $this->ensureUserExists($cUid, $cName, $cAvatar);
+                                DB::table('comments')->insert([
                                     'post_id' => $mysqlPostId,
-                                    'user_uid' => $likerUid,
+                                    'user_uid' => $cUid,
+                                    'firebase_id' => $this->docIdFromName($cd['name'] ?? ''),
+                                    'comment_text' => $cText,
+                                    'created_at' => $cTime,
                                 ]);
                             }
                         }
                     }
-
-                    // Sync subcollection comments
-                    $commentDocs = $this->fetchAllDocuments($dbBase . '/posts/' . rawurlencode($fbPostId) . '/comments', $token);
-                    if ($commentDocs !== null) {
-                        DB::table('comments')->where('post_id', $mysqlPostId)->delete();
-                        foreach ($commentDocs as $cd) {
-                            $cFields = $cd['fields'] ?? [];
-                            if (!is_array($cFields)) {
-                                continue;
-                            }
-                            $cUid = $this->fieldString($cFields, 'userUid');
-                            $cName = $this->fieldString($cFields, 'username') ?? 'Pengguna';
-                            $cAvatar = $this->fieldString($cFields, 'userAvatarUrl');
-                            $cText = $this->fieldString($cFields, 'commentText') ?? '';
-                            $cTime = $this->parseDateTime(
-                                $this->fieldString($cFields, 'createdAt') ?? ($cd['createTime'] ?? null)
-                            );
-                            if ($cUid === null || $cUid === '' || $cText === '') {
-                                continue;
-                            }
-                            $this->ensureUserExists($cUid, $cName, $cAvatar);
-                            DB::table('comments')->insert([
-                                'post_id' => $mysqlPostId,
-                                'user_uid' => $cUid,
-                                'firebase_id' => $this->docIdFromName($cd['name'] ?? ''),
-                                'comment_text' => $cText,
-                                'created_at' => $cTime,
-                            ]);
-                        }
-                    }
                 }
 
-                // Hapus postingan contoh / yang sudah terhapus di Firestore
                 if (!empty($syncedFirebasePostIds)) {
                     DB::table('posts')
                         ->whereNull('firebase_id')
@@ -216,7 +257,6 @@ class FirebaseUserSyncService
             }
 
             // 3. Sync STORIES
-            $storyDocs = $this->fetchAllDocuments($dbBase . '/stories', $token);
             if ($storyDocs !== null) {
                 $syncedStoryIds = [];
                 foreach ($storyDocs as $doc) {
@@ -271,20 +311,27 @@ class FirebaseUserSyncService
                 }
             }
 
-            // Hapus report dummy (uid_*) jika masih ada
             DB::table('reports')->where('user_uid', 'like', 'uid\_%')->delete();
 
+            self::forgetHeaderCache();
+            Cache::put('qcumber_fb_sync_ok', true, 3600);
+            $note = 'Tersinkron langsung dengan Cloud Firestore pada ' . date('H:i:s');
             $request->session()->put('qcumber_fb_sync_ok', true);
-            $request->session()->put(
-                'qcumber_fb_sync_note',
-                'Tersinkron langsung dengan Cloud Firestore pada ' . date('H:i:s')
-            );
+            $request->session()->put('qcumber_fb_sync_note', $note);
             return true;
         } catch (Throwable $e) {
+            Cache::put('qcumber_fb_sync_ok', false, 300);
             $request->session()->put('qcumber_fb_sync_ok', false);
             $request->session()->put('qcumber_fb_sync_note', 'Gagal sinkronisasi Firestore: ' . $e->getMessage());
             return false;
         }
+    }
+
+    public static function forgetHeaderCache(): void
+    {
+        Cache::forget('qcumber_admin_nav_meta');
+        Cache::forget('qcumber_admin_notif_items_8');
+        Cache::forget('qcumber_admin_notif_items_15');
     }
 
     public function deleteFirestoreDocument(string $collection, ?string $firebaseId): void
@@ -332,9 +379,9 @@ class FirebaseUserSyncService
         }
     }
 
-    private function ensureMySqlSchema(Request $request): void
+    private function ensureMySqlSchema(): void
     {
-        if ($request->session()->get('qcumber_schema_upgraded') === true) {
+        if (Cache::has('qcumber_schema_upgraded_v1')) {
             return;
         }
 
@@ -352,9 +399,9 @@ class FirebaseUserSyncService
             if (!Schema::hasColumn('comments', 'firebase_id')) {
                 DB::statement('ALTER TABLE `comments` ADD COLUMN `firebase_id` VARCHAR(128) NULL AFTER `id`');
             }
-            $request->session()->put('qcumber_schema_upgraded', true);
+            Cache::put('qcumber_schema_upgraded_v1', true, 86400);
         } catch (Throwable) {
-            // Abaikan jika SQLite (unit test) atau izin DDL tidak diperlukan
+            // Abaikan jika SQLite (unit test)
         }
     }
 
@@ -379,40 +426,64 @@ class FirebaseUserSyncService
     /**
      * @return array<int, array<string, mixed>>|null
      */
-    private function fetchAllDocuments(string $url, string $token): ?array
+    private function extractPooledDocuments(mixed $resp, string $url, string $token): ?array
     {
+        if ($resp === null || $resp instanceof Throwable || !method_exists($resp, 'successful') || !$resp->successful()) {
+            return null;
+        }
         $all = [];
-        $pageToken = null;
-        for ($page = 0; $page < 10; $page++) {
-            $params = ['pageSize' => 100];
-            if ($pageToken !== null) {
-                $params['pageToken'] = $pageToken;
+        $data = $resp->json();
+        if (!is_array($data)) {
+            return null;
+        }
+        if (!empty($data['documents']) && is_array($data['documents'])) {
+            foreach ($data['documents'] as $doc) {
+                if (is_array($doc)) {
+                    $all[] = $doc;
+                }
             }
-            $resp = Http::timeout(8)->withToken($token)->get($url, $params);
-            if (!$resp->successful()) {
-                return $page === 0 ? null : $all;
-            }
-            $data = $resp->json();
-            if (!is_array($data)) {
+        }
+        $pageToken = !empty($data['nextPageToken']) ? (string) $data['nextPageToken'] : null;
+        for ($page = 1; $page < 10 && $pageToken !== null; $page++) {
+            $nextResp = Http::timeout(8)->withToken($token)->get($url, [
+                'pageSize' => 100,
+                'pageToken' => $pageToken,
+            ]);
+            if (!$nextResp->successful()) {
                 break;
             }
-            if (!empty($data['documents']) && is_array($data['documents'])) {
-                foreach ($data['documents'] as $doc) {
+            $nextData = $nextResp->json();
+            if (!is_array($nextData)) {
+                break;
+            }
+            if (!empty($nextData['documents']) && is_array($nextData['documents'])) {
+                foreach ($nextData['documents'] as $doc) {
                     if (is_array($doc)) {
                         $all[] = $doc;
                     }
                 }
             }
-            $pageToken = !empty($data['nextPageToken']) ? (string) $data['nextPageToken'] : null;
-            if ($pageToken === null) {
-                break;
-            }
+            $pageToken = !empty($nextData['nextPageToken']) ? (string) $nextData['nextPageToken'] : null;
         }
         return $all;
     }
 
     private function findServiceAccount(): ?array
     {
+        $rawJson = trim((string) env('QCUMBER_FIREBASE_SA_JSON', ''));
+        if ($rawJson !== '') {
+            $decoded = json_decode($rawJson, true);
+            if (!is_array($decoded)) {
+                $b64Decoded = base64_decode($rawJson, true);
+                if (is_string($b64Decoded)) {
+                    $decoded = json_decode($b64Decoded, true);
+                }
+            }
+            if (is_array($decoded) && !empty($decoded['client_email']) && !empty($decoded['private_key'])) {
+                return $decoded;
+            }
+        }
+
         $candidates = [];
         $envPath = trim((string) env('QCUMBER_FIREBASE_SA_PATH', ''));
         if ($envPath !== '') {
@@ -440,8 +511,15 @@ class FirebaseUserSyncService
         return null;
     }
 
-    private function getBearerToken(): ?string
+    private function getBearerToken(bool $forceRefresh = false): ?string
     {
+        if (!$forceRefresh) {
+            $cached = Cache::get('qcumber_fb_oauth_token');
+            if (is_string($cached) && $cached !== '') {
+                return $cached;
+            }
+        }
+
         $sa = $this->findServiceAccount();
         if ($sa !== null && function_exists('openssl_sign')) {
             $now = time();
@@ -462,7 +540,9 @@ class FirebaseUserSyncService
                     'assertion' => $jwt,
                 ]);
                 if ($tokenResp->successful() && !empty($tokenResp->json('access_token'))) {
-                    return (string) $tokenResp->json('access_token');
+                    $tok = (string) $tokenResp->json('access_token');
+                    Cache::put('qcumber_fb_oauth_token', $tok, 3000);
+                    return $tok;
                 }
             }
         }
@@ -470,7 +550,11 @@ class FirebaseUserSyncService
         $fbEmail = trim((string) env('QCUMBER_FIREBASE_EMAIL', ''));
         $fbPass = (string) env('QCUMBER_FIREBASE_PASSWORD', '');
         if ($fbEmail !== '' && $fbPass !== '') {
-            return $this->verifyEmailPassword($fbEmail, $fbPass);
+            $tok = $this->verifyEmailPassword($fbEmail, $fbPass);
+            if ($tok !== null) {
+                Cache::put('qcumber_fb_oauth_token', $tok, 2700);
+                return $tok;
+            }
         }
 
         return null;

@@ -59,7 +59,15 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: (
+                    (str_contains((string) env('DB_HOST', ''), 'tidbcloud.com') || (string) env('DB_PORT', '') === '4000')
+                        ? (is_file('/etc/ssl/certs/ca-certificates.crt')
+                            ? '/etc/ssl/certs/ca-certificates.crt'
+                            : (is_file('/etc/pki/tls/certs/ca-bundle.crt')
+                                ? '/etc/pki/tls/certs/ca-bundle.crt'
+                                : (is_file('/etc/ssl/cert.pem') ? '/etc/ssl/cert.pem' : null)))
+                        : null
+                ),
             ]) : [],
         ],
 

@@ -12,8 +12,6 @@ class DashboardController extends Controller
 {
     public function index(Request $request, FirebaseUserSyncService $syncService)
     {
-        $syncService->sync($request);
-
         $totalUsers = 0;
         $usersWithFcm = 0;
         $totalPosts = 0;
@@ -290,8 +288,6 @@ class DashboardController extends Controller
 
     public function systemStatus(Request $request, FirebaseUserSyncService $syncService)
     {
-        $syncService->sync($request);
-
         $tables = [];
         $mysqlVersion = '-';
         $dbName = (string) config('database.connections.mysql.database');
@@ -352,6 +348,15 @@ class DashboardController extends Controller
         }
 
         return redirect()->route($route)->with('flash_error', $note !== '' ? $note : 'Sinkronisasi Firestore belum aktif. Hubungkan akun Firebase terlebih dahulu.');
+    }
+
+    public function syncFirebaseBg(Request $request, FirebaseUserSyncService $syncService)
+    {
+        $ok = $syncService->sync($request, false);
+        return response()->json([
+            'ok' => $ok,
+            'note' => (string) $request->session()->get('qcumber_fb_sync_note', ''),
+        ]);
     }
 
     public function connectFirebase(Request $request, FirebaseUserSyncService $syncService)

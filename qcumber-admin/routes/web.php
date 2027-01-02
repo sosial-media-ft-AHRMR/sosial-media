@@ -23,6 +23,7 @@ Route::middleware('admin.auth')->group(function () {
     Route::get('/search', [DashboardController::class, 'search'])->name('admin.search');
     Route::get('/system-status', [DashboardController::class, 'systemStatus'])->name('admin.system');
     Route::post('/sync-firebase', [DashboardController::class, 'syncFirebase'])->name('admin.syncFirebase');
+    Route::post('/sync-firebase-bg', [DashboardController::class, 'syncFirebaseBg'])->name('admin.syncFirebaseBg');
     Route::post('/system-status/firebase-connect', [DashboardController::class, 'connectFirebase'])->name('admin.connectFirebase');
 
     Route::get('/users', [UserController::class, 'index'])->name('users.index');

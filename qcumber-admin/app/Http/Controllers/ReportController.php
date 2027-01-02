@@ -12,9 +12,8 @@ class ReportController extends Controller
 {
     public const ALLOWED_STATUSES = ['Pending', 'Diproses', 'Selesai'];
 
-    public function index(Request $request, FirebaseUserSyncService $syncService)
+    public function index(Request $request)
     {
-        $syncService->sync($request);
         $statusFilter = trim((string) $request->query('status', ''));
         if (!in_array($statusFilter, self::ALLOWED_STATUSES, true)) {
             $statusFilter = '';
@@ -95,6 +94,7 @@ class ReportController extends Controller
 
         try {
             DB::table('reports')->where('id', $id)->update(['status' => $newStatus]);
+            FirebaseUserSyncService::forgetHeaderCache();
 
             return redirect()
                 ->route('reports.index', $redirectParams)
