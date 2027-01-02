@@ -44,8 +44,8 @@ class FirebaseUserSyncService
             return false;
         }
 
-        // Tandai cooldown 90 detik agar request paralel tidak menumpuk
-        Cache::put('qcumber_fb_auto_synced', time(), 90);
+        // Tandai cooldown 180 detik agar request paralel tidak menumpuk
+        Cache::put('qcumber_fb_auto_synced', time(), 180);
 
         try {
             $this->ensureMySqlSchema();

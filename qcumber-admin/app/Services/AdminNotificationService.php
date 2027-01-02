@@ -64,8 +64,11 @@ class AdminNotificationService
             // 1. Notifikasi Like
             $likes = DB::select(
                 "SELECT l.id, l.post_id, l.user_uid,
-                        u.name AS actor_name, u.username AS actor_username, u.photo_url AS actor_photo,
-                        p.caption AS post_caption, p.image_url AS post_image, p.created_at AS post_created_at,
+                        u.name AS actor_name, u.username AS actor_username,
+                        CASE WHEN u.photo_url LIKE 'data:image/%' THEN '__data__' ELSE u.photo_url END AS actor_photo,
+                        p.caption AS post_caption,
+                        CASE WHEN p.image_url LIKE 'data:image/%' THEN '__data__' ELSE p.image_url END AS post_image,
+                        p.created_at AS post_created_at,
                         COALESCE(ou.username, ou.name, p.user_uid) AS owner_label
                  FROM likes l
                  LEFT JOIN users u ON l.user_uid = u.uid
@@ -88,14 +91,14 @@ class AdminNotificationService
                     'category' => 'activity',
                     'actor_name' => (string) ($row->actor_name ?: $actor),
                     'actor_handle' => $actor,
-                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->actor_photo ?? null, $request),
+                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->actor_photo ?? null, $request, 'user', $row->user_uid),
                     'action_text' => 'menyukai postingan ' . $owner . $quote,
                     'icon' => 'bi-heart-fill',
                     'icon_bg' => '#FCE9EA',
                     'icon_color' => '#C94A56',
                     'title' => $actor . ' menyukai postingan ' . $owner,
                     'message' => $cap !== '' ? '"' . $cap . '"' : 'Menyukai postingan',
-                    'post_image' => QcumberMediaService::resolveMediaUrl($row->post_image ?? null, $request),
+                    'post_image' => QcumberMediaService::resolveMediaUrl($row->post_image ?? null, $request, 'post', $row->post_id),
                     'link' => route('posts.index'),
                     'route_key' => 'posts',
                     'created_at' => $timeRaw,
@@ -110,8 +113,9 @@ class AdminNotificationService
             // 2. Notifikasi Komentar
             $comments = DB::select(
                 "SELECT c.id, c.post_id, c.user_uid, c.comment_text, c.created_at,
-                        u.name AS actor_name, u.username AS actor_username, u.photo_url AS actor_photo,
-                        p.image_url AS post_image,
+                        u.name AS actor_name, u.username AS actor_username,
+                        CASE WHEN u.photo_url LIKE 'data:image/%' THEN '__data__' ELSE u.photo_url END AS actor_photo,
+                        CASE WHEN p.image_url LIKE 'data:image/%' THEN '__data__' ELSE p.image_url END AS post_image,
                         COALESCE(ou.username, ou.name, p.user_uid) AS owner_label
                  FROM comments c
                  LEFT JOIN users u ON c.user_uid = u.uid
@@ -133,14 +137,14 @@ class AdminNotificationService
                     'category' => 'activity',
                     'actor_name' => (string) ($row->actor_name ?: $actor),
                     'actor_handle' => $actor,
-                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->actor_photo ?? null, $request),
+                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->actor_photo ?? null, $request, 'user', $row->user_uid),
                     'action_text' => 'mengomentari postingan ' . $owner . ': "' . $txt . '"',
                     'icon' => 'bi-chat-dots-fill',
                     'icon_bg' => '#E3F2EF',
                     'icon_color' => '#2C7769',
                     'title' => $actor . ' berkomentar pada ' . $owner,
                     'message' => '"' . $txt . '"',
-                    'post_image' => QcumberMediaService::resolveMediaUrl($row->post_image ?? null, $request),
+                    'post_image' => QcumberMediaService::resolveMediaUrl($row->post_image ?? null, $request, 'post', $row->post_id),
                     'link' => route('posts.index'),
                     'route_key' => 'posts',
                     'created_at' => $timeRaw,
@@ -155,7 +159,8 @@ class AdminNotificationService
             // 3. Notifikasi Laporan Masalah
             $reports = DB::select(
                 "SELECT r.id, r.user_uid, r.category, r.description, r.status, r.created_at,
-                        u.name AS actor_name, u.username AS actor_username, u.photo_url AS actor_photo
+                        u.name AS actor_name, u.username AS actor_username,
+                        CASE WHEN u.photo_url LIKE 'data:image/%' THEN '__data__' ELSE u.photo_url END AS actor_photo
                  FROM reports r
                  LEFT JOIN users u ON r.user_uid = u.uid
                  ORDER BY r.created_at DESC, r.id DESC
@@ -175,7 +180,7 @@ class AdminNotificationService
                     'category' => 'report',
                     'actor_name' => (string) ($row->actor_name ?: $actor),
                     'actor_handle' => $actor,
-                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->actor_photo ?? null, $request),
+                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->actor_photo ?? null, $request, 'user', $row->user_uid),
                     'action_text' => 'melaporkan masalah "' . $cat . '" (' . $status . '): "' . $desc . '"',
                     'icon' => 'bi-flag-fill',
                     'icon_bg' => $status === 'Pending' ? '#FDF3DC' : '#E9F5E2',
@@ -196,8 +201,11 @@ class AdminNotificationService
 
             // 4. Notifikasi Postingan Baru
             $posts = DB::select(
-                "SELECT p.id, p.user_uid, p.caption, p.image_url, p.location_name, p.created_at,
-                        u.name AS actor_name, u.username AS actor_username, u.photo_url AS actor_photo
+                "SELECT p.id, p.user_uid, p.caption,
+                        CASE WHEN p.image_url LIKE 'data:image/%' THEN '__data__' ELSE p.image_url END AS image_url,
+                        p.location_name, p.created_at,
+                        u.name AS actor_name, u.username AS actor_username,
+                        CASE WHEN u.photo_url LIKE 'data:image/%' THEN '__data__' ELSE u.photo_url END AS actor_photo
                  FROM posts p
                  LEFT JOIN users u ON p.user_uid = u.uid
                  ORDER BY p.created_at DESC, p.id DESC
@@ -219,14 +227,14 @@ class AdminNotificationService
                     'category' => 'activity',
                     'actor_name' => (string) ($row->actor_name ?: $actor),
                     'actor_handle' => $actor,
-                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->actor_photo ?? null, $request),
+                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->actor_photo ?? null, $request, 'user', $row->user_uid),
                     'action_text' => $actionText,
                     'icon' => 'bi-image-fill',
                     'icon_bg' => '#E3F2EF',
                     'icon_color' => '#2C7769',
                     'title' => $actor . ' membuat postingan baru',
                     'message' => $cap !== '' ? '"' . $cap . '"' : $actionText,
-                    'post_image' => QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request),
+                    'post_image' => QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request, 'post', $row->id),
                     'link' => route('posts.index'),
                     'route_key' => 'posts',
                     'created_at' => $timeRaw,
@@ -240,7 +248,9 @@ class AdminNotificationService
 
             // 5. Notifikasi Pengguna Baru
             $users = DB::select(
-                "SELECT uid, name, username, photo_url, created_at FROM users ORDER BY created_at DESC LIMIT {$perQueryLimit}"
+                "SELECT uid, name, username,
+                        CASE WHEN photo_url LIKE 'data:image/%' THEN '__data__' ELSE photo_url END AS photo_url,
+                        created_at FROM users ORDER BY created_at DESC LIMIT {$perQueryLimit}"
             );
             foreach ($users as $row) {
                 $key = 'user_' . ($row->uid ?? '');
@@ -253,7 +263,7 @@ class AdminNotificationService
                     'category' => 'activity',
                     'actor_name' => (string) ($row->name ?: $actor),
                     'actor_handle' => $actor,
-                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->photo_url ?? null, $request),
+                    'actor_avatar' => QcumberMediaService::resolveMediaUrl($row->photo_url ?? null, $request, 'user', $row->uid),
                     'action_text' => 'mendaftar akun baru di Qcumber.',
                     'icon' => 'bi-person-plus-fill',
                     'icon_bg' => '#E9F5E2',
@@ -290,7 +300,7 @@ class AdminNotificationService
         }
 
         if ($useCache) {
-            Cache::put('qcumber_admin_notif_items_' . $limit, $items, 15);
+            Cache::put('qcumber_admin_notif_items_' . $limit, $items, 45);
         }
 
         return $items;

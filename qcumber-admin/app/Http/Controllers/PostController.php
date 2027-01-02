@@ -13,7 +13,6 @@ class PostController extends Controller
     public function index(Request $request)
     {
         $search = trim((string) $request->query('q', ''));
-        $search = trim((string) $request->query('q', ''));
         $posts = [];
         $queryError = null;
 
@@ -26,7 +25,7 @@ class PostController extends Controller
                     DB::raw('COALESCE(u.name, p.user_uid) AS author_name'),
                     'u.username AS author_username',
                     'p.caption',
-                    'p.image_url',
+                    DB::raw("CASE WHEN p.image_url LIKE 'data:image/%' THEN '__data__' ELSE p.image_url END AS image_url"),
                     'p.location_name',
                     'p.created_at',
                     DB::raw('(SELECT COUNT(*) FROM likes l WHERE l.post_id = p.id) AS total_likes'),
@@ -113,7 +112,7 @@ class PostController extends Controller
                     'caption' => ($row->caption ?? '') !== '' ? (string) $row->caption : '-',
                     'location' => !empty($row->location_name) ? (string) $row->location_name : '-',
                     'has_location' => !empty($row->location_name),
-                    'image_url' => QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request),
+                    'image_url' => QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request, 'post', $pid),
                     'created_at_formatted' => QcumberMediaService::formatDatetime($row->created_at ?? null),
                     'total_likes' => (int) ($row->total_likes ?? 0),
                     'total_comments' => (int) ($row->total_comments ?? 0),
@@ -175,7 +174,7 @@ class PostController extends Controller
                     's.user_uid',
                     DB::raw('COALESCE(u.name, s.user_uid) AS author_name'),
                     'u.username AS author_username',
-                    's.image_url',
+                    DB::raw("CASE WHEN s.image_url LIKE 'data:image/%' THEN '__data__' ELSE s.image_url END AS image_url"),
                     's.caption',
                     's.created_at',
                     's.expires_at',
@@ -191,7 +190,7 @@ class PostController extends Controller
                         ? '@' . ltrim((string) $row->author_username, '@')
                         : (string) ($row->user_uid ?? ''),
                     'caption' => ($row->caption ?? '') !== '' ? (string) $row->caption : '-',
-                    'image_url' => QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request),
+                    'image_url' => QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request, 'story', $row->id),
                     'created_at_formatted' => QcumberMediaService::formatDatetime($row->created_at ?? null),
                     'expires_at_formatted' => QcumberMediaService::formatDatetime($row->expires_at ?? null),
                 ];

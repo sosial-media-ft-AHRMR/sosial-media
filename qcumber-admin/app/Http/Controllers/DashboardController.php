@@ -43,32 +43,37 @@ class DashboardController extends Controller
             $dbLatencyMs = (int) max(1, round((microtime(true) - $t0) * 1000));
             $mysqlVersion = (string) ($versionRow->v ?? '-');
 
-            $totalUsers = (int) DB::table('users')->count();
-            $usersWithFcm = (int) DB::table('users')
-                ->whereNotNull('fcm_token')
-                ->where('fcm_token', '!=', '')
-                ->count();
-            $totalPosts = (int) DB::table('posts')->count();
-            $postsWithPhoto = (int) DB::table('posts')
-                ->whereNotNull('image_url')
-                ->where('image_url', '!=', '')
-                ->count();
-            $postsWithLocation = (int) DB::table('posts')
-                ->whereNotNull('location_name')
-                ->where('location_name', '!=', '')
-                ->count();
+            $stats = DB::selectOne("
+                SELECT
+                    (SELECT COUNT(*) FROM users) AS total_users,
+                    (SELECT COUNT(*) FROM users WHERE fcm_token IS NOT NULL AND fcm_token != '') AS users_with_fcm,
+                    (SELECT COUNT(*) FROM posts) AS total_posts,
+                    (SELECT COUNT(*) FROM posts WHERE image_url IS NOT NULL AND image_url != '') AS posts_with_photo,
+                    (SELECT COUNT(*) FROM posts WHERE location_name IS NOT NULL AND location_name != '') AS posts_with_location,
+                    (SELECT COUNT(*) FROM stories) AS total_stories,
+                    (SELECT COUNT(*) FROM likes) AS total_likes,
+                    (SELECT COUNT(*) FROM comments) AS total_comments,
+                    (SELECT COUNT(*) FROM reports) AS total_reports,
+                    (SELECT COUNT(*) FROM reports WHERE status = 'Pending') AS pending_reports,
+                    (SELECT COUNT(*) FROM reports WHERE status = 'Selesai') AS resolved_reports
+            ");
 
-            $totalStories = (int) DB::table('stories')->count();
-            $totalLikes = (int) DB::table('likes')->count();
-            $totalComments = (int) DB::table('comments')->count();
-            $totalReports = (int) DB::table('reports')->count();
-            $pendingReports = (int) DB::table('reports')->where('status', 'Pending')->count();
-            $resolvedReports = (int) DB::table('reports')->where('status', 'Selesai')->count();
+            if ($stats) {
+                $totalUsers = (int) ($stats->total_users ?? 0);
+                $usersWithFcm = (int) ($stats->users_with_fcm ?? 0);
+                $totalPosts = (int) ($stats->total_posts ?? 0);
+                $postsWithPhoto = (int) ($stats->posts_with_photo ?? 0);
+                $postsWithLocation = (int) ($stats->posts_with_location ?? 0);
+                $totalStories = (int) ($stats->total_stories ?? 0);
+                $totalLikes = (int) ($stats->total_likes ?? 0);
+                $totalComments = (int) ($stats->total_comments ?? 0);
+                $totalReports = (int) ($stats->total_reports ?? 0);
+                $pendingReports = (int) ($stats->pending_reports ?? 0);
+                $resolvedReports = (int) ($stats->resolved_reports ?? 0);
+            }
 
-            // 1. Tren Aktivitas (7 hari, 30 hari, dan ringkasan seluruh data)
-            $trendData['7d'] = $this->buildTrendRange(7);
-            $trendData['30d'] = $this->buildTrendRange(30);
-            $trendData['all'] = $this->buildTrendAll();
+            // 1. Tren Aktivitas (7 hari, 30 hari, dan seluruh data dari 1 query gabungan)
+            $trendData = $this->buildAllTrendDatasets();
 
             // 2. Hashtag & Lokasi terpopuler dari tabel posts
             $allPosts = DB::table('posts')
@@ -108,7 +113,7 @@ class DashboardController extends Controller
                     'r.user_uid',
                     'u.name AS reporter_name',
                     'u.username AS reporter_username',
-                    'u.photo_url AS reporter_photo',
+                    DB::raw("CASE WHEN u.photo_url LIKE 'data:image/%' THEN '__data__' ELSE u.photo_url END AS reporter_photo"),
                     'r.category',
                     'r.description',
                     'r.status',
@@ -143,7 +148,7 @@ class DashboardController extends Controller
                     'reporter_name' => $name,
                     'reporter_handle' => $handle,
                     'reporter_initial' => mb_strtoupper(mb_substr($name, 0, 1)),
-                    'reporter_photo' => QcumberMediaService::resolveMediaUrl($row->reporter_photo ?? null, $request),
+                    'reporter_photo' => QcumberMediaService::resolveMediaUrl($row->reporter_photo ?? null, $request, 'user', $row->user_uid),
                     'category' => (string) ($row->category ?: 'Laporan Umum'),
                     'description' => (string) ($row->description ?? '-'),
                     'status' => $status,
@@ -237,7 +242,7 @@ class DashboardController extends Controller
                         'p.id',
                         'p.caption',
                         'p.location_name',
-                        'p.image_url',
+                        DB::raw("CASE WHEN p.image_url LIKE 'data:image/%' THEN '__data__' ELSE p.image_url END AS image_url"),
                         'p.created_at',
                         DB::raw('COALESCE(u.name, p.user_uid) AS author_name'),
                         'u.username AS author_username',
@@ -252,7 +257,7 @@ class DashboardController extends Controller
                     ->limit(15)
                     ->get()
                     ->map(static function ($row) use ($request) {
-                        $row->resolved_image = QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request);
+                        $row->resolved_image = QcumberMediaService::resolveMediaUrl($row->image_url ?? null, $request, 'post', $row->id);
                         return $row;
                     })
                     ->all();
@@ -407,74 +412,75 @@ class DashboardController extends Controller
         return redirect()->route('admin.system')->with('flash_error', 'Terhubung ke Firebase Auth, namun sinkronisasi Firestore gagal: ' . $note);
     }
 
-    private function buildTrendRange(int $days): array
+    private function buildAllTrendDatasets(): array
     {
-        $labels = [];
-        $dateKeys = [];
-        for ($i = $days - 1; $i >= 0; $i--) {
-            $ts = strtotime("-{$i} days");
-            $dateKeys[] = date('Y-m-d', $ts);
-            $labels[] = date('d M', $ts);
+        $dates = [];
+        $rows = DB::select("
+            SELECT 'users' AS tbl, DATE(created_at) AS d, COUNT(*) AS c FROM users WHERE created_at IS NOT NULL GROUP BY DATE(created_at)
+            UNION ALL
+            SELECT 'posts' AS tbl, DATE(created_at) AS d, COUNT(*) AS c FROM posts WHERE created_at IS NOT NULL GROUP BY DATE(created_at)
+            UNION ALL
+            SELECT 'comments' AS tbl, DATE(created_at) AS d, COUNT(*) AS c FROM comments WHERE created_at IS NOT NULL GROUP BY DATE(created_at)
+            UNION ALL
+            SELECT 'reports' AS tbl, DATE(created_at) AS d, COUNT(*) AS c FROM reports WHERE created_at IS NOT NULL GROUP BY DATE(created_at)
+        ");
+
+        foreach ($rows as $r) {
+            if (!empty($r->d) && !empty($r->tbl)) {
+                $dates[(string) $r->d][(string) $r->tbl] = (int) $r->c;
+            }
         }
 
-        $startDate = $dateKeys[0] . ' 00:00:00';
-        $userMap = $this->countByDay('users', $startDate);
-        $postMap = $this->countByDay('posts', $startDate);
-        $commentMap = $this->countByDay('comments', $startDate);
-        $reportMap = $this->countByDay('reports', $startDate);
+        $range7 = $this->buildTrendRangeFromMap(7, $dates);
+        $range30 = $this->buildTrendRangeFromMap(30, $dates);
 
-        $usersSeries = [];
-        $postsSeries = [];
-        $interactionsSeries = [];
-        $peak = 0;
-        $peakLabel = $labels[0] ?? '-';
+        if (empty($dates)) {
+            $all = $range7;
+        } else {
+            ksort($dates);
+            $labels = [];
+            $usersSeries = [];
+            $postsSeries = [];
+            $interactionsSeries = [];
+            $peak = 0;
+            $peakLabel = '-';
 
-        foreach ($dateKeys as $idx => $dk) {
-            $u = $userMap[$dk] ?? 0;
-            $p = $postMap[$dk] ?? 0;
-            $c = ($commentMap[$dk] ?? 0) + ($reportMap[$dk] ?? 0);
-            $usersSeries[] = $u;
-            $postsSeries[] = $p;
-            $interactionsSeries[] = $c;
-            $sum = $u + $p + $c;
-            if ($sum >= $peak) {
-                $peak = $sum;
-                $peakLabel = $labels[$idx];
+            foreach ($dates as $d => $counts) {
+                $ts = strtotime($d);
+                $lbl = $ts ? date('d M', $ts) : $d;
+                $labels[] = $lbl;
+                $u = $counts['users'] ?? 0;
+                $p = $counts['posts'] ?? 0;
+                $c = ($counts['comments'] ?? 0) + ($counts['reports'] ?? 0);
+                $usersSeries[] = $u;
+                $postsSeries[] = $p;
+                $interactionsSeries[] = $c;
+                $sum = $u + $p + $c;
+                if ($sum >= $peak) {
+                    $peak = $sum;
+                    $peakLabel = $lbl;
+                }
             }
+
+            $all = [
+                'labels' => $labels,
+                'users' => $usersSeries,
+                'posts' => $postsSeries,
+                'interactions' => $interactionsSeries,
+                'peak' => $peak,
+                'peakLabel' => $peakLabel,
+            ];
         }
 
         return [
-            'labels' => $labels,
-            'users' => $usersSeries,
-            'posts' => $postsSeries,
-            'interactions' => $interactionsSeries,
-            'peak' => $peak,
-            'peakLabel' => $peakLabel,
+            '7d' => $range7,
+            '30d' => $range30,
+            'all' => $all,
         ];
     }
 
-    private function buildTrendAll(): array
+    private function buildTrendRangeFromMap(int $days, array $dates): array
     {
-        $dates = [];
-        foreach (['users', 'posts', 'comments', 'reports'] as $tbl) {
-            $rows = DB::table($tbl)
-                ->selectRaw('DATE(created_at) AS d, COUNT(*) AS c')
-                ->whereNotNull('created_at')
-                ->groupBy('d')
-                ->orderBy('d')
-                ->get();
-            foreach ($rows as $r) {
-                if (!empty($r->d)) {
-                    $dates[(string) $r->d][$tbl] = (int) $r->c;
-                }
-            }
-        }
-
-        if (empty($dates)) {
-            return $this->buildTrendRange(7);
-        }
-
-        ksort($dates);
         $labels = [];
         $usersSeries = [];
         $postsSeries = [];
@@ -482,13 +488,14 @@ class DashboardController extends Controller
         $peak = 0;
         $peakLabel = '-';
 
-        foreach ($dates as $d => $counts) {
-            $ts = strtotime($d);
-            $lbl = $ts ? date('d M', $ts) : $d;
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $ts = strtotime("-{$i} days");
+            $dk = date('Y-m-d', $ts);
+            $lbl = date('d M', $ts);
             $labels[] = $lbl;
-            $u = $counts['users'] ?? 0;
-            $p = $counts['posts'] ?? 0;
-            $c = ($counts['comments'] ?? 0) + ($counts['reports'] ?? 0);
+            $u = $dates[$dk]['users'] ?? 0;
+            $p = $dates[$dk]['posts'] ?? 0;
+            $c = ($dates[$dk]['comments'] ?? 0) + ($dates[$dk]['reports'] ?? 0);
             $usersSeries[] = $u;
             $postsSeries[] = $p;
             $interactionsSeries[] = $c;
@@ -507,22 +514,5 @@ class DashboardController extends Controller
             'peak' => $peak,
             'peakLabel' => $peakLabel,
         ];
-    }
-
-    private function countByDay(string $table, string $startDate): array
-    {
-        $rows = DB::table($table)
-            ->selectRaw('DATE(created_at) AS d, COUNT(*) AS c')
-            ->where('created_at', '>=', $startDate)
-            ->groupBy('d')
-            ->get();
-
-        $map = [];
-        foreach ($rows as $r) {
-            if (!empty($r->d)) {
-                $map[(string) $r->d] = (int) $r->c;
-            }
-        }
-        return $map;
     }
 }

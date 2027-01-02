@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\ReportController;
@@ -40,6 +41,10 @@ Route::middleware('admin.auth')->group(function () {
     Route::get('/notifications/open', [NotificationController::class, 'open'])->name('notifications.open');
     Route::post('/notifications/read', [NotificationController::class, 'markRead'])->name('notifications.markRead');
     Route::post('/push-broadcast', [NotificationController::class, 'broadcast'])->name('notifications.broadcast');
+
+    Route::get('/media/{type}/{id}', [MediaController::class, 'show'])
+        ->whereIn('type', ['user', 'post', 'story'])
+        ->name('admin.media');
 });
 
 // Pengalihan kompatibilitas jika ada link lama berakhiran .php

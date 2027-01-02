@@ -6,15 +6,22 @@ use Illuminate\Http\Request;
 
 class QcumberMediaService
 {
-    public static function resolveMediaUrl(?string $rawUrl, ?Request $request = null): ?string
-    {
+    public static function resolveMediaUrl(
+        ?string $rawUrl,
+        ?Request $request = null,
+        ?string $mediaType = null,
+        string|int|null $mediaId = null
+    ): ?string {
         $url = trim((string) ($rawUrl ?? ''));
         if ($url === '') {
             return null;
         }
 
-        if (stripos($url, 'data:image/') === 0) {
-            return $url;
+        if ($url === '__data__' || stripos($url, 'data:image/') === 0) {
+            if ($mediaType !== null && $mediaId !== null && $mediaId !== '') {
+                return route('admin.media', ['type' => $mediaType, 'id' => $mediaId]);
+            }
+            return $url === '__data__' ? null : $url;
         }
 
         if (preg_match('#^https?://#i', $url)) {

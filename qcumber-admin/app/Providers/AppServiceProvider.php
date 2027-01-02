@@ -50,7 +50,7 @@ class AppServiceProvider extends ServiceProvider
 
             $navMeta = ['users' => 0, 'posts' => 0, 'stories' => 0, 'pending_reports' => 0, 'broadcast_users' => []];
             if ($dbError === null) {
-                $navMeta = Cache::remember('qcumber_admin_nav_meta', 15, static function () {
+                $navMeta = Cache::remember('qcumber_admin_nav_meta', 60, static function () {
                     $meta = ['users' => 0, 'posts' => 0, 'stories' => 0, 'pending_reports' => 0, 'broadcast_users' => []];
                     try {
                         $counts = DB::selectOne("

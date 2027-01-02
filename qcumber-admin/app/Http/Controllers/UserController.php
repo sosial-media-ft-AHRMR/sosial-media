@@ -19,7 +19,16 @@ class UserController extends Controller
 
         try {
             $query = DB::table('users')
-                ->select(['uid', 'name', 'username', 'email', 'photo_url', 'bio', 'fcm_token', 'created_at'])
+                ->select([
+                    'uid',
+                    'name',
+                    'username',
+                    'email',
+                    DB::raw("CASE WHEN photo_url LIKE 'data:image/%' THEN '__data__' ELSE photo_url END AS photo_url"),
+                    'bio',
+                    'fcm_token',
+                    'created_at',
+                ])
                 ->orderByDesc('created_at');
 
             if ($onlyFcm) {
@@ -46,7 +55,7 @@ class UserController extends Controller
                     'handle' => '@' . ltrim((string) ($row->username ?? ''), '@'),
                     'email' => (string) ($row->email ?? '-'),
                     'bio' => trim((string) ($row->bio ?? '')),
-                    'photo_url' => QcumberMediaService::resolveMediaUrl($row->photo_url ?? null, $request),
+                    'photo_url' => QcumberMediaService::resolveMediaUrl($row->photo_url ?? null, $request, 'user', $row->uid),
                     'has_fcm' => trim((string) ($row->fcm_token ?? '')) !== '',
                     'created_at_formatted' => QcumberMediaService::formatDatetime($row->created_at ?? null),
                 ];
