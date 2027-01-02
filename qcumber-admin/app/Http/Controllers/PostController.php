@@ -10,9 +10,9 @@ use Throwable;
 
 class PostController extends Controller
 {
-    public function index(Request $request, FirebaseUserSyncService $syncService)
+    public function index(Request $request)
     {
-        $syncService->sync($request);
+        $search = trim((string) $request->query('q', ''));
         $search = trim((string) $request->query('q', ''));
         $posts = [];
         $queryError = null;
@@ -152,6 +152,7 @@ class PostController extends Controller
                 if ($postRow && property_exists($postRow, 'firebase_id') && !empty($postRow->firebase_id)) {
                     $syncService->deleteFirestoreDocument('posts', (string) $postRow->firebase_id);
                 }
+                FirebaseUserSyncService::forgetHeaderCache();
                 return redirect()->route('posts.index')->with('flash_success', 'Postingan #' . $id . ' berhasil dihapus.');
             }
 
@@ -161,9 +162,8 @@ class PostController extends Controller
         }
     }
 
-    public function stories(Request $request, FirebaseUserSyncService $syncService)
+    public function stories(Request $request)
     {
-        $syncService->sync($request);
         $stories = [];
         $queryError = null;
 
@@ -221,6 +221,7 @@ class PostController extends Controller
                 if ($storyRow && property_exists($storyRow, 'firebase_id') && !empty($storyRow->firebase_id)) {
                     $syncService->deleteFirestoreDocument('stories', (string) $storyRow->firebase_id);
                 }
+                FirebaseUserSyncService::forgetHeaderCache();
                 return redirect()->route('stories.index')->with('flash_success', 'Story #' . $id . ' berhasil dihapus.');
             }
             return redirect()->route('stories.index')->with('flash_error', 'Story tidak ditemukan.');

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -36,14 +37,28 @@ class AdminNotificationService
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function fetch(Request $request, int $limit = 30): array
+    public function fetch(Request $request, int $limit = 30, bool $useCache = false): array
     {
-        $items = [];
         $seen = $request->session()->get('notif_seen_keys', []);
         if (!is_array($seen)) {
             $seen = [];
         }
         $seenMap = array_flip($seen);
+
+        if ($useCache) {
+            $cacheKey = 'qcumber_admin_notif_items_' . $limit;
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                foreach ($cached as $idx => $item) {
+                    $cached[$idx]['is_unread'] = !isset($seenMap[(string) ($item['key'] ?? '')]);
+                }
+                return $cached;
+            }
+        }
+
+        $items = [];
+
+        $perQueryLimit = ($limit > 0 && $limit < 15) ? $limit : 15;
 
         try {
             // 1. Notifikasi Like
@@ -57,7 +72,7 @@ class AdminNotificationService
                  LEFT JOIN posts p ON l.post_id = p.id
                  LEFT JOIN users ou ON p.user_uid = ou.uid
                  ORDER BY l.id DESC
-                 LIMIT 15"
+                 LIMIT {$perQueryLimit}"
             );
             foreach ($likes as $row) {
                 $key = 'like_' . $row->id;
@@ -103,7 +118,7 @@ class AdminNotificationService
                  LEFT JOIN posts p ON c.post_id = p.id
                  LEFT JOIN users ou ON p.user_uid = ou.uid
                  ORDER BY c.created_at DESC, c.id DESC
-                 LIMIT 15"
+                 LIMIT {$perQueryLimit}"
             );
             foreach ($comments as $row) {
                 $key = 'comment_' . $row->id;
@@ -144,7 +159,7 @@ class AdminNotificationService
                  FROM reports r
                  LEFT JOIN users u ON r.user_uid = u.uid
                  ORDER BY r.created_at DESC, r.id DESC
-                 LIMIT 15"
+                 LIMIT {$perQueryLimit}"
             );
             foreach ($reports as $row) {
                 $status = (string) ($row->status ?? 'Pending');
@@ -186,7 +201,7 @@ class AdminNotificationService
                  FROM posts p
                  LEFT JOIN users u ON p.user_uid = u.uid
                  ORDER BY p.created_at DESC, p.id DESC
-                 LIMIT 15"
+                 LIMIT {$perQueryLimit}"
             );
             foreach ($posts as $row) {
                 $key = 'post_' . $row->id;
@@ -225,7 +240,7 @@ class AdminNotificationService
 
             // 5. Notifikasi Pengguna Baru
             $users = DB::select(
-                'SELECT uid, name, username, photo_url, created_at FROM users ORDER BY created_at DESC LIMIT 15'
+                "SELECT uid, name, username, photo_url, created_at FROM users ORDER BY created_at DESC LIMIT {$perQueryLimit}"
             );
             foreach ($users as $row) {
                 $key = 'user_' . ($row->uid ?? '');
@@ -272,6 +287,10 @@ class AdminNotificationService
 
         if ($limit > 0 && count($items) > $limit) {
             $items = array_slice($items, 0, $limit);
+        }
+
+        if ($useCache) {
+            Cache::put('qcumber_admin_notif_items_' . $limit, $items, 15);
         }
 
         return $items;

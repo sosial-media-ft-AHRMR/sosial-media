@@ -15,11 +15,8 @@ class NotificationController extends Controller
 
     public function index(
         Request $request,
-        AdminNotificationService $notifService,
-        FirebaseUserSyncService $syncService
+        AdminNotificationService $notifService
     ) {
-        $syncService->sync($request);
-
         $filter = (string) $request->query('filter', 'all');
         if (!in_array($filter, self::ALLOWED_FILTERS, true)) {
             $filter = 'all';

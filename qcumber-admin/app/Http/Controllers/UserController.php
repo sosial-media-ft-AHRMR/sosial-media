@@ -10,10 +10,8 @@ use Throwable;
 
 class UserController extends Controller
 {
-    public function index(Request $request, FirebaseUserSyncService $syncService)
+    public function index(Request $request)
     {
-        $syncService->sync($request);
-
         $search = trim((string) $request->query('q', ''));
         $onlyFcm = $request->query('fcm') === '1';
         $users = [];

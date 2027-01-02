@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $pageTitle ?? 'Dashboard Admin' }} - Qcumber Web Admin</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,7 +33,6 @@
             background:
                 radial-gradient(circle at 92% 8%, rgba(134, 171, 115, 0.28) 0%, rgba(255, 255, 255, 0) 42%),
                 linear-gradient(35deg, #FFFFFF 0%, #F3F8F1 52%, #E3F0DA 100%);
-            background-attachment: fixed;
             color: #1A2B22;
             min-height: 100vh;
             overflow-x: hidden;
@@ -171,9 +171,7 @@
         }
 
         .topbar {
-            background: rgba(255, 255, 255, 0.84);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            background: rgba(255, 255, 255, 0.96);
             border-bottom: 1px solid var(--qc-border);
             position: sticky;
             top: 0;
@@ -253,14 +251,13 @@
         }
 
         .stat-card {
-            background: rgba(255, 255, 255, 0.94);
-            backdrop-filter: blur(8px);
+            background: rgba(255, 255, 255, 0.96);
             border: 1px solid var(--qc-border);
             border-radius: 18px;
             box-shadow: var(--qc-shadow);
             position: relative;
             overflow: hidden;
-            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
         }
         .stat-card::after {
             content: '';
@@ -299,8 +296,7 @@
         }
 
         .table-card {
-            background: rgba(255, 255, 255, 0.94);
-            backdrop-filter: blur(8px);
+            background: rgba(255, 255, 255, 0.96);
             border: 1px solid var(--qc-border);
             border-radius: 18px;
             box-shadow: var(--qc-shadow);
@@ -888,6 +884,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
         requestAnimationFrame(step);
     });
+
+    @if (!empty($needsBgSync))
+    // Sinkronisasi Firestore berjalan senyap di latar belakang agar perpindahan tab selalu instan
+    setTimeout(function () {
+        const csrf = document.querySelector('meta[name="csrf-token"]');
+        fetch("{{ route('admin.syncFirebaseBg') }}", {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': csrf ? csrf.getAttribute('content') : '',
+                'Accept': 'application/json'
+            }
+        }).catch(function () {});
+    }, 350);
+    @endif
 });
 </script>
 @stack('scripts')
