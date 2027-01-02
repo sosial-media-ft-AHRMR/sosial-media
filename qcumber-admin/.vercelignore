@@ -1,7 +1,10 @@
 /vendor
 /node_modules
+/bootstrap/cache/*.php
 /storage/*.key
+/storage/app/*.json
 /storage/logs/*
 .env
-.env.backup
+.env.*
+!.env.example
 .phpunit.result.cache
